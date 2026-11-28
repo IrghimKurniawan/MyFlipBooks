@@ -1,0 +1,70 @@
+
+@extends('layouts.main')
+
+@section('title', 'Edit Book - MyFlipbook')
+
+@section('content')
+
+<div class="mb-4">
+    <a href="{{ route('books.index') }}" class="text-decoration-none">
+        <i class="bi bi-arrow-left"></i> Kembali ke My Books
+    </a>
+
+    <h3 class="fw-bold mt-3">Edit Book</h3>
+    <p class="text-secondary">Perbarui informasi buku.</p>
+</div>
+
+<div class="card main-card p-4" style="max-width: 800px;">
+    <form action="{{ route('books.update', $book) }}" method="POST">
+        @csrf
+        @method('PUT')
+
+        <div class="mb-3">
+            <label class="form-label fw-semibold">Judul Buku</label>
+
+            <input type="text"
+                   name="title"
+                   class="form-control @error('title') is-invalid @enderror"
+                   value="{{ old('title', $book->title) }}">
+
+            @error('title')
+                <div class="invalid-feedback">{{ $message }}</div>
+            @enderror
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label fw-semibold">Kategori</label>
+
+            <select name="category_id" class="form-select">
+                <option value="">Pilih kategori (opsional)</option>
+
+                @foreach($categories as $category)
+                    <option value="{{ $category->id }}"
+                        {{ old('category_id', $book->category_id) == $category->id ? 'selected' : '' }}>
+                        {{ $category->name }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
+
+        <div class="mb-4">
+            <label class="form-label fw-semibold">Deskripsi</label>
+
+            <textarea name="description"
+                      rows="4"
+                      class="form-control">{{ old('description', $book->description) }}</textarea>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2">
+            <a href="{{ route('books.index') }}" class="btn btn-light">
+                Batal
+            </a>
+
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-save me-1"></i> Simpan Perubahan
+            </button>
+        </div>
+    </form>
+</div>
+
+@endsection
