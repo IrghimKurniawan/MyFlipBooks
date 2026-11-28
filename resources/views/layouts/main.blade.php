@@ -100,14 +100,9 @@
         <a href="{{ route('books.index') }}">
             <i class="bi bi-book"></i> My Library
         </a>
-        <a href="#">
-            <i class="bi bi-folder"></i> Categories
+        <a href="{{ route('folders.index') }}">
+            <i class="bi bi-folder"></i> My Folders
         </a>
-
-        <a href="#">
-            <i class="bi bi-graph-up"></i> Analytics
-        </a>
-
         <a href="#">
             <i class="bi bi-palette"></i> Customization
         </a>

@@ -11,7 +11,7 @@ class Book extends Model
 
     protected $fillable = [
         'user_id',
-        'category_id',
+        'folder_id',
         'title',
         'description',
         'original_file_path',
@@ -23,16 +23,19 @@ class Book extends Model
         'allow_download',
     ];
 
+    // Relasi ke user
     public function user()
     {
         return $this->belongsTo(User::class);
     }
 
-    public function category()
+    // Relasi ke folder
+    public function folder()
     {
-        return $this->belongsTo(Category::class);
+        return $this->belongsTo(Folder::class);
     }
 
+    // Relasi ke halaman buku
     public function pages()
     {
         return $this->hasMany(BookPage::class);

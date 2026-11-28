@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Book;
-use App\Models\Category;
+use App\Models\Folder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class BookController extends Controller
 {
@@ -12,28 +14,32 @@ class BookController extends Controller
     public function index(Request $request)
     {
         $books = Book::where('user_id', auth()->id())
-            ->with('category')
+            ->with('folder')
             ->when($request->search, function ($query, $search) {
                 $query->where('title', 'like', "%{$search}%");
             })
-            ->when($request->category, function ($query, $category) {
-                $query->where('category_id', $category);
+            ->when($request->folder, function ($query, $folder) {
+                $query->where('folder_id', $folder);
             })
             ->latest()
             ->paginate(9)
             ->withQueryString();
 
-        $categories = Category::orderBy('name')->get();
+        $folders = Folder::where('user_id', auth()->id())
+            ->orderBy('name')
+            ->get();
 
-        return view('books.index', compact('books', 'categories'));
+        return view('books.index', compact('books', 'folders'));
     }
 
     // Form tambah buku
     public function create()
     {
-        $categories = Category::orderBy('name')->get();
+        $folders = Folder::where('user_id', auth()->id())
+            ->orderBy('name')
+            ->get();
 
-        return view('books.create', compact('categories'));
+        return view('books.create', compact('folders'));
     }
 
     // Simpan buku
@@ -41,22 +47,46 @@ class BookController extends Controller
     {
         $validated = $request->validate([
             'title' => 'required|string|max:255',
-            'category_id' => 'nullable|exists:categories,id',
-            'description' => 'nullable|string',
+            'folder_id' => 'nullable|exists:folders,id',
+            'description' => 'nullable|string|max:1000',
+            'pdf' => 'required|file|mimes:pdf|max:1048576',
+        ], [
+            'pdf.required' => 'Silakan pilih file PDF.',
+            'pdf.mimes' => 'File harus berformat PDF.',
+            'pdf.max' => 'Ukuran PDF maksimal 1 GB.',
         ]);
+
+        // Pastikan folder milik user yang login
+        if (! empty($validated['folder_id'])) {
+            Folder::where('user_id', auth()->id())
+                ->findOrFail($validated['folder_id']);
+        }
+
+        $file = $request->file('pdf');
+
+        $filename = Str::uuid().'.pdf';
+
+        // Simpan PDF secara privat
+        $path = $file->storeAs(
+            'private/books/'.auth()->id(),
+            $filename,
+            'local'
+        );
 
         Book::create([
             'user_id' => auth()->id(),
-            'category_id' => $validated['category_id'] ?? null,
+            'folder_id' => $validated['folder_id'] ?? null,
             'title' => $validated['title'],
             'description' => $validated['description'] ?? null,
-            'original_file_path' => '',
-            'processing_status' => 'uploading',
+            'original_file_path' => $path,
+            'file_size' => $file->getSize(),
+            'processing_status' => 'uploaded',
             'visibility' => 'private',
+            'allow_download' => false,
         ]);
 
         return redirect()->route('books.index')
-            ->with('success', 'Buku berhasil ditambahkan!');
+            ->with('success', 'Buku berhasil di-upload!');
     }
 
     // Form edit buku
@@ -64,9 +94,11 @@ class BookController extends Controller
     {
         $this->authorizeBook($book);
 
-        $categories = Category::orderBy('name')->get();
+        $folders = Folder::where('user_id', auth()->id())
+            ->orderBy('name')
+            ->get();
 
-        return view('books.edit', compact('book', 'categories'));
+        return view('books.edit', compact('book', 'folders'));
     }
 
     // Update buku
@@ -76,9 +108,15 @@ class BookController extends Controller
 
         $validated = $request->validate([
             'title' => 'required|string|max:255',
-            'category_id' => 'nullable|exists:categories,id',
-            'description' => 'nullable|string',
+            'folder_id' => 'nullable|exists:folders,id',
+            'description' => 'nullable|string|max:1000',
         ]);
+
+        // Pastikan folder tujuan milik user yang login
+        if (! empty($validated['folder_id'])) {
+            Folder::where('user_id', auth()->id())
+                ->findOrFail($validated['folder_id']);
+        }
 
         $book->update($validated);
 
@@ -90,6 +128,11 @@ class BookController extends Controller
     public function destroy(Book $book)
     {
         $this->authorizeBook($book);
+
+        // Hapus file PDF dari storage
+        if ($book->original_file_path) {
+            Storage::disk('local')->delete($book->original_file_path);
+        }
 
         $book->delete();
 
@@ -104,6 +147,41 @@ class BookController extends Controller
             $book->user_id === auth()->id(),
             403,
             'Kamu tidak memiliki akses ke buku ini.'
+        );
+    }
+
+    public function show(Book $book)
+    {
+        $this->authorizeBook($book);
+
+        return view('books.show', compact('book'));
+    }
+
+    public function reader(Book $book)
+    {
+        $this->authorizeBook($book);
+
+        return view('books.reader', compact('book'));
+    }
+
+    public function file(Book $book)
+    {
+        $this->authorizeBook($book);
+        $path = $book->original_file_path;
+        abort_unless(
+            $path && Storage::disk('local')->exists($path),
+            404,
+            'File PDF Tidak Ditemukan.'
+        );
+
+        return response()->file(
+            Storage::disk('local')->path($path),
+            [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="'.
+                    basename($book->title).'.pdf"',
+                'X-Content-Type-Options' => 'nosniff',
+            ]
         );
     }
 }

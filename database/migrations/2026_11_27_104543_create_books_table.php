@@ -1,4 +1,3 @@
-
 <?php
 
 use Illuminate\Database\Migrations\Migration;
@@ -9,51 +8,28 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('books', function (Blueprint $table) {
-            $table->id();
+        Schema::table('books', function (Blueprint $table) {
+            $table->dropForeign(['category_id']);
+            $table->dropColumn('category_id');
 
-            // Relasi pengguna
-            $table->foreignId('user_id')
-                ->constrained()
-                ->cascadeOnDelete();
-
-            // Relasi kategori
-            $table->foreignId('category_id')
+            $table->foreignId('folder_id')
                 ->nullable()
+                ->after('user_id')
                 ->constrained()
                 ->nullOnDelete();
-
-            // Informasi buku
-            $table->string('title');
-            $table->text('description')->nullable();
-
-            // File PDF asli
-            $table->string('original_file_path');
-
-            // Thumbnail cover
-            $table->string('thumbnail_path')->nullable();
-
-            // Informasi file
-            $table->unsignedInteger('total_pages')->default(0);
-            $table->unsignedBigInteger('file_size')->nullable();
-
-            // Status pemrosesan PDF
-            $table->string('processing_status')->default('uploading');
-
-            // Pengaturan akses
-            $table->string('visibility')->default('private');
-            $table->boolean('allow_download')->default(false);
-
-            $table->timestamps();
-
-            // Index
-            $table->index('processing_status');
-            $table->index('visibility');
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('books');
+        Schema::table('books', function (Blueprint $table) {
+            $table->dropForeign(['folder_id']);
+            $table->dropColumn('folder_id');
+
+            $table->foreignId('category_id')
+                ->nullable()
+                ->constrained()
+                ->nullOnDelete();
+        });
     }
 };
