@@ -58,6 +58,26 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/folders/{folder}', [FolderController::class, 'show'])
         ->name('folders.show');
+
+    // Book Password Management
+    Route::put('/books/{book}/password',
+        [BookController::class, 'updatePassword'])
+        ->name('books.password.update');
+
+    Route::delete('/books/{book}/password',
+        [BookController::class, 'removePassword'])
+        ->name('books.password.remove');
+
+    // Unlock Book
+    Route::get('/books/{book}/unlock',
+        [BookController::class, 'showUnlock'])
+        ->name('books.unlock');
+
+    Route::post('/books/{book}/unlock',
+        [BookController::class, 'unlock'])
+        ->middleware('throttle:5,1')
+        ->name('books.unlock.process');
+
 });
 
 // Compatibility redirect

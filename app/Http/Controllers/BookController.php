@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Book;
 use App\Models\Folder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -157,31 +158,174 @@ class BookController extends Controller
         return view('books.show', compact('book'));
     }
 
-    public function reader(Book $book)
+    public function reader(Request $request, Book $book)
     {
         $this->authorizeBook($book);
 
-        return view('books.reader', compact('book'));
+        // Cek apakah buku terkunci
+        if (! $this->isBookUnlocked($request, $book)) {
+            return redirect()->route(
+                'books.unlock',
+                $book
+            );
+        }
+
+        return response()
+            ->view('books.reader', compact('book'))
+            ->header('Cache-Control', 'private, no-store');
     }
 
-    public function file(Book $book)
+    public function file(Request $request, Book $book)
     {
         $this->authorizeBook($book);
+
+        // Cegah akses langsung ke PDF
+        abort_unless(
+            $this->isBookUnlocked($request, $book),
+            403,
+            'Buku masih terkunci.'
+        );
+
         $path = $book->original_file_path;
+
         abort_unless(
             $path && Storage::disk('local')->exists($path),
             404,
-            'File PDF Tidak Ditemukan.'
+            'File PDF tidak ditemukan.'
         );
 
-        return response()->file(
+        $response = response()->file(
             Storage::disk('local')->path($path),
             [
                 'Content-Type' => 'application/pdf',
-                'Content-Disposition' => 'inline; filename="'.
-                    basename($book->title).'.pdf"',
+                'Content-Disposition' => 'inline',
                 'X-Content-Type-Options' => 'nosniff',
             ]
         );
+
+        $response->headers->set(
+            'Cache-Control',
+            'private, no-store, max-age=0'
+        );
+
+        return $response;
+    }
+
+    public function updatePassword(Request $request, Book $book)
+    {
+        $this->authorizeBook($book);
+        $validate = $request->validate([
+            'password' => [
+                'required',
+                'string',
+                'min:6',
+                'max:64',
+                'confirmed',
+                function ($attribute, $value, $fail) {
+                    if (strlen($value) > 72) {
+                        $fail('Password terlalu Panjang.');
+                    }
+                },
+            ],
+        ],
+            [
+                'password.required' => 'password wajib diisi.',
+                'password.min' => 'Password minimal 6 Karakter.',
+                'password.confirmed' => 'konfirmasi Password tidak cocok.',
+            ]);
+        $book->password = Hash::make($validate['password']);
+        $book->save();
+        $request->session()->forget($this->bookUnlockKey($book));
+
+        return redirect()
+            ->route('books.edit', $book)
+            ->with('success', 'password buku berhasil disimpan');
+    }
+
+    public function removePassword(Request $request, Book $book)
+    {
+        $this->authorizeBook($book);
+        $book->password = null;
+        $book->save();
+        $request->session()->forget(
+            $this->bookUnlockKey($book)
+        );
+
+        return redirect()
+            ->route('books.edit', $book)
+            ->with('success', 'Password buku berhasil dihapus.');
+    }
+
+    private function bookUnlockKey(Book $book)
+    {
+        return 'unlocked_books.'
+            .auth()->id()
+            .'.'
+            .$book->id;
+    }
+
+    private function isBookUnlocked(
+        Request $request,
+        Book $book
+    ): bool {
+        // Buku tidak memiliki password
+        if (! $book->password) {
+            return true;
+        }
+
+        $sessionValue = $request->session()->get(
+            $this->bookUnlockKey($book)
+        );
+
+        $fingerprint = hash(
+            'sha256',
+            $book->password
+        );
+
+        return is_string($sessionValue)
+            && hash_equals($fingerprint, $sessionValue);
+    }
+
+    public function showUnlock(Request $request, Book $book)
+    {
+        $this->authorizeBook($book);
+
+        if ($this->isBookUnlocked($request, $book)) {
+            return redirect()->route('books.read', $book);
+        }
+
+        return response()
+            ->view('books.unlock', compact('book'))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function unlock(Request $request, Book $book)
+    {
+        $this->authorizeBook($book);
+
+        if ($this->isBookUnlocked($request, $book)) {
+            return redirect()->route('books.read', $book);
+        }
+
+        $request->validate([
+            'password' => 'required|string|max:64',
+        ]);
+
+        if (
+            strlen($request->password) > 72 ||
+            ! Hash::check($request->password, $book->password)
+        ) {
+            return back()->withErrors([
+                'password' => 'Password buku salah.',
+            ]);
+        }
+
+        // Simpan akses buku ke session
+        $request->session()->put(
+            $this->bookUnlockKey($book),
+            hash('sha256', $book->password)
+        );
+
+        return redirect()->route('books.read', $book);
     }
 }

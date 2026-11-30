@@ -22,6 +22,9 @@ class Book extends Model
         'visibility',
         'allow_download',
     ];
+    protected $hidden = [
+        'password',
+    ];
 
     // Relasi ke user
     public function user()

@@ -124,6 +124,17 @@
 
                                 {{-- ACTION --}}
                                 <div class="d-flex gap-2">
+                                    @if ($book->password)
+                                        <span class="badge bg-warning text-dark">
+                                            <i class="bi bi-lock-fill me-1"></i>
+                                            Protected
+                                        </span>
+                                    @else
+                                        <span class="badge bg-light text-secondary">
+                                            <i class="bi bi-unlock me-1"></i>
+                                            Unprotected
+                                        </span>
+                                    @endif
 
                                     <a href="{{ route('books.read', ['book' => $book->id]) }}"
                                         class="btn btn-primary btn-sm flex-fill">
