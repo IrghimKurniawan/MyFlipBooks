@@ -1,231 +1,865 @@
 @extends('layouts.main')
 
-@section('title', 'My Books - MyFlipbook')
+@section('title', 'My Library - MyFlipbook')
 
 @section('content')
 
-    <div class="container-fluid py-4">
+    <div class="library-page">
 
-        {{-- HEADER --}}
-        <div class="d-flex justify-content-between align-items-center mb-4">
+        {{-- PAGE HEADER --}}
+        <div class="library-header">
+
             <div>
-                <h3 class="fw-bold mb-1">My Books</h3>
-                <p class="text-secondary mb-0">
-                    Kelola semua flipbook milikmu.
+                <div class="library-eyebrow">
+                    MY COLLECTION
+                </div>
+
+                <h2>My Library</h2>
+
+                <p>
+                    Kelola dan atur semua flipbook milikmu.
                 </p>
             </div>
 
-            <a href="{{ route('books.create') }}" class="btn btn-primary">
-                <i class="bi bi-plus-lg"></i> Upload Book
+            <a href="{{ route('books.create') }}" class="btn-upload-book">
+
+                <i class="bi bi-plus-lg"></i>
+                Upload Book
+
             </a>
+
         </div>
 
-        {{-- NOTIFICATION --}}
+        {{-- SUCCESS MESSAGE --}}
         @if (session('success'))
-            <div class="alert alert-success alert-dismissible fade show">
+            <div class="alert alert-success">
+                <i class="bi bi-check-circle me-1"></i>
                 {{ session('success') }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        @endif
+
+        @if (session('error'))
+            <div class="alert alert-danger">
+                {{ session('error') }}
+            </div>
+        @endif
+
+        @if (session('warning'))
+            <div class="alert alert-warning">
+                {{ session('warning') }}
             </div>
         @endif
 
         {{-- SEARCH & FILTER --}}
-        <form method="GET" action="{{ route('books.index') }}" class="card main-card p-3 mb-4">
+        <form action="{{ route('books.index') }}" method="GET" class="library-filter">
 
-            <div class="row g-2">
+            <div class="search-wrapper">
 
-                <div class="col-md-6">
-                    <input type="text" name="search" class="form-control" placeholder="Cari judul buku..."
-                        value="{{ request('search') }}">
-                </div>
+                <i class="bi bi-search"></i>
 
-                <div class="col-md-4">
-                    <select name="folder" class="form-select">
-
-                        <option value="">Semua folder</option>
-
-                        @foreach ($folders as $folder)
-                            <option value="{{ $folder->id }}" {{ request('folder') == $folder->id ? 'selected' : '' }}>
-
-                                {{ $folder->name }}
-
-                            </option>
-                        @endforeach
-
-                    </select>
-                </div>
-
-                <div class="col-md-2 d-grid">
-                    <button type="submit" class="btn btn-dark">
-                        <i class="bi bi-search me-1"></i> Search
-                    </button>
-                </div>
+                <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari judul buku...">
 
             </div>
+
+            <div class="filter-wrapper">
+
+                <i class="bi bi-folder"></i>
+
+                <select name="folder">
+
+                    <option value="">
+                        Semua folder
+                    </option>
+
+                    @foreach ($folders as $folder)
+                        <option value="{{ $folder->id }}" {{ request('folder') == $folder->id ? 'selected' : '' }}>
+
+                            {{ $folder->name }}
+
+                        </option>
+                    @endforeach
+
+                </select>
+
+            </div>
+
+            <button type="submit" class="btn-search">
+
+                <i class="bi bi-search"></i>
+                Search
+
+            </button>
+
+            @if (request('search') || request('folder'))
+                <a href="{{ route('books.index') }}" class="btn-reset" title="Reset filter">
+
+                    <i class="bi bi-arrow-counterclockwise"></i>
+
+                </a>
+            @endif
+
         </form>
 
+        {{-- COLLECTION INFO --}}
+        <div class="collection-info">
+
+            <div>
+                <i class="bi bi-collection me-1"></i>
+
+                <strong>{{ $books->total() }}</strong> buku
+            </div>
+
+            <span>
+                <i class="bi bi-list-ul me-1"></i>
+                List View
+            </span>
+
+        </div>
+
         {{-- BOOK LIST --}}
-        @if ($books->count())
+        <div class="book-list">
 
-            <div class="row g-3">
+            @forelse ($books as $book)
+                <div class="book-item">
 
-                @foreach ($books as $book)
-                    <div class="col-md-6 col-xl-4">
+                    {{-- BOOK THUMBNAIL --}}
+                    <div class="book-cover">
 
-                        <div class="card main-card h-100 book-card">
+                        @if ($book->thumbnail_path)
+                            <img src="{{ route('books.thumbnail', $book) }}" alt="{{ $book->title }}" loading="lazy">
+                        @else
+                            <div class="book-cover-empty">
 
-                            {{-- BOOK COVER --}}
-                            <div class="bg-light d-flex align-items-center justify-content-center"
-                                style="height: 180px; overflow: hidden;">
+                                <i class="bi bi-file-earmark-pdf"></i>
 
+                                <span>PDF</span>
 
-                                @if ($book->thumbnail_path)
-                                    <img src="{{ route('books.thumbnail', $book) }}" alt="{{ $book->title }}"
-                                        loading="lazy"
-                                        style="
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-        ">
+                            </div>
+                        @endif
+
+                    </div>
+
+                    {{-- BOOK CONTENT --}}
+                    <div class="book-content">
+
+                        {{-- TOP INFORMATION --}}
+                        <div class="book-top">
+
+                            <div class="book-badges">
+
+                                {{-- FOLDER --}}
+                                @if ($book->folder)
+                                    <span class="folder-badge">
+
+                                        <i class="bi bi-folder"></i>
+                                        {{ $book->folder->name }}
+
+                                    </span>
                                 @else
-                                    <i class="bi bi-file-earmark-pdf text-danger" style="font-size: 65px;">
-                                    </i>
+                                    <span class="folder-badge">
+
+                                        <i class="bi bi-folder"></i>
+                                        Tanpa Folder
+
+                                    </span>
                                 @endif
 
+                                {{-- PASSWORD --}}
+                                @if ($book->password)
+                                    <span class="protected-badge">
+
+                                        <i class="bi bi-lock-fill"></i>
+                                        Protected
+
+                                    </span>
+                                @endif
 
                             </div>
 
-                            {{-- BOOK DETAILS --}}
-                            <div class="card-body">
+                            {{-- VISIBILITY --}}
+                            <span class="visibility-badge">
 
-                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                <i class="bi bi-shield-lock"></i>
 
-                                    <span class="badge bg-warning-subtle text-dark">
-                                        <i class="bi bi-folder me-1"></i>
-                                        {{ $book->folder->name ?? 'Tanpa Folder' }}
-                                    </span>
+                                {{ ucfirst($book->visibility ?? 'private') }}
 
-                                    <span class="badge bg-secondary-subtle text-secondary">
-                                        {{ ucfirst($book->visibility) }}
-                                    </span>
+                            </span>
 
-                                </div>
+                        </div>
 
-                                <h5 class="fw-bold">
-                                    {{ $book->title }}
-                                </h5>
+                        {{-- TITLE --}}
+                        <h4 class="book-title">
 
-                                <p class="text-secondary small">
-                                    {{ \Illuminate\Support\Str::limit($book->description, 100) ?: 'Belum ada deskripsi.' }}
-                                </p>
+                            {{ $book->title }}
 
-                                <div class="small text-secondary mb-3">
+                        </h4>
 
-                                    <i class="bi bi-file-earmark me-1"></i>
+                        {{-- DESCRIPTION --}}
+                        <p class="book-description">
 
-                                    @if ($book->total_pages > 0)
-                                        {{ $book->total_pages }} halaman
-                                    @else
-                                        Belum diproses
-                                    @endif
+                            {{ \Illuminate\Support\Str::limit($book->description ?: 'Tidak ada deskripsi.', 150) }}
 
-                                    <span class="mx-2">•</span>
+                        </p>
 
-                                    <i class="bi bi-calendar3 me-1"></i>
-                                    {{ $book->created_at->format('d M Y') }}
+                        {{-- METADATA --}}
+                        <div class="book-metadata">
 
-                                </div>
+                            <span>
 
-                                {{-- ACTION --}}
-                                <div class="d-flex gap-2">
-                                    @if ($book->password)
-                                        <span class="badge bg-warning text-dark">
-                                            <i class="bi bi-lock-fill me-1"></i>
-                                            Protected
-                                        </span>
-                                    @else
-                                        <span class="badge bg-light text-secondary">
-                                            <i class="bi bi-unlock me-1"></i>
-                                            Unprotected
-                                        </span>
-                                    @endif
+                                <i class="bi bi-book"></i>
 
-                                    <a href="{{ route('books.read', ['book' => $book->id]) }}"
-                                        class="btn btn-primary btn-sm flex-fill">
+                                @if ($book->total_pages > 0)
+                                    {{ $book->total_pages }} halaman
+                                @else
+                                    Belum diproses
+                                @endif
 
-                                        <i class="bi bi-book-half"></i> Open Book
+                            </span>
 
-                                    </a>
+                            <span>
 
-                                    <a href="{{ route('books.edit', $book) }}" class="btn btn-outline-primary btn-sm">
+                                <i class="bi bi-calendar3"></i>
 
-                                        <i class="bi bi-pencil"></i>
+                                {{ $book->created_at->format('d M Y') }}
 
-                                    </a>
+                            </span>
 
-                                    <form action="{{ route('books.destroy', $book) }}" method="POST"
-                                        onsubmit="return confirm('Yakin ingin menghapus buku ini?')">
+                            @if ($book->file_size)
+                                <span>
 
-                                        @csrf
-                                        @method('DELETE')
+                                    <i class="bi bi-hdd"></i>
 
-                                        <button type="submit" class="btn btn-outline-danger btn-sm">
-                                            <i class="bi bi-trash"></i>
-                                        </button>
+                                    {{ number_format($book->file_size / 1048576, 2) }} MB
 
-                                    </form>
+                                </span>
+                            @endif
 
-                                </div>
+                        </div>
 
-                            </div>
+                        {{-- BOOK ACTIONS --}}
+                        <div class="book-actions">
+
+                            {{-- OPEN BOOK --}}
+                            <a href="{{ route('books.read', $book) }}" class="action-open">
+
+                                <i class="bi bi-book-half"></i>
+                                Open Book
+
+                            </a>
+
+                            {{-- EDIT BOOK --}}
+                            <a href="{{ route('books.edit', $book) }}" class="action-link">
+
+                                <i class="bi bi-pencil-square"></i>
+                                Edit Book
+
+                            </a>
+
+                            <div class="action-spacer"></div>
+
+                            {{-- DELETE BOOK --}}
+                            <form action="{{ route('books.destroy', $book) }}" method="POST" class="delete-form"
+                                onsubmit="return confirm('Yakin ingin menghapus buku ini?')">
+
+                                @csrf
+                                @method('DELETE')
+
+                                <button type="submit" class="action-delete">
+
+                                    <i class="bi bi-trash3"></i>
+                                    Delete
+
+                                </button>
+
+                            </form>
 
                         </div>
 
                     </div>
-                @endforeach
 
-            </div>
+                </div>
 
-            {{-- PAGINATION --}}
-            <div class="mt-4">
-                {{ $books->links() }}
-            </div>
-        @else
-            <div class="card main-card text-center p-5">
+            @empty
 
-                <i class="bi bi-journal-plus text-secondary" style="font-size: 55px;"></i>
+                {{-- EMPTY STATE --}}
+                <div class="library-empty">
 
-                <h5 class="mt-3">Belum ada buku</h5>
+                    <div class="empty-icon">
 
-                <p class="text-secondary">
-                    Mulai dengan menambahkan buku pertamamu.
-                </p>
+                        <i class="bi bi-journal-bookmark"></i>
 
-                <a href="{{ route('books.create') }}" class="btn btn-primary mx-auto">
+                    </div>
 
-                    Tambahkan Buku
+                    <h5>Belum ada buku</h5>
 
-                </a>
+                    <p>
+                        Upload PDF untuk mulai membuat
+                        koleksi flipbook milikmu.
+                    </p>
 
-            </div>
+                    <a href="{{ route('books.create') }}" class="btn-upload-book">
 
-        @endif
+                        <i class="bi bi-plus-lg"></i>
+                        Upload Book
+
+                    </a>
+
+                </div>
+            @endforelse
+
+        </div>
+
+        {{-- PAGINATION --}}
+        <div class="library-pagination">
+
+            {{ $books->withQueryString()->links('pagination::bootstrap-5') }}
+
+        </div>
 
     </div>
 
 @endsection
 
+
 @push('styles')
     <style>
-        .book-card {
-            border: none;
-            border-radius: 12px;
-            overflow: hidden;
-            transition: all .2s ease;
+        /* ==============================
+           LIBRARY PAGE
+        ============================== */
+
+        .library-page {
+            --library-primary: #2563eb;
+            --library-primary-dark: #1d4ed8;
+            --library-text: #1e293b;
+            --library-muted: #64748b;
+            --library-border: #e2e8f0;
+
+            padding: 24px 12px;
         }
 
-        .book-card:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 10px 25px rgba(0, 0, 0, .08);
+        .library-page a {
+            text-decoration: none;
+        }
+
+        /* ==============================
+           PAGE HEADER
+        ============================== */
+
+        .library-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin-bottom: 28px;
+        }
+
+        .library-eyebrow {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 1.8px;
+            color: var(--library-primary);
+            margin-bottom: 7px;
+        }
+
+        .library-header h2 {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--library-text);
+            margin-bottom: 5px;
+        }
+
+        .library-header p {
+            color: var(--library-muted);
+            font-size: 14px;
+            margin: 0;
+        }
+
+        .btn-upload-book {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            padding: 11px 20px;
+            background: var(--library-primary);
+            color: white;
+            border-radius: 9px;
+            font-size: 14px;
+            font-weight: 600;
+            transition: .2s;
+        }
+
+        .btn-upload-book:hover {
+            color: white;
+            background: var(--library-primary-dark);
+        }
+
+        /* ==============================
+           SEARCH & FILTER
+        ============================== */
+
+        .library-filter {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding: 15px;
+            border: 1px solid var(--library-border);
+            background: white;
+            border-radius: 12px;
+            margin-bottom: 25px;
+        }
+
+        .search-wrapper {
+            flex: 2;
+            min-width: 220px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 11px 15px;
+            background: #f8fafc;
+            border: 1px solid var(--library-border);
+            border-radius: 8px;
+        }
+
+        .search-wrapper i {
+            color: #94a3b8;
+            font-size: 16px;
+        }
+
+        .search-wrapper input {
+            width: 100%;
+            border: none;
+            outline: none;
+            background: transparent;
+            font-size: 14px;
+            color: var(--library-text);
+        }
+
+        .filter-wrapper {
+            flex: 1;
+            min-width: 180px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 11px 15px;
+            background: #f8fafc;
+            border: 1px solid var(--library-border);
+            border-radius: 8px;
+        }
+
+        .filter-wrapper i {
+            color: var(--library-muted);
+        }
+
+        .filter-wrapper select {
+            width: 100%;
+            border: none;
+            outline: none;
+            background: transparent;
+            font-size: 14px;
+            color: var(--library-text);
+            cursor: pointer;
+        }
+
+        .search-wrapper:focus-within,
+        .filter-wrapper:focus-within {
+            border-color: var(--library-primary);
+        }
+
+        .btn-search {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            background: #1e293b;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            font-size: 14px;
+            border-radius: 8px;
+            transition: .2s;
+        }
+
+        .btn-search:hover {
+            background: #334155;
+        }
+
+        .btn-reset {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 44px;
+            height: 44px;
+            border: 1px solid var(--library-border);
+            border-radius: 8px;
+            color: var(--library-muted);
+        }
+
+        /* ==============================
+           COLLECTION INFORMATION
+        ============================== */
+
+        .collection-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: var(--library-muted);
+            margin-bottom: 15px;
+            font-size: 13px;
+        }
+
+        /* ==============================
+           BOOK LIST
+        ============================== */
+
+        .book-list {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .book-item {
+            display: flex;
+            align-items: stretch;
+            gap: 25px;
+            background: #ffffff;
+            border: 1px solid var(--library-border);
+            border-radius: 14px;
+            padding: 22px;
+            transition: border-color .2s, box-shadow .2s;
+        }
+
+        .book-item:hover {
+            border-color: #bfdbfe;
+            box-shadow: 0 7px 25px rgba(37, 99, 235, .06);
+        }
+
+        /* ==============================
+           BOOK COVER
+        ============================== */
+
+        .book-cover {
+            flex: 0 0 135px;
+            width: 135px;
+            height: 190px;
+            overflow: hidden;
+            background: #f1f5f9;
+            border-radius: 8px;
+            border: 1px solid var(--library-border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .book-cover img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .book-cover-empty {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .book-cover-empty i {
+            font-size: 45px;
+            color: #ef4444;
+        }
+
+        .book-cover-empty span {
+            font-size: 11px;
+            font-weight: 700;
+            color: #94a3b8;
+            letter-spacing: 2px;
+        }
+
+        /* ==============================
+           BOOK CONTENT
+        ============================== */
+
+        .book-content {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .book-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 13px;
+        }
+
+        .book-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .folder-badge,
+        .protected-badge,
+        .visibility-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 9px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .folder-badge {
+            background: #eff6ff;
+            color: #2563eb;
+        }
+
+        .protected-badge {
+            background: #fff7df;
+            color: #a16207;
+        }
+
+        .visibility-badge {
+            background: #f1f5f9;
+            color: #64748b;
+        }
+
+        .book-title {
+            font-size: 20px;
+            font-weight: 700;
+            line-height: 1.5;
+            color: var(--library-text);
+            overflow-wrap: anywhere;
+            margin: 0 0 5px;
+        }
+
+        .book-description {
+            font-size: 14px;
+            color: var(--library-muted);
+            overflow-wrap: anywhere;
+            margin-bottom: 15px;
+        }
+
+        .book-metadata {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 18px;
+            color: var(--library-muted);
+            font-size: 13px;
+            margin-bottom: 20px;
+        }
+
+        .book-metadata span {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .book-metadata i {
+            color: #94a3b8;
+            font-size: 15px;
+        }
+
+        /* ==============================
+           BOOK ACTIONS
+        ============================== */
+
+        .book-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 18px;
+            margin-top: auto;
+            padding-top: 15px;
+            border-top: 1px solid #edf2f7;
+        }
+
+        .action-open {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 9px 17px;
+            background: var(--library-primary);
+            color: white;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            transition: .2s;
+        }
+
+        .action-open:hover {
+            background: var(--library-primary-dark);
+            color: white;
+        }
+
+        .action-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            color: var(--library-muted);
+            font-size: 13px;
+            font-weight: 600;
+            transition: .2s;
+        }
+
+        .action-link:hover {
+            color: var(--library-primary);
+        }
+
+        .action-spacer {
+            flex: 1;
+        }
+
+        .delete-form {
+            margin: 0;
+        }
+
+        .action-delete {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            border: none;
+            background: transparent;
+            color: #dc2626;
+            font-size: 13px;
+            padding: 8px;
+            border-radius: 6px;
+            transition: .2s;
+        }
+
+        .action-delete:hover {
+            background: #fef2f2;
+        }
+
+        /* ==============================
+           EMPTY STATE
+        ============================== */
+
+        .library-empty {
+            text-align: center;
+            padding: 65px 20px;
+            border: 1px dashed #cbd5e1;
+            border-radius: 14px;
+            background: white;
+        }
+
+        .empty-icon {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #eff6ff;
+            color: var(--library-primary);
+            border-radius: 50%;
+            font-size: 32px;
+        }
+
+        .library-empty h5 {
+            font-weight: 700;
+            color: var(--library-text);
+        }
+
+        .library-empty p {
+            color: var(--library-muted);
+            font-size: 14px;
+            margin-bottom: 22px;
+        }
+
+        .library-pagination {
+            margin-top: 25px;
+        }
+
+        /* ==============================
+           RESPONSIVE
+        ============================== */
+
+        @media (max-width: 768px) {
+
+            .library-page {
+                padding: 15px 0;
+            }
+
+            .library-header h2 {
+                font-size: 24px;
+            }
+
+            .library-filter {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .search-wrapper,
+            .filter-wrapper {
+                min-width: 0;
+                width: 100%;
+            }
+
+            .book-item {
+                gap: 15px;
+                padding: 15px;
+            }
+
+            .book-cover {
+                flex: 0 0 100px;
+                width: 100px;
+                height: 145px;
+            }
+
+            .book-title {
+                font-size: 17px;
+            }
+
+            .book-description {
+                font-size: 12px;
+            }
+
+            .book-metadata {
+                gap: 10px;
+                font-size: 11px;
+            }
+
+            .book-actions {
+                gap: 12px;
+            }
+
+            .action-spacer {
+                display: none;
+            }
+
+        }
+
+        @media (max-width: 480px) {
+
+            .book-item {
+                flex-direction: column;
+            }
+
+            .book-cover {
+                width: 100%;
+                height: 200px;
+                flex: none;
+            }
+
+            .book-actions {
+                justify-content: flex-start;
+            }
+
+            .action-open {
+                width: 100%;
+            }
+
         }
     </style>
 @endpush

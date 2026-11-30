@@ -103,17 +103,14 @@
         <a href="{{ route('folders.index') }}">
             <i class="bi bi-folder"></i> My Folders
         </a>
-        <a href="#">
-            <i class="bi bi-palette"></i> Customization
-        </a>
 
-        <hr>
+        {{-- <hr> --}}
 
-        <small class="text-muted px-3">ACCOUNT</small>
+        {{-- <small class="text-muted px-3">ACCOUNT</small> --}}
 
-        <a href="#">
+        {{-- <a href="#">
             <i class="bi bi-gear"></i> Settings
-        </a>
+        </a> --}}
 
         <form action="{{ route('logout') }}" method="POST" class="mt-3">
             @csrf
