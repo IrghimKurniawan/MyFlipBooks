@@ -6,7 +6,9 @@
 
     <div class="reader-wrapper">
 
+        {{-- READER TOOLBAR --}}
         <div class="reader-toolbar">
+
             <a href="{{ route('books.index') }}" class="btn btn-light">
                 <i class="bi bi-arrow-left"></i> Kembali
             </a>
@@ -16,33 +18,140 @@
             </div>
 
             <div class="reader-actions">
-                <button id="prevPage" class="btn btn-light" disabled>
+
+                <button type="button" id="prevPage" class="btn btn-light" disabled>
                     <i class="bi bi-chevron-left"></i>
                 </button>
 
                 <span id="pageCounter">Memuat...</span>
 
-                <button id="nextPage" class="btn btn-light" disabled>
+                <button type="button" id="nextPage" class="btn btn-light" disabled>
                     <i class="bi bi-chevron-right"></i>
                 </button>
 
-                <button id="fullscreenBtn" class="btn btn-light">
+                <button type="button" id="fullscreenBtn" class="btn btn-light">
                     <i class="bi bi-fullscreen"></i>
                 </button>
+
+
+                {{-- ANNOTATION TOOLBAR --}}
+                <div class="annotation-toolbar d-flex flex-wrap gap-2 align-items-center">
+                    {{-- UNDO --}}
+                    <button type="button" id="undoAnnotation" class="btn btn-outline-secondary btn-sm"
+                        title="Undo (Ctrl + Z)" disabled>
+
+                        <i class="bi bi-arrow-counterclockwise"></i>
+                        Undo
+
+                    </button>
+
+                    {{-- REDO --}}
+                    <button type="button" id="redoAnnotation" class="btn btn-outline-secondary btn-sm"
+                        title="Redo (Ctrl + Y)" disabled>
+
+                        <i class="bi bi-arrow-clockwise"></i>
+                        Redo
+
+                    </button>
+
+                    {{-- PILIHAN WARNA --}}
+                    <div class="annotation-control">
+
+                        <label for="annotationColor">
+                            Warna
+                        </label>
+
+                        <input type="color" id="annotationColor" class="form-control form-control-color" value="#000000"
+                            title="Pilih warna tinta">
+
+                    </div>
+
+                    {{-- PILIHAN BENTUK --}}
+                    <div class="annotation-control">
+
+                        <label for="annotationShape">
+                            Bentuk
+                        </label>
+
+                        <select id="annotationShape" class="form-select form-select-sm">
+
+                            <option value="freehand">Freehand</option>
+                            <option value="line">Garis</option>
+                            <option value="rectangle">Kotak</option>
+                            <option value="ellipse">Lingkaran</option>
+                            <option value="arrow">Panah</option>
+
+                        </select>
+
+                    </div>
+
+                    {{-- UKURAN PEN --}}
+                    <div class="annotation-control">
+
+                        <label for="annotationSize">
+                            Size: <span id="annotationSizeValue">3</span> px
+                        </label>
+
+                        <input type="range" id="annotationSize" class="form-range" min="1" max="40"
+                            value="3">
+
+                    </div>
+
+
+                    <button type="button" id="readTool" class="btn btn-primary btn-sm">
+                        <i class="bi bi-hand-index"></i> Read
+                    </button>
+
+                    <button type="button" id="penTool" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-pencil"></i> Pen
+                    </button>
+
+                    <button type="button" id="eraserTool" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-eraser"></i> Eraser
+                    </button>
+
+                    <button type="button" id="clearAnnotations" class="btn btn-outline-danger btn-sm">
+                        <i class="bi bi-trash"></i> Clear Page
+                    </button>
+
+                    {{-- CLEAR AREA --}}
+                    <button type="button" id="clearStageAnnotations" class="btn btn-outline-danger btn-sm">
+                        <i class="bi bi-trash"></i> Clear Area
+                    </button>
+
+                    <span id="annotationStatus" class="text-muted small">
+                        Mode: Read
+                    </span>
+
+                </div>
+
             </div>
+
         </div>
 
+        {{-- READER STAGE --}}
         <div class="reader-stage">
 
+            {{-- CANVAS ANOTASI LUAR BUKU --}}
+            <canvas id="stageAnnotationCanvas"></canvas>
+
+            {{-- LOADING --}}
             <div id="loadingMessage">
+
                 <div class="spinner-border text-primary"></div>
-                <p class="mt-3">Sedang memuat buku...</p>
+
+                <p class="mt-3">
+                    Sedang memuat buku...
+                </p>
+
             </div>
 
-            <div id="errorMessage" class="alert alert-danger d-none"></div>
+            {{-- ERROR MESSAGE --}}
+            <div id="errorMessage" class="alert alert-danger d-none">
+            </div>
 
             {{-- PDF READER --}}
-            <div id="bookReader" data-pdf-url="{{ route('books.file', $book) }}">
+            <div id="bookReader" data-book-id="{{ $book->id }}" data-pdf-url="{{ route('books.file', $book) }}">
 
                 <div id="bookContainer"></div>
 
@@ -50,14 +159,19 @@
 
         </div>
 
+        {{-- READER FOOTER --}}
         <div class="reader-footer">
+
             <span>MyFlipbook Reader</span>
+
             <span id="totalPages"></span>
+
         </div>
 
     </div>
 
 @endsection
+
 
 @push('styles')
     <style>
@@ -89,6 +203,7 @@
         .reader-actions {
             display: flex;
             align-items: center;
+            flex-wrap: wrap;
             gap: 10px;
         }
 
@@ -98,6 +213,8 @@
             font-size: 14px;
         }
 
+        /* READER STAGE */
+
         .reader-stage {
             flex: 1;
             min-height: 650px;
@@ -106,17 +223,27 @@
             justify-content: center;
             align-items: center;
             position: relative;
+            isolation: isolate;
             overflow: hidden;
         }
 
         #loadingMessage {
             text-align: center;
             color: #555;
+            position: relative;
+            z-index: 3;
+        }
+
+        #errorMessage {
+            position: relative;
+            z-index: 3;
         }
 
         #bookReader {
             display: none;
             width: 100%;
+            position: relative;
+            z-index: 2;
             justify-content: center;
             align-items: center;
         }
@@ -126,16 +253,78 @@
             margin: auto;
         }
 
+        /* PDF PAGE */
+
         .flipbook-page {
+            position: relative;
             background: #fff;
             overflow: hidden;
         }
 
-        .flipbook-page canvas {
+        .flipbook-page>canvas:first-child {
             display: block;
             width: 100%;
             height: 100%;
         }
+
+        /* ANNOTATION TOOLBAR */
+
+        .annotation-toolbar {
+            margin: 0;
+        }
+
+        .annotation-toolbar button {
+            min-width: 90px;
+        }
+
+        /* ANOTASI DALAM PDF */
+
+        .annotation-canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 5;
+            cursor: crosshair;
+            touch-action: none;
+            pointer-events: none;
+        }
+
+        .annotation-canvas.drawing-active {
+            pointer-events: auto;
+        }
+
+        /* ANOTASI LUAR PDF */
+
+        #stageAnnotationCanvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            cursor: crosshair;
+            pointer-events: none;
+            touch-action: none;
+        }
+
+        #stageAnnotationCanvas.drawing-active {
+            pointer-events: auto;
+        }
+
+        /* NONAKTIFKAN INTERAKSI FLIP SAAT MENGGAMBAR */
+
+        .reader-stage.annotation-drawing #bookReader,
+        .reader-stage.annotation-drawing #bookReader * {
+            pointer-events: none;
+        }
+
+        /* CANVAS PDF TETAP BISA DICORET */
+
+        .reader-stage.annotation-drawing #bookReader .annotation-canvas.drawing-active {
+            pointer-events: auto;
+        }
+
+        /* FOOTER */
 
         .reader-footer {
             padding: 12px 20px;
@@ -147,7 +336,10 @@
             border-top: 1px solid #eee;
         }
 
+        /* RESPONSIVE */
+
         @media(max-width: 768px) {
+
             .reader-stage {
                 min-height: 500px;
                 padding: 15px 5px;
@@ -162,9 +354,65 @@
                 text-align: center;
                 order: -1;
             }
+
+            .reader-actions {
+                justify-content: center;
+            }
+
+            .annotation-toolbar {
+                justify-content: center;
+            }
+
+        }
+
+        /* Annotation settings */
+
+        .annotation-control {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding: 5px 10px;
+            background: #f8f9fa;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+        }
+
+        .annotation-control label {
+            font-size: 11px;
+            font-weight: 600;
+            color: #6c757d;
+        }
+
+        #annotationColor {
+            width: 42px;
+            height: 30px;
+            padding: 3px;
+            cursor: pointer;
+        }
+
+        #annotationShape {
+            min-width: 110px;
+            cursor: pointer;
+        }
+
+        #annotationSize {
+            width: 110px;
+            margin-bottom: 0;
+            cursor: pointer;
+        }
+
+        #annotationSizeValue {
+            font-weight: 700;
+            color: #0d6efd;
+        }
+
+        .annotation-toolbar {
+            flex-wrap: wrap;
+            align-items: center;
         }
     </style>
 @endpush
+
 
 @push('scripts')
     @vite('resources/js/flipbook.js')

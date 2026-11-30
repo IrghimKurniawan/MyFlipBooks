@@ -45,17 +45,19 @@ class AuthController extends Controller
     {
         $credentials = $request->validate([
             'email' => 'required|email',
-            'password' => 'required|string',
+            'password' => 'required',
         ]);
 
-        if (Auth::attempt($credentials, $request->boolean('remember'))) {
+        if (Auth::attempt($credentials)) {
+
+            // Regenerasi session setelah login
             $request->session()->regenerate();
 
-            return redirect()->intended(route('dashboard'));
+            return redirect()->route('dashboard');
         }
 
         return back()->withErrors([
-            'email' => 'Email atau password tidak sesuai.',
+            'email' => 'Email atau password salah.',
         ])->onlyInput('email');
     }
 
@@ -66,7 +68,6 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login')
-            ->with('success', 'Berhasil logout.');
+        return redirect()->route('login');
     }
 }

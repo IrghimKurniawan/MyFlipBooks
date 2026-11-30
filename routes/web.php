@@ -1,3 +1,4 @@
+
 <?php
 
 use App\Http\Controllers\AuthController;
@@ -6,6 +7,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FolderController;
 use Illuminate\Support\Facades\Route;
 
+// Guest Routes
 Route::middleware('guest')->group(function () {
 
     Route::get('/', [AuthController::class, 'showLogin'])
@@ -21,9 +23,9 @@ Route::middleware('guest')->group(function () {
 
     Route::post('/register', [AuthController::class, 'register'])
         ->name('register.process');
-
 });
 
+// Authenticated Routes
 Route::middleware('auth')->group(function () {
 
     Route::get('/dashboard', [DashboardController::class, 'index'])
@@ -31,13 +33,17 @@ Route::middleware('auth')->group(function () {
 
     Route::post('/logout', [AuthController::class, 'logout'])
         ->name('logout');
-    Route::get('/dashboard', [DashboardController::class, 'index'])
-        ->name('dashboard');
 
+    // Books
     Route::resource('books', BookController::class);
 
-    Route::post('/logout', [AuthController::class, 'logout'])
-        ->name('logout');
+    Route::get('/books/{book}/read', [BookController::class, 'reader'])
+        ->name('books.read');
+
+    Route::get('/books/{book}/file', [BookController::class, 'file'])
+        ->name('books.file');
+
+    // Folders
     Route::get('/folders', [FolderController::class, 'index'])
         ->name('folders.index');
 
@@ -49,11 +55,12 @@ Route::middleware('auth')->group(function () {
 
     Route::delete('/folders/{folder}', [FolderController::class, 'destroy'])
         ->name('folders.destroy');
+
     Route::get('/folders/{folder}', [FolderController::class, 'show'])
         ->name('folders.show');
-    Route::get('/books/{book}/read', [BookController::class, 'reader'])
-        ->name('books.read');
-
-    Route::get('/books/{book}/file', [BookController::class, 'file'])
-        ->name('books.file');
 });
+
+// Compatibility redirect
+Route::get('/home', function () {
+    return redirect()->route('dashboard');
+})->middleware('auth');
