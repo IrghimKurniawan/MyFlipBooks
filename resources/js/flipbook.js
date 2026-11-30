@@ -816,6 +816,49 @@ document.addEventListener('DOMContentLoaded', async function () {
                 viewport: viewport
             }).promise;
 
+            // Generate thumbnail dari halaman pertama
+            if (
+                i === 1 &&
+                reader.dataset.needsMetadata === '1'
+            ) {
+                try {
+                    const response = await fetch(
+                        reader.dataset.pagesUrl,
+                        {
+                            method: 'PATCH',
+
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': reader.dataset.csrfToken
+                            },
+
+                            body: JSON.stringify({
+                                total_pages: pdf.numPages,
+
+                                thumbnail: canvas.toDataURL('image/png')
+                            })
+                        }
+                    );
+
+                    if (!response.ok) {
+                        throw new Error(
+                            'Metadata gagal disimpan: ' + response.status
+                        );
+                    }
+
+                    const data = await response.json();
+
+                    console.log('Metadata berhasil disimpan:', data);
+
+                    reader.dataset.needsMetadata = '0';
+
+                } catch (error) {
+                    console.error('Metadata error:', error);
+                }
+            }
+
+
             const pageElement = document.createElement('div');
             pageElement.className = 'flipbook-page';
 

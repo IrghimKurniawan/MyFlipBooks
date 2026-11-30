@@ -77,12 +77,20 @@
                             <div class="bg-light d-flex align-items-center justify-content-center"
                                 style="height: 180px; overflow: hidden;">
 
+
                                 @if ($book->thumbnail_path)
-                                    <img src="{{ asset('storage/' . $book->thumbnail_path) }}" alt="{{ $book->title }}"
-                                        style="width: 100%; height: 100%; object-fit: cover;">
+                                    <img src="{{ route('books.thumbnail', $book) }}" alt="{{ $book->title }}"
+                                        loading="lazy"
+                                        style="
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        ">
                                 @else
-                                    <i class="bi bi-file-earmark-pdf text-danger" style="font-size: 65px;"></i>
+                                    <i class="bi bi-file-earmark-pdf text-danger" style="font-size: 65px;">
+                                    </i>
                                 @endif
+
 
                             </div>
 
@@ -113,7 +121,12 @@
                                 <div class="small text-secondary mb-3">
 
                                     <i class="bi bi-file-earmark me-1"></i>
-                                    {{ $book->total_pages }} halaman
+
+                                    @if ($book->total_pages > 0)
+                                        {{ $book->total_pages }} halaman
+                                    @else
+                                        Belum diproses
+                                    @endif
 
                                     <span class="mx-2">•</span>
 

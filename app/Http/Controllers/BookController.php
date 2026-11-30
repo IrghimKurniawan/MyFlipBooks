@@ -328,4 +328,93 @@ class BookController extends Controller
 
         return redirect()->route('books.read', $book);
     }
+
+    public function updateTotalPages(Request $request, Book $book)
+    {
+        $this->authorizeBook($book);
+
+        abort_unless(
+            $this->isBookUnlocked($request, $book),
+            403
+        );
+
+        $validated = $request->validate([
+            'total_pages' => 'required|integer|min:1|max:100000',
+            'thumbnail' => 'required|string|max:2000000',
+        ]);
+
+        // Decode gambar dari PDF.js
+        $prefix = 'data:image/png;base64,';
+
+        abort_unless(
+            str_starts_with($validated['thumbnail'], $prefix),
+            422,
+            'Format thumbnail tidak valid.'
+        );
+
+        $image = base64_decode(
+            substr($validated['thumbnail'], strlen($prefix)),
+            true
+        );
+
+        abort_unless($image !== false, 422);
+
+        $info = @getimagesizefromstring($image);
+
+        abort_unless(
+            $info &&
+            $info[2] === IMAGETYPE_PNG &&
+            $info[0] <= 2000 &&
+            $info[1] <= 2000,
+            422,
+            'Gambar thumbnail tidak valid.'
+        );
+
+        // Lokasi penyimpanan thumbnail
+        $path = 'private/book-thumbnails/'
+            .$book->id.'/cover.png';
+
+        abort_unless(
+            Storage::disk('local')->put($path, $image),
+            500,
+            'Gagal menyimpan thumbnail.'
+        );
+
+        // Update database
+        $book->total_pages = $validated['total_pages'];
+        $book->thumbnail_path = $path;
+
+        $book->save();
+
+        return response()->json([
+            'success' => true,
+            'total_pages' => $book->total_pages,
+        ]);
+    }
+
+    public function thumbnail(Book $book)
+    {
+        $this->authorizeBook($book);
+
+        $disk = Storage::disk('local');
+
+        abort_unless(
+            $book->thumbnail_path &&
+            str_starts_with(
+                $book->thumbnail_path,
+                'private/book-thumbnails/'.$book->id.'/'
+            ) &&
+            $disk->exists($book->thumbnail_path),
+            404
+        );
+
+        return response()->file(
+            $disk->path($book->thumbnail_path),
+            [
+                'Content-Type' => 'image/png',
+                'Cache-Control' => 'private, no-store',
+                'X-Content-Type-Options' => 'nosniff',
+            ]
+        );
+    }
 }

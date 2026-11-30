@@ -151,7 +151,9 @@
             </div>
 
             {{-- PDF READER --}}
-            <div id="bookReader" data-book-id="{{ $book->id }}" data-pdf-url="{{ route('books.file', $book) }}">
+            <div id="bookReader" data-book-id="{{ $book->id }}" data-pdf-url="{{ route('books.file', $book) }}"
+                data-pages-url="{{ route('books.pages.update', $book) }}" data-csrf-token="{{ csrf_token() }}"
+                data-needs-metadata="{{ !$book->thumbnail_path || !$book->total_pages ? '1' : '0' }}">
 
                 <div id="bookContainer"></div>
 

@@ -77,6 +77,13 @@ Route::middleware('auth')->group(function () {
         [BookController::class, 'unlock'])
         ->middleware('throttle:5,1')
         ->name('books.unlock.process');
+    Route::patch('/books/{book}/pages',
+        [BookController::class, 'updateTotalPages'])
+        ->name('books.pages.update');
+
+    Route::get('/books/{book}/thumbnail',
+        [BookController::class, 'thumbnail'])
+        ->name('books.thumbnail');
 
 });
 
