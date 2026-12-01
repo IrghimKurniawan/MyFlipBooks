@@ -9,7 +9,7 @@
         {{-- HEADER --}}
         <div class="d-flex justify-content-between align-items-center mb-4">
             <div>
-                <h3 class="fw-bold mb-1">My Folders</h3>
+                <h3 class="fw-bold mb-1">Folders</h3>
                 <p class="text-muted mb-0">
                     Organize your books into folders.
                 </p>

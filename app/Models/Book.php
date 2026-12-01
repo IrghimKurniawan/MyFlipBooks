@@ -22,8 +22,13 @@ class Book extends Model
         'visibility',
         'allow_download',
     ];
+
     protected $hidden = [
         'password',
+    ];
+
+    protected $cast = [
+        'allow_download' => 'boolean',
     ];
 
     // Relasi ke user
@@ -42,5 +47,10 @@ class Book extends Model
     public function pages()
     {
         return $this->hasMany(BookPage::class);
+    }
+
+    public function audioHotspots()
+    {
+        return $this->hasMany(BookAudioHotspot::class);
     }
 }

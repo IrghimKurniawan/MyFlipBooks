@@ -91,15 +91,13 @@ class BookController extends Controller
     }
 
     // Form edit buku
-    public function edit(Book $book)
+    public function edit(Request $request, Book $book)
     {
         $this->authorizeBook($book);
 
-        $folders = Folder::where('user_id', auth()->id())
-            ->orderBy('name')
-            ->get();
+        $request->session()->reflash();
 
-        return view('books.edit', compact('book', 'folders'));
+        return redirect()->route('books.read', $book);
     }
 
     // Update buku
@@ -121,8 +119,9 @@ class BookController extends Controller
 
         $book->update($validated);
 
-        return redirect()->route('books.index')
-            ->with('success', 'Buku berhasil diperbarui!');
+        return redirect()
+            ->route('books.read', $book)
+            ->with('success', 'Informasi buku berhasil diperbarui.');
     }
 
     // Hapus buku
@@ -136,6 +135,9 @@ class BookController extends Controller
         }
 
         $book->delete();
+        Storage::disk('local')->deleteDirectory(
+            'private/book-audios/'.$book->id
+        );
 
         return redirect()->route('books.index')
             ->with('success', 'Buku berhasil dihapus!');
@@ -162,16 +164,24 @@ class BookController extends Controller
     {
         $this->authorizeBook($book);
 
-        // Cek apakah buku terkunci
-        if (! $this->isBookUnlocked($request, $book)) {
-            return redirect()->route(
-                'books.unlock',
-                $book
-            );
-        }
+        $folders = Folder::where('user_id', auth()->id())
+            ->orderBy('name')
+            ->get();
+
+        $isUnlocked = $this->isBookUnlocked($request, $book);
+
+        $book->load([
+            'audioHotspots' => function ($query) {
+                $query->orderBy('page_number')->orderBy('id');
+            },
+        ]);
 
         return response()
-            ->view('books.reader', compact('book'))
+            ->view('books.studio', compact(
+                'book',
+                'folders',
+                'isUnlocked'
+            ))
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -238,8 +248,11 @@ class BookController extends Controller
         $request->session()->forget($this->bookUnlockKey($book));
 
         return redirect()
-            ->route('books.edit', $book)
-            ->with('success', 'password buku berhasil disimpan');
+            ->route('books.read', [
+                'book' => $book,
+                'panel' => 'security',
+            ])
+            ->with('success', 'Password buku berhasil disimpan.');
     }
 
     public function removePassword(Request $request, Book $book)
@@ -252,7 +265,10 @@ class BookController extends Controller
         );
 
         return redirect()
-            ->route('books.edit', $book)
+            ->route('books.read', [
+                'book' => $book,
+                'panel' => 'security',
+            ])
             ->with('success', 'Password buku berhasil dihapus.');
     }
 
@@ -416,5 +432,211 @@ class BookController extends Controller
                 'X-Content-Type-Options' => 'nosniff',
             ]
         );
+    }
+
+    public function updateDownloadSettings(Request $request, Book $book)
+    {
+        $this->authorizeBook($book);
+        $request->validate([
+            'allow_download' => 'required|boolean',
+        ]);
+        $book->allow_download = $request->boolean('allow_download');
+        $book->save();
+
+        return redirect()
+            ->route('books.read', [
+                'book' => $book,
+                'panel' => 'download',
+            ])
+            ->with(
+                'success',
+                $book->allow_download
+                    ? 'Download berhasil diaktifkan.'
+                    : 'Download berhasil dinonaktifkan.'
+            );
+    }
+
+    public function download(Request $request, Book $book)
+    {
+        $this->authorizeBook($book);
+        abort_unless(
+            $book->allow_download,
+            403,
+            'Download buku Tidak diizinkan.'
+        );
+        if (! $this->isBookUnlocked($request, $book)) {
+            return redirect()->route('books.unlock', $book);
+        }
+
+        return $this->downloadPdf($book);
+    }
+
+    public function downloadPdf(Book $book)
+    {
+        $disk = Storage::disk('local');
+        $path = $book->original_file_path;
+
+        abort_unless(
+            $path && $disk->exists($path),
+            404,
+            'file pdf tidak ditemukan',
+        );
+        $filename = Str::slug($book->title);
+        if (! $filename) {
+            $filename = 'book-'.$book->id;
+        }
+
+        return $disk->download(
+            $path,
+            $filename.'.pdf',
+            [
+                'Content-Type' => 'application/pdf',
+                'Cache-Control' => 'private, no-store',
+                'X-Content-Type-Options' => 'nosniff',
+            ]
+        );
+    }
+
+    public function updateAudioPosition(Request $request,
+        Book $book,
+        $audio)
+    {
+        $this->authorizeBook($book);
+        abort_unless(
+            $this->isBookUnlocked($request, $book),
+            403
+        );
+        $hotspot = $book->audioHotspots()
+            ->findOrFail($audio);
+        $validated = $request->validate([
+            'position_x' => 'required|numeric|min:5|max:95',
+            'position_y' => 'required|numeric|min:5|max:95',
+        ]);
+
+        $hotspot->update($validated);
+
+        return response()->json([
+            'success' => true,
+            'position_x' => $hotspot->position_x,
+            'position_y' => $hotspot->position_y,
+        ]);
+    }
+
+    public function audioFile(Request $request, Book $book, $audio)
+    {
+        $this->authorizeBook($book);
+        abort_unless(
+            $this->isBookUnlocked($request, $book),
+            403,
+            'Buku masih Terkunci'
+        );
+        $hotspot = $book->audioHotspots()->findOrFail($audio);
+        $disk = Storage::disk('local');
+        abort_unless(
+            $disk->exists($hotspot->audio_path),
+            404,
+            'File audio tidak ditemukan.'
+        );
+
+        return response()->file(
+            $disk->path($hotspot->audio_path),
+            [
+                'Content-Type' => 'audio/mpeg',
+                'Content-Disposition' => 'inline',
+                'Cache-Control' => 'private, no-store',
+                'X-Content-Type-Options' => 'nosniff',
+            ]
+        );
+    }
+
+    public function destroyAudio(
+        Request $request,
+        Book $book,
+        $audio
+    ) {
+        $this->authorizeBook($book);
+
+        abort_unless(
+            $this->isBookUnlocked($request, $book),
+            403
+        );
+
+        $hotspot = $book->audioHotspots()
+            ->findOrFail($audio);
+
+        $path = $hotspot->audio_path;
+
+        $hotspot->delete();
+
+        Storage::disk('local')->delete($path);
+
+        return redirect()
+            ->route('books.read', [
+                'book' => $book,
+                'panel' => 'audio',
+            ])
+            ->with('success', 'Audio hotspot berhasil dihapus.');
+    }
+
+    public function storeAudio(Request $request, Book $book)
+    {
+        $this->authorizeBook($book);
+
+        abort_unless(
+            $this->isBookUnlocked($request, $book),
+            403,
+            'Buku masih terkunci.'
+        );
+
+        abort_unless(
+            $book->total_pages > 0,
+            422,
+            'Jumlah halaman PDF belum diproses.'
+        );
+
+        $validated = $request->validate([
+            'audio_title' => 'required|string|max:255',
+            'page_number' => 'required|integer|min:1|max:'.$book->total_pages,
+            'audio_file' => 'required|file|mimes:mp3|max:102400',
+            'position_x' => 'required|numeric|min:5|max:95',
+            'position_y' => 'required|numeric|min:5|max:95',
+            'loop' => 'required|boolean',
+        ]);
+
+        // Simpan file MP3 ke private storage
+        $path = $request->file('audio_file')->storeAs(
+            'private/book-audios/'.$book->id,
+            Str::uuid().'.mp3',
+            'local'
+        );
+
+        abort_unless(
+            $path,
+            500,
+            'Gagal menyimpan audio.'
+        );
+
+        // Simpan metadata audio
+        try {
+            $book->audioHotspots()->create([
+                'title' => $validated['audio_title'],
+                'page_number' => $validated['page_number'],
+                'audio_path' => $path,
+                'position_x' => $validated['position_x'],
+                'position_y' => $validated['position_y'],
+                'loop' => $request->boolean('loop'),
+            ]);
+        } catch (\Throwable $error) {
+            Storage::disk('local')->delete($path);
+
+            throw $error;
+        }
+
+        return redirect()
+            ->route('books.read', [
+                'book' => $book,
+                'panel' => 'audio',
+            ])
+            ->with('success', 'Audio hotspot berhasil ditambahkan.');
     }
 }

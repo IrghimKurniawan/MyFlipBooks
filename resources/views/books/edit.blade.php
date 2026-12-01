@@ -276,38 +276,181 @@
 
                 </form>
 
+
                 {{-- REMOVE PASSWORD --}}
                 @if ($book->password)
                     <hr class="my-4">
 
                     <div class="mb-3">
-
                         <h6 class="fw-semibold text-danger">
                             Remove Password
                         </h6>
 
                         <small class="text-muted">
-                            Buku dapat dibuka tanpa memasukkan password
-                            setelah perlindungan password dihapus.
+                            Hapus perlindungan password pada buku ini.
+                        </small>
+                    </div>
+
+                    {{-- BUTTON TRIGGER --}}
+                    <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal"
+                        data-bs-target="#removePasswordModal">
+
+                        <i class="bi bi-unlock me-1"></i>
+                        Remove Password
+
+                    </button>
+
+                    {{-- CONFIRMATION MODAL --}}
+                    <div class="modal fade" id="removePasswordModal" tabindex="-1"
+                        aria-labelledby="removePasswordTitle" aria-hidden="true">
+
+                        <div class="modal-dialog modal-dialog-centered">
+
+                            <div class="modal-content password-modal">
+
+                                <div class="modal-header border-0 pb-0">
+
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
+                                    </button>
+
+                                </div>
+
+                                <div class="modal-body text-center px-4 pb-4">
+
+                                    <div class="remove-password-icon">
+
+                                        <i class="bi bi-unlock"></i>
+
+                                    </div>
+
+                                    <h4 class="fw-bold mt-3" id="removePasswordTitle">
+
+                                        Remove Password?
+
+                                    </h4>
+
+                                    <p class="text-muted mt-2 mb-3">
+
+                                        Perlindungan password untuk buku
+                                        <strong>{{ $book->title }}</strong>
+                                        akan dihapus.
+
+                                    </p>
+
+                                    <p class="text-muted small">
+
+                                        Buku dapat dibuka tanpa memasukkan
+                                        password setelah tindakan ini.
+
+                                    </p>
+
+                                    <div class="d-flex gap-2 mt-4">
+
+                                        {{-- CANCEL --}}
+                                        <button type="button" class="btn btn-light flex-fill" data-bs-dismiss="modal">
+
+                                            Cancel
+
+                                        </button>
+
+                                        {{-- CONFIRM REMOVE --}}
+                                        <form action="{{ route('books.password.remove', $book) }}" method="POST"
+                                            class="flex-fill">
+
+                                            @csrf
+                                            @method('DELETE')
+
+                                            <button type="submit" class="btn btn-danger w-100">
+
+                                                Remove Password
+
+                                            </button>
+
+                                        </form>
+
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+                @endif
+
+
+                {{-- DOWNLOAD SETTINGS --}}
+                <div class="card main-card border-0 shadow-sm mt-4" style="max-width: 800px;">
+
+                    <div class="card-header bg-white py-3">
+
+                        <h5 class="mb-1 fw-semibold">
+                            <i class="bi bi-download text-primary me-2"></i>
+                            Download Settings
+                        </h5>
+
+                        <small class="text-muted">
+                            Atur izin download buku.
                         </small>
 
                     </div>
 
-                    <form action="{{ route('books.password.remove', $book) }}" method="POST"
-                        onsubmit="return confirm('Yakin ingin menghapus password buku ini?')">
+                    <div class="card-body p-4">
 
-                        @csrf
-                        @method('DELETE')
+                        <form action="{{ route('books.download.settings', $book) }}" method="POST">
 
-                        <button type="submit" class="btn btn-outline-danger">
+                            @csrf
+                            @method('PATCH')
 
-                            <i class="bi bi-unlock me-1"></i>
-                            Remove Password
+                            <div class="d-flex align-items-center
+                        justify-content-between gap-3">
 
-                        </button>
+                                <div>
+                                    <h6 class="fw-semibold mb-1">
+                                        Allow Download
+                                    </h6>
 
-                    </form>
-                @endif
+                                    <small class="text-muted">
+                                        Izinkan pengguna yang memiliki akses
+                                        untuk mengunduh PDF asli.
+                                    </small>
+                                </div>
+
+                                <input type="hidden" name="allow_download" value="0">
+
+                                <div class="form-check form-switch">
+
+                                    <input type="checkbox" class="form-check-input" name="allow_download"
+                                        id="allowDownload" value="1"
+                                        style="width: 48px; height: 25px; cursor: pointer;"
+                                        {{ $book->allow_download ? 'checked' : '' }}>
+
+                                </div>
+
+                            </div>
+
+                            @error('allow_download')
+                                <small class="text-danger">
+                                    {{ $message }}
+                                </small>
+                            @enderror
+
+                            <hr>
+
+                            <button type="submit" class="btn btn-primary">
+
+                                <i class="bi bi-save me-1"></i>
+                                Save Settings
+
+                            </button>
+
+                        </form>
+
+                    </div>
+
+                </div>
+
 
             </div>
 
@@ -341,4 +484,59 @@
 
         }
     </script>
+@endpush
+
+@push('styles')
+    <style>
+        .password-modal {
+            border: none;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, .12);
+        }
+
+        .remove-password-icon {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #fee2e2;
+            color: #dc2626;
+            border-radius: 50%;
+            font-size: 35px;
+        }
+
+        .password-modal h4 {
+            color: #1e293b;
+            font-size: 23px;
+        }
+
+        .password-modal p {
+            font-size: 14px;
+            line-height: 1.7;
+        }
+
+        .password-modal .btn {
+            padding: 11px 15px;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 13px;
+        }
+
+        .password-modal .btn-light {
+            background: #f1f5f9;
+            color: #475569;
+        }
+
+        .password-modal .btn-danger {
+            background: #dc2626;
+            border-color: #dc2626;
+        }
+
+        .password-modal .btn-danger:hover {
+            background: #b91c1c;
+            border-color: #b91c1c;
+        }
+    </style>
 @endpush

@@ -11,10 +11,10 @@
 
             <div>
                 <div class="library-eyebrow">
-                    MY COLLECTION
+                    COLLECTION
                 </div>
 
-                <h2>My Library</h2>
+                <h2>Library</h2>
 
                 <p>
                     Kelola dan atur semua flipbook milikmu.
@@ -248,12 +248,20 @@
                             </a>
 
                             {{-- EDIT BOOK --}}
-                            <a href="{{ route('books.edit', $book) }}" class="action-link">
+                            <a href="{{ route('books.read', $book) }}" class="action-link">
 
-                                <i class="bi bi-pencil-square"></i>
-                                Edit Book
+                                <i class="bi bi-book-half"></i>
+                                Open Studio
 
                             </a>
+                            @if ($book->allow_download)
+                                <a href="{{ route('books.download', $book) }}" class="action-link">
+
+                                    <i class="bi bi-download"></i>
+                                    Download
+
+                                </a>
+                            @endif
 
                             <div class="action-spacer"></div>
 
@@ -324,8 +332,8 @@
 @push('styles')
     <style>
         /* ==============================
-           LIBRARY PAGE
-        ============================== */
+                   LIBRARY PAGE
+                ============================== */
 
         .library-page {
             --library-primary: #2563eb;
@@ -342,8 +350,8 @@
         }
 
         /* ==============================
-           PAGE HEADER
-        ============================== */
+                   PAGE HEADER
+                ============================== */
 
         .library-header {
             display: flex;
@@ -395,8 +403,8 @@
         }
 
         /* ==============================
-           SEARCH & FILTER
-        ============================== */
+                   SEARCH & FILTER
+                ============================== */
 
         .library-filter {
             display: flex;
@@ -497,8 +505,8 @@
         }
 
         /* ==============================
-           COLLECTION INFORMATION
-        ============================== */
+                   COLLECTION INFORMATION
+                ============================== */
 
         .collection-info {
             display: flex;
@@ -510,8 +518,8 @@
         }
 
         /* ==============================
-           BOOK LIST
-        ============================== */
+                   BOOK LIST
+                ============================== */
 
         .book-list {
             display: flex;
@@ -536,8 +544,8 @@
         }
 
         /* ==============================
-           BOOK COVER
-        ============================== */
+                   BOOK COVER
+                ============================== */
 
         .book-cover {
             flex: 0 0 135px;
@@ -580,8 +588,8 @@
         }
 
         /* ==============================
-           BOOK CONTENT
-        ============================== */
+                   BOOK CONTENT
+                ============================== */
 
         .book-content {
             flex: 1;
@@ -670,8 +678,8 @@
         }
 
         /* ==============================
-           BOOK ACTIONS
-        ============================== */
+                   BOOK ACTIONS
+                ============================== */
 
         .book-actions {
             display: flex;
@@ -742,8 +750,8 @@
         }
 
         /* ==============================
-           EMPTY STATE
-        ============================== */
+                   EMPTY STATE
+                ============================== */
 
         .library-empty {
             text-align: center;
@@ -782,8 +790,8 @@
         }
 
         /* ==============================
-           RESPONSIVE
-        ============================== */
+                   RESPONSIVE
+                ============================== */
 
         @media (max-width: 768px) {
 

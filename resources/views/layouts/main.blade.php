@@ -98,10 +98,10 @@
         </a>
 
         <a href="{{ route('books.index') }}">
-            <i class="bi bi-book"></i> My Library
+            <i class="bi bi-book"></i>Library
         </a>
         <a href="{{ route('folders.index') }}">
-            <i class="bi bi-folder"></i> My Folders
+            <i class="bi bi-folder"></i>Folders
         </a>
 
         {{-- <hr> --}}

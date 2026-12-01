@@ -1,6 +1,7 @@
-
 import * as pdfjsLib from 'pdfjs-dist';
 import { PageFlip } from 'page-flip';
+
+import { createAudioHotspotManager } from './audio-hotspots.js';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc =
     '/vendor/pdfjs/pdf.worker.min.mjs';
@@ -9,7 +10,7 @@ document.addEventListener('DOMContentLoaded', async function () {
 
     const reader = document.getElementById('bookReader');
     if (!reader) return;
-
+    const audioHotspots = createAudioHotspotManager(reader);
     const pdfUrl = reader.dataset.pdfUrl;
 
     const loadingMessage = document.getElementById('loadingMessage');
@@ -789,8 +790,16 @@ document.addEventListener('DOMContentLoaded', async function () {
         const firstPage = await pdf.getPage(1);
         const viewport = firstPage.getViewport({ scale: 1 });
 
-        const maxWidth = window.innerWidth < 768 ? 340 : 500;
-        const maxHeight = window.innerHeight < 800 ? 500 : 650;
+        const availableWidth = stage.clientWidth - 32;
+
+        const maxWidth = Math.max(
+            1,
+            Math.min(500, Math.floor(availableWidth / 2))
+        );
+
+        const maxHeight = window.innerHeight < 800
+            ? 500
+            : 650;
 
         const scale = Math.min(
             maxWidth / viewport.width,
@@ -880,6 +889,7 @@ document.addEventListener('DOMContentLoaded', async function () {
             annotationCanvases[pageIndex] = annotationCanvas;
 
             initializeAnnotation(annotationCanvas, pageIndex);
+            audioHotspots.mount(pageElement, i);
 
             pageElements.push(pageElement);
 
@@ -927,6 +937,7 @@ document.addEventListener('DOMContentLoaded', async function () {
         pageFlip.loadFromHTML(
             bookContainer.querySelectorAll('.flipbook-page')
         );
+        audioHotspots.connectPageFlip(pageFlip);
 
         // Atur ukuran canvas area luar buku
         stageCanvas.width = stage.clientWidth;

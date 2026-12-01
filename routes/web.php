@@ -84,7 +84,34 @@ Route::middleware('auth')->group(function () {
     Route::get('/books/{book}/thumbnail',
         [BookController::class, 'thumbnail'])
         ->name('books.thumbnail');
+    // Download Book
+    Route::get('/books/{book}/download',
+        [BookController::class, 'download'])
+        ->name('books.download');
 
+    // Download Settings
+    Route::patch('/books/{book}/download-settings',
+        [BookController::class, 'updateDownloadSettings'])
+        ->name('books.download.settings');
+
+    // AUDIO HOTSPOTS
+
+    Route::post('/books/{book}/audio',
+        [BookController::class, 'storeAudio'])
+        ->name('books.audio.store');
+
+    Route::patch('/books/{book}/audio/{audio}/position',
+        [BookController::class, 'updateAudioPosition'])
+        ->name('books.audio.position');
+
+    Route::get('/books/{book}/audio/{audio}/file',
+        [BookController::class, 'audioFile'])
+        ->name('books.audio.file');
+
+    Route::delete('/books/{book}/audio/{audio}',
+        [BookController::class, 'destroyAudio'])
+        ->name('books.audio.destroy');
+    
 });
 
 // Compatibility redirect
