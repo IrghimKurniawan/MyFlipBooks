@@ -247,13 +247,13 @@
 
                             </a>
 
-                            {{-- EDIT BOOK --}}
-                            <a href="{{ route('books.read', $book) }}" class="action-link">
+                            {{-- EDIT BOOK
+                            <a href="{{ route('books.read', $book) }}" class="action-open">
 
                                 <i class="bi bi-book-half"></i>
                                 Open Studio
 
-                            </a>
+                            </a> --}}
                             @if ($book->allow_download)
                                 <a href="{{ route('books.download', $book) }}" class="action-link">
 

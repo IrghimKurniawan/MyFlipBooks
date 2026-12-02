@@ -1,66 +1,278 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# MyFlipbook
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+MyFlipbook adalah aplikasi flipbook interaktif berbasis web untuk kebutuhan pengelolaan dan distribusi dokumen digital di lingkungan internal kantor. Aplikasi mengubah PDF menjadi buku digital interaktif serta mendukung audio dan video yang disimpan secara lokal pada server.
 
-## About Laravel
+## Fitur Utama
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- Login, register, dashboard, dan manajemen folder serta buku.
+- Upload PDF, thumbnail, dan flipbook reader dengan efek membalik halaman.
+- Anotasi, drawing tools, undo, dan redo.
+- Proteksi buku menggunakan password.
+- Pengaturan izin download PDF.
+- Audio hotspot MP3 dengan drag and drop.
+- Video hotspot MP4 lokal dengan drag and drop dan pengaturan ukuran.
+- Share link, regenerate link, dan embed iframe.
+- Shared reader tanpa menu editor.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Tech Stack
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+| Teknologi | Keterangan |
+| --- | --- |
+| Laravel 10 | Backend |
+| PHP 8.1.10 | Versi pengembangan |
+| MySQL | Database |
+| Blade & Bootstrap 5 | Antarmuka |
+| JavaScript & Vite | Frontend dan asset bundling |
+| PDF.js (`pdfjs-dist`) | Rendering PDF |
+| StPageFlip (`page-flip`) | Efek flipbook |
 
-## Learning Laravel
+## Prasyarat
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+Pastikan sudah tersedia:
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+- PHP 8.1 atau versi kompatibel dengan `composer.lock`.
+- Composer 2.
+- MySQL atau MariaDB yang kompatibel.
+- Node.js dan npm yang kompatibel dengan versi Vite pada `package.json`.
+- Git.
+- Laragon, XAMPP, atau lingkungan PHP lokal lainnya (opsional).
+- Ekstensi PHP yang diperlukan Composer/Laravel, termasuk PDO MySQL, OpenSSL, Fileinfo, Mbstring, XML, dan GD untuk pemeriksaan thumbnail.
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Petunjuk Instalasi
 
-## Laravel Sponsors
+### 1. Clone repository
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+Ganti URL berikut dengan URL repository MyFlipbook yang sebenarnya.
 
-### Premium Partners
+```bash
+git clone https://github.com/USERNAME/myflipbook.git
+cd myflipbook
+```
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+### 2. Install dependency
 
-## Contributing
+```bash
+composer install
+npm ci
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Jika repository belum memiliki `package-lock.json`, gunakan `npm install` sebagai pengganti `npm ci`.
 
-## Code of Conduct
+### 3. Buat file environment
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Windows (Command Prompt):
 
-## Security Vulnerabilities
+```cmd
+copy .env.example .env
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Windows (PowerShell):
 
-## License
+```powershell
+Copy-Item .env.example .env
+```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Linux/macOS:
+
+```bash
+cp .env.example .env
+```
+
+### 4. Generate application key
+
+```bash
+php artisan key:generate
+```
+
+Lakukan pada instalasi baru. Jangan mengganti application key server yang sudah digunakan tanpa memahami dampaknya terhadap sesi dan data terenkripsi.
+
+### 5. Konfigurasi database
+
+Aktifkan MySQL, lalu buat database bernama `flipbook` melalui phpMyAdmin, HeidiSQL, atau SQL:
+
+```sql
+CREATE DATABASE flipbook CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+Sesuaikan konfigurasi `.env`:
+
+```dotenv
+APP_NAME=MyFlipbook
+APP_ENV=local
+APP_DEBUG=true
+APP_URL=http://127.0.0.1:8000
+
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=flipbook
+DB_USERNAME=root
+DB_PASSWORD=
+```
+
+Port, username, dan password di atas hanya contoh konfigurasi lokal. Gunakan konfigurasi database masing-masing.
+
+### 6. Jalankan migration
+
+```bash
+php artisan migrate
+```
+
+Jangan menggunakan `migrate:fresh` pada database yang sudah berisi data karena perintah tersebut menghapus seluruh tabel. Buat akun pertama melalui halaman Register.
+
+### 7. Siapkan PDF.js worker
+
+Pastikan file `public/vendor/pdfjs/pdf.worker.min.mjs` tersedia. Jika belum, salin worker dari dependency `pdfjs-dist` yang sudah terpasang.
+
+Windows (PowerShell):
+
+```powershell
+New-Item -ItemType Directory -Force public/vendor/pdfjs
+Copy-Item node_modules/pdfjs-dist/build/pdf.worker.min.mjs public/vendor/pdfjs/pdf.worker.min.mjs -Force
+```
+
+Linux/macOS:
+
+```bash
+mkdir -p public/vendor/pdfjs
+cp node_modules/pdfjs-dist/build/pdf.worker.min.mjs public/vendor/pdfjs/pdf.worker.min.mjs
+```
+
+Versi worker harus sama dengan versi PDF.js yang digunakan aplikasi. Jika nama atau lokasi file berbeda, periksa versi dependency dan sesuaikan dengan konfigurasi `workerSrc` pada `flipbook.js` dan `shared-reader.js`.
+
+Pastikan juga `public/css/studio.css`, `public/css/shared-reader.css`, dan `public/favicon.svg` tersedia pada repository.
+
+### 8. Bersihkan cache Laravel
+
+```bash
+php artisan optimize:clear
+```
+
+### 9. Jalankan aplikasi
+
+Buka dua terminal dari folder project.
+
+Terminal 1 — Laravel:
+
+```bash
+php artisan serve
+```
+
+Terminal 2 — Vite:
+
+```bash
+npm run dev
+```
+
+Akses aplikasi melalui `http://127.0.0.1:8000`.
+
+## Konfigurasi Upload File
+
+Periksa lokasi konfigurasi PHP dengan `php --ini`. Sesuaikan `php.ini` yang digunakan server web agar batas upload memenuhi kebutuhan aplikasi. Contoh untuk PDF hingga 1 GiB dan audio/video hingga 100 MiB:
+
+```ini
+upload_max_filesize = 1024M
+post_max_size = 1100M
+max_execution_time = 300
+max_input_time = 300
+```
+
+Restart PHP/server setelah mengubah konfigurasi. Batas aktual mengikuti validasi Laravel, konfigurasi PHP, dan batas request web server. Gunakan MP4 dengan codec H.264/AAC untuk kompatibilitas browser yang baik.
+
+## Private Storage
+
+PDF, audio, video, dan thumbnail disimpan pada disk lokal Laravel, bukan folder publik.
+
+```text
+storage/app/private/
+├── books/
+├── book-thumbnails/
+├── book-audios/
+└── book-videos/
+```
+
+Pastikan proses PHP memiliki izin membaca dan menulis ke `storage/` serta `bootstrap/cache/`. Tidak perlu membuat symbolic link publik untuk file privat tersebut. Akses file harus melalui controller dengan pemeriksaan izin, password, dan share token.
+
+## Cara Penggunaan
+
+1. Register dan login ke MyFlipbook.
+2. Buat folder bila diperlukan, kemudian upload PDF.
+3. Buka Studio dan tunggu proses rendering buku selesai.
+4. Atur password dan izin download sesuai kebutuhan.
+5. Tambahkan audio MP3 atau video MP4 pada halaman yang diinginkan.
+6. Aktifkan Edit Hotspot Position untuk menggeser ikon, lalu nonaktifkan untuk memutar media.
+7. Buka menu Share, aktifkan Share Link, lalu salin link atau embed code.
+8. Uji link melalui jendela Incognito untuk memastikan akses pengunjung berfungsi.
+
+## Akses Melalui Jaringan Lokal Kantor
+
+Untuk pengujian LAN, cari IP komputer server dengan `ipconfig` (Windows) atau perintah jaringan sesuai sistem operasi. Contoh IP: `192.168.1.10`.
+
+Ubah `.env`:
+
+```dotenv
+APP_URL=http://192.168.1.10:8000
+```
+
+Hentikan Vite development server, kemudian jalankan:
+
+```bash
+npm run build
+php artisan optimize:clear
+php artisan serve --host=0.0.0.0 --port=8000
+```
+
+Jika `public/hot` tertinggal setelah Vite dihentikan, hapus file tersebut. Pastikan firewall hanya mengizinkan akses dari jaringan yang dikehendaki. Buka Studio menggunakan alamat LAN agar link yang dihasilkan dapat diakses oleh komputer lain.
+
+Akses dari komputer lain pada jaringan yang sama: `http://192.168.1.10:8000` (ganti dengan IP server yang sebenarnya).
+
+Untuk deployment production, gunakan Apache/Nginx dengan document root `public/`, HTTPS, `APP_ENV=production`, `APP_DEBUG=false`, kredensial database yang aman, dan pembatasan akses jaringan kantor/VPN. Jangan gunakan `php artisan serve` sebagai server production.
+
+## Embed Flipbook
+
+Aktifkan Share Link di Studio, kemudian salin kode iframe yang dihasilkan. Contoh:
+
+```html
+<iframe
+    src="https://flipbook.kantor.example/share/TOKEN_BUKU"
+    width="100%"
+    height="650"
+    style="border: 0;"
+    loading="lazy"
+    allowfullscreen>
+</iframe>
+```
+
+Secara default, embedding hanya diizinkan dari origin yang sama. Jika portal kantor memiliki origin berbeda, sesuaikan allowlist pada `.env`:
+
+```dotenv
+MYFLIPBOOK_FRAME_ANCESTORS="'self' https://portal.kantor.example"
+```
+
+Ganti domain contoh dengan alamat portal sebenarnya, lalu jalankan `php artisan optimize:clear`. Uji session cookie dan password dalam iframe; browser dapat membatasi cookie lintas situs. Jangan menonaktifkan CSRF.
+
+## Troubleshooting
+
+| Masalah | Solusi |
+| --- | --- |
+| Route atau view tidak ditemukan | Jalankan `php artisan optimize:clear` dan periksa route/nama file. |
+| Database connection refused | Pastikan MySQL aktif dan konfigurasi `.env` sesuai. |
+| Vite manifest not found | Jalankan `npm run dev` atau `npm run build`. |
+| PDF worker gagal dimuat | Periksa file worker dan kesesuaian versi `pdfjs-dist`. |
+| Shared reader berantakan | Pastikan `public/css/shared-reader.css` tersedia dan berhasil dimuat. |
+| Upload gagal karena ukuran | Periksa validasi Laravel, `php.ini`, dan batas web server. |
+| Video tidak dapat diputar | Periksa file MP4, codec, dan endpoint media. |
+| Share link tidak dapat diakses komputer lain | Gunakan IP/domain server, bukan localhost, dan periksa firewall. |
+
+## Catatan Keamanan dan Performa
+
+- Jangan commit `.env`, kredensial, atau dokumen internal kantor ke Git.
+- Share link memberikan akses kepada pemegang link yang dapat menjangkau server. Gunakan password dan pembatasan jaringan untuk dokumen sensitif.
+- Menonaktifkan download membatasi endpoint unduhan resmi, bukan mencegah seluruh bentuk penyalinan atau tangkapan layar.
+- Audio dan video disimpan lokal; untuk mode offline penuh, pastikan seluruh asset Studio yang masih menggunakan CDN juga dipindahkan ke lokal.
+- PDF dengan ratusan halaman dapat membutuhkan waktu dan memori yang cukup besar karena reader saat ini merender seluruh halaman. Lazy rendering merupakan pengembangan berikutnya.
+- Cadangkan database dan private storage secara berkala.
+
+---
+
+**MyFlipbook — Internal Interactive Digital Publishing Platform**
