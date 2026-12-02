@@ -1011,3 +1011,21 @@ body {
     color: #64748b;
     margin-bottom: 0;
 }
+
+.studio-sidebar {
+    position: sticky;
+    top: 0;
+
+    height: 100vh;
+    height: 100dvh;
+
+    align-self: flex-start;
+    flex-shrink: 0;
+
+    overflow-y: auto;
+
+    background: #ffffff;
+    border-right: 1px solid #e2e8f0;
+
+    z-index: 100;
+}
