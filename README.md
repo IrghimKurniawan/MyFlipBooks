@@ -45,7 +45,7 @@ Pastikan sudah tersedia:
 Ganti URL berikut dengan URL repository MyFlipbook yang sebenarnya.
 
 ```bash
-git clone https://github.com/USERNAME/myflipbook.git
+git clone https://github.com/IrghimKurniawan/myflipbook.git
 cd myflipbook
 ```
 
