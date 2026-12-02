@@ -338,6 +338,8 @@
 
     @include('books.partials.video-settings')
 
+    @include('books.partials.share-settings')
+
 </div>
 
 

@@ -18,6 +18,12 @@
     if ($errors->hasAny(['video_title', 'video_page', 'video_file', 'video_size', 'size'])) {
         $activePanel = 'video';
     }
+    if ($errors->has('share_action')) {
+        $activePanel = 'share';
+    }
+    if (!in_array($activePanel, ['general', 'security', 'download', 'audio', 'video', 'share'], true)) {
+        $activePanel = 'general';
+    }
 @endphp
 @if ($errors->hasAny(['audio_title', 'audio_file', 'page_number', 'position_x', 'position_y', 'loop']))
     @php
@@ -45,8 +51,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <title>{{ $book->title }} - MyFlipbook Studio</title>
-    <link rel="icon" type="image/svg+xml"
-    href="{{ asset('favicon.svg') }}">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     {{-- BOOTSTRAP --}}
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 
@@ -171,9 +176,12 @@
 
                 </button>
                 {{-- SHARE - COMING SOON --}}
-                <button type="button" class="studio-nav-item" disabled title="Coming Soon">
+                <button type="button" class="studio-nav-item {{ $activePanel === 'share' ? 'active' : '' }}"
+                    data-bs-toggle="tab" data-bs-target="#studioShare" role="tab" aria-controls="studioShare"
+                    aria-selected="{{ $activePanel === 'share' ? 'true' : 'false' }}">
 
                     <i class="bi bi-share"></i>
+
                     <span>Share</span>
 
                 </button>

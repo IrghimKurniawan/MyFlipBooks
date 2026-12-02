@@ -25,10 +25,12 @@ class Book extends Model
 
     protected $hidden = [
         'password',
+        'share_token',
     ];
 
     protected $cast = [
         'allow_download' => 'boolean',
+        'shared_enabled' => 'boolean',
     ];
 
     // Relasi ke user

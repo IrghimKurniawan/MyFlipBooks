@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FolderController;
+use App\Http\Controllers\ShareBookController;
 use Illuminate\Support\Facades\Route;
 
 // Guest Routes
@@ -23,6 +24,7 @@ Route::middleware('guest')->group(function () {
 
     Route::post('/register', [AuthController::class, 'register'])
         ->name('register.process');
+
 });
 
 // Authenticated Routes
@@ -126,8 +128,54 @@ Route::middleware('auth')->group(function () {
     Route::delete('/books/{book}/video/{video}',
         [BookController::class, 'destroyVideo'])
         ->name('books.video.destroy');
+    Route::patch(
+        '/books/{book}/share',
+        [ShareBookController::class, 'update']
+    )->name('books.share.update');
 });
+// ============================
+// SHARED FLIPBOOK ROUTES
+// ============================
 
+Route::group([
+    'prefix' => 'share/{token}',
+    'as' => 'share.',
+    'where' => [
+        'token' => '[a-f0-9]{64}',
+    ],
+], function () {
+
+    Route::get(
+        '/',
+        [ShareBookController::class, 'show']
+    )->name('show');
+
+    Route::post(
+        '/unlock',
+        [ShareBookController::class, 'unlock']
+    )->middleware('throttle:5,1')
+        ->name('unlock');
+
+    Route::get(
+        '/file',
+        [ShareBookController::class, 'file']
+    )->name('file');
+
+    Route::get(
+        '/audio/{audio}',
+        [ShareBookController::class, 'audio']
+    )->name('audio');
+
+    Route::get(
+        '/video/{video}',
+        [ShareBookController::class, 'video']
+    )->name('video');
+
+    Route::get(
+        '/download',
+        [ShareBookController::class, 'download']
+    )->name('download');
+});
 // Compatibility redirect
 Route::get('/home', function () {
     return redirect()->route('dashboard');
