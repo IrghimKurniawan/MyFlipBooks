@@ -53,4 +53,8 @@ class Book extends Model
     {
         return $this->hasMany(BookAudioHotspot::class);
     }
+    public function videoHotspots()
+    {
+        return $this->hasMany(BookVideoHotspot::class);
+    }
 }

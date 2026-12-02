@@ -336,6 +336,8 @@
     </div>
     @include('books.partials.audio_settings')
 
+    @include('books.partials.video-settings')
+
 </div>
 
 

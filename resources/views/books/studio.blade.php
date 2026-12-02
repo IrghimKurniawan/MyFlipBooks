@@ -15,12 +15,16 @@
     if (!in_array($activePanel, ['general', 'security', 'download', 'audio'])) {
         $activePanel = 'general';
     }
+    if ($errors->hasAny(['video_title', 'video_page', 'video_file', 'video_size', 'size'])) {
+        $activePanel = 'video';
+    }
 @endphp
 @if ($errors->hasAny(['audio_title', 'audio_file', 'page_number', 'position_x', 'position_y', 'loop']))
     @php
         $activePanel = 'audio';
     @endphp
 @endif
+
 
 {{-- Render partial terlebih dahulu agar style stack tersedia --}}
 @section('studioPreview')
@@ -155,15 +159,16 @@
                     <span>Audio</span>
 
                 </button>
-
-                {{-- VIDEO - COMING SOON --}}
-                <button type="button" class="studio-nav-item" disabled title="Coming Soon">
+                {{-- video --}}
+                <button type="button" class="studio-nav-item {{ $activePanel === 'video' ? 'active' : '' }}"
+                    data-bs-toggle="tab" data-bs-target="#studioVideo" role="tab" aria-controls="studioVideo"
+                    aria-selected="{{ $activePanel === 'video' ? 'true' : 'false' }}">
 
                     <i class="bi bi-camera-video"></i>
+
                     <span>Video</span>
 
                 </button>
-
                 {{-- SHARE - COMING SOON --}}
                 <button type="button" class="studio-nav-item" disabled title="Coming Soon">
 
@@ -253,7 +258,9 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
     @stack('scripts')
-
+    @if ($isUnlocked)
+        @include('books.partials.video-player')
+    @endif
 </body>
 
 </html>

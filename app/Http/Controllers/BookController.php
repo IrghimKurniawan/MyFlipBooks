@@ -639,4 +639,200 @@ class BookController extends Controller
             ])
             ->with('success', 'Audio hotspot berhasil ditambahkan.');
     }
+
+    public function storeVideo(Request $request, Book $book)
+    {
+        $this->authorizeBook($book);
+
+        abort_unless(
+            $this->isBookUnlocked($request, $book),
+            403,
+            'Buku masih terkunci.'
+        );
+
+        abort_unless(
+            $book->total_pages > 0,
+            422,
+            'Jumlah halaman belum diproses.'
+        );
+
+        $validated = $request->validate([
+            'video_title' => 'required|string|max:255',
+
+            'video_page' => 'required|integer|min:1|max:'
+                .$book->total_pages,
+
+            'video_file' => 'required|file|mimes:mp4|max:102400',
+
+            'video_size' => 'required|integer|min:28|max:72',
+        ]);
+
+        // Simpan video ke private storage
+
+        $path = $request->file('video_file')->storeAs(
+            'private/book-videos/'.$book->id,
+            Str::uuid().'.mp4',
+            'local'
+        );
+
+        abort_unless(
+            $path,
+            500,
+            'Gagal menyimpan video.'
+        );
+
+        try {
+
+            $book->videoHotspots()->create([
+                'title' => $validated['video_title'],
+
+                'page_number' => $validated['video_page'],
+
+                'video_path' => $path,
+
+                'position_x' => 50,
+
+                'position_y' => 50,
+
+                'size' => $validated['video_size'],
+            ]);
+
+        } catch (\Throwable $error) {
+
+            Storage::disk('local')->delete($path);
+
+            throw $error;
+        }
+
+        return redirect()
+            ->route('books.read', [
+                'book' => $book,
+                'panel' => 'video',
+            ])
+            ->with(
+                'success',
+                'Video hotspot berhasil ditambahkan.'
+            );
+    }
+
+    public function videoFile(
+        Request $request,
+        Book $book,
+        $video
+    ) {
+        $this->authorizeBook($book);
+
+        abort_unless(
+            $this->isBookUnlocked($request, $book),
+            403,
+            'Buku masih terkunci.'
+        );
+
+        $hotspot = $book->videoHotspots()
+            ->findOrFail($video);
+
+        $disk = Storage::disk('local');
+
+        abort_unless(
+            $hotspot->video_path &&
+            $disk->exists($hotspot->video_path),
+            404,
+            'File video tidak ditemukan.'
+        );
+
+        return response()->file(
+            $disk->path($hotspot->video_path),
+            [
+                'Content-Type' => 'video/mp4',
+                'Content-Disposition' => 'inline',
+                'Cache-Control' => 'private, no-store',
+                'X-Content-Type-Options' => 'nosniff',
+            ]
+        );
+    }
+
+    public function updateVideoPosition(
+        Request $request,
+        Book $book,
+        $video
+    ) {
+        $this->authorizeBook($book);
+
+        abort_unless(
+            $this->isBookUnlocked($request, $book),
+            403,
+            'Buku masih terkunci.'
+        );
+
+        $hotspot = $book->videoHotspots()
+            ->findOrFail($video);
+
+        $validated = $request->validate([
+            'position_x' => 'sometimes|required|numeric|min:5|max:95',
+            'position_y' => 'sometimes|required|numeric|min:5|max:95',
+            'size' => 'sometimes|required|integer|min:28|max:72',
+        ]);
+
+        $hotspot->update($validated);
+
+        // Response untuk drag and drop
+        if ($request->expectsJson()) {
+
+            return response()->json([
+                'success' => true,
+                'position_x' => $hotspot->position_x,
+                'position_y' => $hotspot->position_y,
+                'size' => $hotspot->size,
+            ]);
+        }
+
+        // Response untuk form update ukuran
+        return redirect()->route('books.read', [
+            'book' => $book,
+            'panel' => 'video',
+        ])->with(
+            'success',
+            'Video hotspot berhasil diperbarui.'
+        );
+    }
+
+    public function destroyVideo(
+        Request $request,
+        Book $book,
+        $video
+    ) {
+        $this->authorizeBook($book);
+
+        abort_unless(
+            $this->isBookUnlocked($request, $book),
+            403,
+            'Buku masih terkunci.'
+        );
+
+        // Cari video berdasarkan buku
+        $hotspot = $book->videoHotspots()
+            ->findOrFail($video);
+
+        // Simpan lokasi file sebelum menghapus record
+        $path = $hotspot->video_path;
+
+        // Hapus data video dari database
+        $hotspot->delete();
+
+        // Hapus file MP4 dari private storage
+        if ($path && Storage::disk('local')->exists($path)) {
+
+            Storage::disk('local')->delete($path);
+        }
+
+        return redirect()
+            ->route('books.read', [
+                'book' => $book,
+                'panel' => 'video',
+            ])
+            ->with(
+                'success',
+                'Video hotspot berhasil dihapus.'
+            );
+    }
 }

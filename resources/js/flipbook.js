@@ -2,6 +2,7 @@ import * as pdfjsLib from 'pdfjs-dist';
 import { PageFlip } from 'page-flip';
 
 import { createAudioHotspotManager } from './audio-hotspots.js';
+import { createVideoHotspotManager } from './video-hotspots.js';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc =
     '/vendor/pdfjs/pdf.worker.min.mjs';
@@ -11,6 +12,10 @@ document.addEventListener('DOMContentLoaded', async function () {
     const reader = document.getElementById('bookReader');
     if (!reader) return;
     const audioHotspots = createAudioHotspotManager(reader);
+    const videoHotspots = createVideoHotspotManager(
+        reader,
+        () => audioHotspots.stop()
+    );
     const pdfUrl = reader.dataset.pdfUrl;
 
     const loadingMessage = document.getElementById('loadingMessage');
@@ -890,6 +895,10 @@ document.addEventListener('DOMContentLoaded', async function () {
 
             initializeAnnotation(annotationCanvas, pageIndex);
             audioHotspots.mount(pageElement, i);
+            videoHotspots.mount(
+                pageElement,
+                i
+            );
 
             pageElements.push(pageElement);
 
@@ -938,6 +947,7 @@ document.addEventListener('DOMContentLoaded', async function () {
             bookContainer.querySelectorAll('.flipbook-page')
         );
         audioHotspots.connectPageFlip(pageFlip);
+        videoHotspots.connectPageFlip(pageFlip);
 
         // Atur ukuran canvas area luar buku
         stageCanvas.width = stage.clientWidth;

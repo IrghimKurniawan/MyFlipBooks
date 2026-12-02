@@ -111,7 +111,21 @@ Route::middleware('auth')->group(function () {
     Route::delete('/books/{book}/audio/{audio}',
         [BookController::class, 'destroyAudio'])
         ->name('books.audio.destroy');
-    
+    Route::post('/books/{book}/video',
+        [BookController::class, 'storeVideo'])
+        ->name('books.video.store');
+
+    Route::patch('/books/{book}/video/{video}',
+        [BookController::class, 'updateVideoPosition'])
+        ->name('books.video.update');
+
+    Route::get('/books/{book}/video/{video}/file',
+        [BookController::class, 'videoFile'])
+        ->name('books.video.file');
+
+    Route::delete('/books/{book}/video/{video}',
+        [BookController::class, 'destroyVideo'])
+        ->name('books.video.destroy');
 });
 
 // Compatibility redirect

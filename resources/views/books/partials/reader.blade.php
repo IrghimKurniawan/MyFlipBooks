@@ -168,12 +168,37 @@
                 })
                 ->values();
         @endphp
+        @php
+
+            $videoData = $book->videoHotspots
+                ->map(function ($video) use ($book) {
+                    return [
+                        'id' => $video->id,
+
+                        'page' => $video->page_number,
+
+                        'title' => $video->title,
+
+                        'x' => $video->position_x,
+
+                        'y' => $video->position_y,
+
+                        'size' => $video->size,
+
+                        'url' => route('books.video.file', [$book, $video]),
+
+                        'positionUrl' => route('books.video.update', [$book, $video]),
+                    ];
+                })
+                ->values();
+
+        @endphp
 
 
         <div id="bookReader" data-book-id="{{ $book->id }}" data-pdf-url="{{ route('books.file', $book) }}"
             data-pages-url="{{ route('books.pages.update', $book) }}" data-csrf-token="{{ csrf_token() }}"
             data-needs-metadata="{{ !$book->thumbnail_path || !$book->total_pages ? '1' : '0' }}"
-            data-audio-hotspots="{{ $audioData->toJson() }}">
+            data-audio-hotspots="{{ $audioData->toJson() }}" data-video-hotspots="{{ $videoData->toJson() }}">
 
             <div id="bookContainer"></div>
 
