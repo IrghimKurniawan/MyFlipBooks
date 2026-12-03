@@ -415,3 +415,308 @@ body {
         animation: none;
     }
 }
+
+/* ============================
+   SHARED ANNOTATION TOOLBAR
+============================ */
+
+.shared-annotation-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px;
+
+    padding: 10px 16px;
+
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+
+    flex-shrink: 0;
+}
+
+.shared-annotation-toolbar .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-height: 34px;
+    padding: 7px 12px;
+
+    font-size: 12px;
+    border-radius: 6px;
+}
+
+.annotation-group {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.annotation-separator {
+    width: 1px;
+    height: 26px;
+    background: #e2e8f0;
+}
+
+.annotation-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: #64748b;
+    margin-bottom: 0;
+}
+
+
+/* ============================
+   COLOR PICKER
+============================ */
+
+.shared-color-picker {
+    width: 32px;
+    height: 32px;
+
+    padding: 3px;
+
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+
+    cursor: pointer;
+}
+
+
+/* ============================
+   PEN SIZE
+============================ */
+
+.shared-pen-size {
+    width: 85px;
+    accent-color: #2563eb;
+    cursor: pointer;
+}
+
+.annotation-size-value {
+    min-width: 25px;
+    padding: 4px 6px;
+
+    text-align: center;
+    font-size: 11px;
+    font-weight: 600;
+
+    background: #f1f5f9;
+    color: #475569;
+
+    border-radius: 5px;
+}
+
+
+/* ============================
+   MODE STATUS
+============================ */
+
+.shared-annotation-status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    padding: 7px 10px;
+
+    font-size: 11px;
+    font-weight: 600;
+
+    border-radius: 6px;
+
+    color: #059669;
+    background: #ecfdf5;
+}
+
+.shared-annotation-status i {
+    font-size: 7px;
+}
+
+.shared-annotation-status.annotation-pen-active {
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+
+/* ============================
+   ANNOTATION LAYER
+============================ */
+
+.shared-annotation-layer {
+    position: absolute;
+
+    top: 0;
+    left: 0;
+
+    width: 100%;
+    height: 100%;
+
+    z-index: 30;
+
+    display: block;
+    overflow: hidden;
+
+    pointer-events: none;
+    user-select: none;
+}
+
+.shared-annotation-layer * {
+    pointer-events: none;
+}
+
+
+/* ============================
+   ACTIVE PEN MODE
+============================ */
+
+#bookReader.shared-pen-mode .shared-annotation-layer {
+    pointer-events: all;
+    cursor: crosshair;
+    touch-action: none;
+}
+
+
+/* ============================
+   DISABLE HOTSPOT INTERACTION
+   WHILE DRAWING
+============================ */
+
+#bookReader.shared-pen-mode .audio-hotspot,
+#bookReader.shared-pen-mode .video-hotspot {
+    pointer-events: none !important;
+    animation: none !important;
+}
+
+
+/* ============================
+   RESPONSIVE TOOLBAR
+============================ */
+
+@media (max-width: 768px) {
+
+    .shared-annotation-toolbar {
+        gap: 8px;
+        padding: 8px;
+    }
+
+    .shared-annotation-toolbar .btn {
+        font-size: 11px;
+        padding: 5px 8px;
+    }
+
+    .annotation-separator {
+        display: none;
+    }
+
+    .shared-pen-size {
+        width: 65px;
+    }
+
+    .shared-annotation-status {
+        font-size: 10px;
+    }
+}
+
+/* ============================
+   STAGE ANNOTATION
+============================ */
+
+.shared-stage {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+}
+
+
+/* Layer anotasi di luar buku */
+
+.shared-stage-annotation {
+    position: absolute;
+    inset: 0;
+
+    width: 100%;
+    height: 100%;
+
+    z-index: 1;
+
+    pointer-events: none;
+    user-select: none;
+
+    overflow: hidden;
+}
+
+
+/* Buku berada di atas stage annotation */
+
+.shared-stage #bookReader {
+    position: relative;
+    z-index: 2;
+}
+
+
+/* Loading dan error message */
+
+.shared-stage #loadingMessage,
+.shared-stage #errorMessage {
+    position: relative;
+    z-index: 3;
+}
+
+
+/* ============================
+   PEN MODE - OUTSIDE BOOK
+============================ */
+
+.shared-stage.shared-stage-pen>.shared-stage-annotation {
+
+    pointer-events: all;
+
+    cursor: crosshair;
+
+    touch-action: none;
+}
+
+
+/* ============================
+   ALLOW DRAWING THROUGH
+   EMPTY READER AREA
+============================ */
+
+#bookReader.shared-pen-mode,
+#bookReader.shared-pen-mode * {
+
+    pointer-events: none;
+}
+
+
+/* Aktifkan kembali layer anotasi buku */
+
+#bookReader.shared-pen-mode .shared-annotation-layer {
+
+    pointer-events: all;
+
+    cursor: crosshair;
+
+    touch-action: none;
+}
+
+
+/* Path SVG tidak menerima event langsung */
+
+.shared-annotation-layer * {
+
+    pointer-events: none;
+}
+
+
+/* Nonaktifkan hotspot saat menggambar */
+
+#bookReader.shared-pen-mode .audio-hotspot,
+#bookReader.shared-pen-mode .video-hotspot {
+
+    pointer-events: none !important;
+
+    animation: none !important;
+}

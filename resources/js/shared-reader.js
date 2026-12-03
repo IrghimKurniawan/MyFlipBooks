@@ -9,6 +9,7 @@ import 'bootstrap-icons/font/bootstrap-icons.css';
 
 import { createAudioHotspotManager } from './audio-hotspots.js';
 import { createVideoHotspotManager } from './video-hotspots.js';
+import { createSharedAnnotationManager } from './shared-annotations.js';
 
 window.bootstrap = bootstrap;
 
@@ -66,6 +67,8 @@ document.addEventListener('DOMContentLoaded', async function () {
         reader,
         () => audioHotspots.stop()
     );
+    const annotationManager =
+        createSharedAnnotationManager(reader);
 
 
     // ============================
@@ -237,11 +240,25 @@ document.addEventListener('DOMContentLoaded', async function () {
             pageElement.appendChild(canvas);
 
 
-            // Render audio dan video dari database
+            // AUDIO HOTSPOT
 
             audioHotspots.mount(pageElement, i);
 
+
+            // VIDEO HOTSPOT
+
             videoHotspots.mount(pageElement, i);
+
+
+            // ANNOTATION LAYER
+
+            annotationManager.mount(
+                pageElement,
+                i,
+                pageWidth,
+                pageHeight
+            );
+
 
             pages.push(pageElement);
 
@@ -344,6 +361,8 @@ document.addEventListener('DOMContentLoaded', async function () {
         audioHotspots.connectPageFlip(pageFlip);
 
         videoHotspots.connectPageFlip(pageFlip);
+
+        annotationManager.connectPageFlip(pageFlip);
 
 
         // ============================
