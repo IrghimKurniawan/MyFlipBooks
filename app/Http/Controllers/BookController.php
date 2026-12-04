@@ -22,12 +22,20 @@ class BookController extends Controller
             ->when($request->folder, function ($query, $folder) {
                 $query->where('folder_id', $folder);
             })
+            ->when($request->filled('folder_id'), function ($query) use ($request) {
+
+                $query->where(
+                    'folder_id',
+                    $request->input('folder_id')
+                );
+
+            })
             ->latest()
             ->paginate(9)
             ->withQueryString();
 
         $folders = Folder::where('user_id', auth()->id())
-            ->orderBy('name')
+            ->orderBy('name', 'asc')
             ->get();
 
         return view('books.index', compact('books', 'folders'));
@@ -58,18 +66,18 @@ class BookController extends Controller
         ]);
 
         // Pastikan folder milik user yang login
-        if (! empty($validated['folder_id'])) {
+        if (!empty($validated['folder_id'])) {
             Folder::where('user_id', auth()->id())
                 ->findOrFail($validated['folder_id']);
         }
 
         $file = $request->file('pdf');
 
-        $filename = Str::uuid().'.pdf';
+        $filename = Str::uuid() . '.pdf';
 
         // Simpan PDF secara privat
         $path = $file->storeAs(
-            'private/books/'.auth()->id(),
+            'private/books/' . auth()->id(),
             $filename,
             'local'
         );
@@ -112,7 +120,7 @@ class BookController extends Controller
         ]);
 
         // Pastikan folder tujuan milik user yang login
-        if (! empty($validated['folder_id'])) {
+        if (!empty($validated['folder_id'])) {
             Folder::where('user_id', auth()->id())
                 ->findOrFail($validated['folder_id']);
         }
@@ -136,7 +144,7 @@ class BookController extends Controller
 
         $book->delete();
         Storage::disk('local')->deleteDirectory(
-            'private/book-audios/'.$book->id
+            'private/book-audios/' . $book->id
         );
 
         return redirect()->route('books.index')
@@ -224,25 +232,27 @@ class BookController extends Controller
     public function updatePassword(Request $request, Book $book)
     {
         $this->authorizeBook($book);
-        $validate = $request->validate([
-            'password' => [
-                'required',
-                'string',
-                'min:6',
-                'max:64',
-                'confirmed',
-                function ($attribute, $value, $fail) {
-                    if (strlen($value) > 72) {
-                        $fail('Password terlalu Panjang.');
-                    }
-                },
+        $validate = $request->validate(
+            [
+                'password' => [
+                    'required',
+                    'string',
+                    'min:6',
+                    'max:64',
+                    'confirmed',
+                    function ($attribute, $value, $fail) {
+                        if (strlen($value) > 72) {
+                            $fail('Password terlalu Panjang.');
+                        }
+                    },
+                ],
             ],
-        ],
             [
                 'password.required' => 'password wajib diisi.',
                 'password.min' => 'Password minimal 6 Karakter.',
                 'password.confirmed' => 'konfirmasi Password tidak cocok.',
-            ]);
+            ]
+        );
         $book->password = Hash::make($validate['password']);
         $book->save();
         $request->session()->forget($this->bookUnlockKey($book));
@@ -275,9 +285,9 @@ class BookController extends Controller
     private function bookUnlockKey(Book $book)
     {
         return 'unlocked_books.'
-            .auth()->id()
-            .'.'
-            .$book->id;
+            . auth()->id()
+            . '.'
+            . $book->id;
     }
 
     private function isBookUnlocked(
@@ -285,7 +295,7 @@ class BookController extends Controller
         Book $book
     ): bool {
         // Buku tidak memiliki password
-        if (! $book->password) {
+        if (!$book->password) {
             return true;
         }
 
@@ -329,7 +339,7 @@ class BookController extends Controller
 
         if (
             strlen($request->password) > 72 ||
-            ! Hash::check($request->password, $book->password)
+            !Hash::check($request->password, $book->password)
         ) {
             return back()->withErrors([
                 'password' => 'Password buku salah.',
@@ -388,7 +398,7 @@ class BookController extends Controller
 
         // Lokasi penyimpanan thumbnail
         $path = 'private/book-thumbnails/'
-            .$book->id.'/cover.png';
+            . $book->id . '/cover.png';
 
         abort_unless(
             Storage::disk('local')->put($path, $image),
@@ -418,7 +428,7 @@ class BookController extends Controller
             $book->thumbnail_path &&
             str_starts_with(
                 $book->thumbnail_path,
-                'private/book-thumbnails/'.$book->id.'/'
+                'private/book-thumbnails/' . $book->id . '/'
             ) &&
             $disk->exists($book->thumbnail_path),
             404
@@ -451,8 +461,8 @@ class BookController extends Controller
             ->with(
                 'success',
                 $book->allow_download
-                    ? 'Download berhasil diaktifkan.'
-                    : 'Download berhasil dinonaktifkan.'
+                ? 'Download berhasil diaktifkan.'
+                : 'Download berhasil dinonaktifkan.'
             );
     }
 
@@ -464,7 +474,7 @@ class BookController extends Controller
             403,
             'Download buku Tidak diizinkan.'
         );
-        if (! $this->isBookUnlocked($request, $book)) {
+        if (!$this->isBookUnlocked($request, $book)) {
             return redirect()->route('books.unlock', $book);
         }
 
@@ -482,13 +492,13 @@ class BookController extends Controller
             'file pdf tidak ditemukan',
         );
         $filename = Str::slug($book->title);
-        if (! $filename) {
-            $filename = 'book-'.$book->id;
+        if (!$filename) {
+            $filename = 'book-' . $book->id;
         }
 
         return $disk->download(
             $path,
-            $filename.'.pdf',
+            $filename . '.pdf',
             [
                 'Content-Type' => 'application/pdf',
                 'Cache-Control' => 'private, no-store',
@@ -497,10 +507,11 @@ class BookController extends Controller
         );
     }
 
-    public function updateAudioPosition(Request $request,
+    public function updateAudioPosition(
+        Request $request,
         Book $book,
-        $audio)
-    {
+        $audio
+    ) {
         $this->authorizeBook($book);
         abort_unless(
             $this->isBookUnlocked($request, $book),
@@ -596,7 +607,7 @@ class BookController extends Controller
 
         $validated = $request->validate([
             'audio_title' => 'required|string|max:255',
-            'page_number' => 'required|integer|min:1|max:'.$book->total_pages,
+            'page_number' => 'required|integer|min:1|max:' . $book->total_pages,
             'audio_file' => 'required|file|mimes:mp3|max:102400',
             'position_x' => 'required|numeric|min:5|max:95',
             'position_y' => 'required|numeric|min:5|max:95',
@@ -605,8 +616,8 @@ class BookController extends Controller
 
         // Simpan file MP3 ke private storage
         $path = $request->file('audio_file')->storeAs(
-            'private/book-audios/'.$book->id,
-            Str::uuid().'.mp3',
+            'private/book-audios/' . $book->id,
+            Str::uuid() . '.mp3',
             'local'
         );
 
@@ -660,7 +671,7 @@ class BookController extends Controller
             'video_title' => 'required|string|max:255',
 
             'video_page' => 'required|integer|min:1|max:'
-                .$book->total_pages,
+                . $book->total_pages,
 
             'video_file' => 'required|file|mimes:mp4|max:102400',
 
@@ -670,8 +681,8 @@ class BookController extends Controller
         // Simpan video ke private storage
 
         $path = $request->file('video_file')->storeAs(
-            'private/book-videos/'.$book->id,
-            Str::uuid().'.mp4',
+            'private/book-videos/' . $book->id,
+            Str::uuid() . '.mp4',
             'local'
         );
 
@@ -791,9 +802,9 @@ class BookController extends Controller
             'book' => $book,
             'panel' => 'video',
         ])->with(
-            'success',
-            'Video hotspot berhasil diperbarui.'
-        );
+                'success',
+                'Video hotspot berhasil diperbarui.'
+            );
     }
 
     public function destroyVideo(

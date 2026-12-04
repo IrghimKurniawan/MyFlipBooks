@@ -1,0 +1,38 @@
+.library-folder-card {
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 20px;
+    min-height: 130px;
+    height: 100%;
+    transition: 0.2s ease;
+}
+
+.library-folder-card:hover {
+    border-color: #94a3b8;
+    background: #fafafa;
+}
+
+.library-folder-card.selected {
+    border-color: #2563eb;
+    background: #eff6ff;
+}
+
+.library-folder-card .folder-icon {
+    font-size: 32px;
+    color: #eab308;
+}
+
+.library-folder-card a {
+    display: block;
+    text-decoration: none;
+    color: #222;
+}
+
+.library-folder-card h6 {
+    overflow-wrap: anywhere;
+}
+
+.library-folder-card .dropdown-item {
+    font-size: 14px;
+}

@@ -31,8 +31,9 @@ class FolderController extends Controller
             'description' => $validated['description'] ?? null,
         ]);
 
-        return redirect()->route('folders.index')
-            ->with('success', 'Folder berhasil dibuat!');
+        return redirect()
+            ->route('books.index')
+            ->with('success', 'Folder berhasil diperbarui.');
     }
 
     public function update(Request $request, Folder $folder)
@@ -46,8 +47,9 @@ class FolderController extends Controller
 
         $folder->update($validated);
 
-        return redirect()->route('folders.index')
-            ->with('success', 'Folder berhasil diperbarui!');
+        return redirect()
+            ->route('books.index')
+            ->with('success', 'Folder berhasil diperbarui.');
     }
 
     public function destroy(Folder $folder)
@@ -59,8 +61,9 @@ class FolderController extends Controller
 
         $folder->delete();
 
-        return redirect()->route('folders.index')
-            ->with('success', 'Folder berhasil dihapus!');
+        return redirect()
+            ->route('books.index')
+            ->with('success', 'Folder berhasil diperbarui.');
     }
 
     private function authorizeFolder(Folder $folder)
@@ -72,16 +75,16 @@ class FolderController extends Controller
         );
     }
     public function show(Folder $folder)
-{
-    // Pastikan folder milik user yang sedang login
-    abort_unless($folder->user_id === auth()->id(), 403);
+    {
+        // Pastikan folder milik user yang sedang login
+        abort_unless($folder->user_id === auth()->id(), 403);
 
-    // Ambil buku yang berada di dalam folder
-    $books = $folder->books()
-        ->where('user_id', auth()->id())
-        ->latest()
-        ->paginate(12);
+        // Ambil buku yang berada di dalam folder
+        $books = $folder->books()
+            ->where('user_id', auth()->id())
+            ->latest()
+            ->paginate(12);
 
-    return view('folder.show', compact('folder', 'books'));
-}
+        return view('folder.show', compact('folder', 'books'));
+    }
 }

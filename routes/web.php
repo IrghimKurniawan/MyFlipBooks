@@ -1,4 +1,3 @@
-
 <?php
 
 use App\Http\Controllers\AuthController;
@@ -7,8 +6,14 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FolderController;
 use App\Http\Controllers\ShareBookController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Wrm\UserManagementController;
 
-// Guest Routes
+/*
+|--------------------------------------------------------------------------
+| GUEST ROUTES
+|--------------------------------------------------------------------------
+*/
+
 Route::middleware('guest')->group(function () {
 
     Route::get('/', [AuthController::class, 'showLogin'])
@@ -27,156 +32,360 @@ Route::middleware('guest')->group(function () {
 
 });
 
-// Authenticated Routes
-Route::middleware('auth')->group(function () {
 
-    Route::get('/dashboard', [DashboardController::class, 'index'])
-        ->name('dashboard');
+/*
+|--------------------------------------------------------------------------
+| AUTHENTICATED ROUTES
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware(['auth', 'active'])->group(function () {
+
+    // Redirect berdasarkan role
+
+    Route::get('/dashboard', function () {
+
+        return match (auth()->user()->role) {
+
+            'wrm' => redirect()->route('wrm.dashboard'),
+
+            'aa' => redirect()->route('aa.dashboard'),
+
+            'pengajar' => redirect()->route('pengajar.dashboard'),
+
+            'murid' => redirect()->route('murid.dashboard'),
+
+            default => abort(403, 'Role tidak dikenali.'),
+
+        };
+
+    })->name('dashboard');
+
+
+    // Logout
 
     Route::post('/logout', [AuthController::class, 'logout'])
         ->name('logout');
 
-    // Books
-    Route::resource('books', BookController::class);
 
-    Route::get('/books/{book}/read', [BookController::class, 'reader'])
-        ->name('books.read');
 
-    Route::get('/books/{book}/file', [BookController::class, 'file'])
-        ->name('books.file');
+    /*
+    |--------------------------------------------------------------------------
+    | WRM ROUTES
+    |--------------------------------------------------------------------------
+    */
 
-    // Folders
-    Route::get('/folders', [FolderController::class, 'index'])
-        ->name('folders.index');
+    Route::prefix('wrm')
+        ->name('wrm.')
+        ->middleware('role:wrm')
+        ->group(function () {
 
-    Route::post('/folders', [FolderController::class, 'store'])
-        ->name('folders.store');
+            // Dashboard WRM
+    
+            Route::view('/dashboard', 'dashboards.wrm')
+                ->name('dashboard');
 
-    Route::put('/folders/{folder}', [FolderController::class, 'update'])
-        ->name('folders.update');
 
-    Route::delete('/folders/{folder}', [FolderController::class, 'destroy'])
-        ->name('folders.destroy');
+            // Library Dashboard
+    
+            Route::get('/library-dashboard', [
+                DashboardController::class,
+                'index'
+            ])->name('library.dashboard');
 
-    Route::get('/folders/{folder}', [FolderController::class, 'show'])
-        ->name('folders.show');
 
-    // Book Password Management
-    Route::put('/books/{book}/password',
-        [BookController::class, 'updatePassword'])
-        ->name('books.password.update');
+            // Update User Access
+    
+            Route::patch('/users/{account}/access', [
+                UserManagementController::class,
+                'updateAccess'
+            ])->name('users.access');
 
-    Route::delete('/books/{book}/password',
-        [BookController::class, 'removePassword'])
-        ->name('books.password.remove');
 
-    // Unlock Book
-    Route::get('/books/{book}/unlock',
-        [BookController::class, 'showUnlock'])
-        ->name('books.unlock');
+            // CRUD User Management
+    
+            Route::resource(
+                'users',
+                UserManagementController::class
+            )->except(['show'])
+                ->parameters([
+                    'users' => 'account'
+                ]);
 
-    Route::post('/books/{book}/unlock',
-        [BookController::class, 'unlock'])
-        ->middleware('throttle:5,1')
-        ->name('books.unlock.process');
-    Route::patch('/books/{book}/pages',
-        [BookController::class, 'updateTotalPages'])
-        ->name('books.pages.update');
+        });
 
-    Route::get('/books/{book}/thumbnail',
-        [BookController::class, 'thumbnail'])
-        ->name('books.thumbnail');
-    // Download Book
-    Route::get('/books/{book}/download',
-        [BookController::class, 'download'])
-        ->name('books.download');
 
-    // Download Settings
-    Route::patch('/books/{book}/download-settings',
-        [BookController::class, 'updateDownloadSettings'])
-        ->name('books.download.settings');
 
-    // AUDIO HOTSPOTS
+    /*
+    |--------------------------------------------------------------------------
+    | AA ROUTES
+    |--------------------------------------------------------------------------
+    */
 
-    Route::post('/books/{book}/audio',
-        [BookController::class, 'storeAudio'])
-        ->name('books.audio.store');
+    Route::prefix('aa')
+        ->name('aa.')
+        ->middleware('role:aa')
+        ->group(function () {
 
-    Route::patch('/books/{book}/audio/{audio}/position',
-        [BookController::class, 'updateAudioPosition'])
-        ->name('books.audio.position');
+            Route::view('/dashboard', 'dashboards.aa')
+                ->name('dashboard');
 
-    Route::get('/books/{book}/audio/{audio}/file',
-        [BookController::class, 'audioFile'])
-        ->name('books.audio.file');
+        });
 
-    Route::delete('/books/{book}/audio/{audio}',
-        [BookController::class, 'destroyAudio'])
-        ->name('books.audio.destroy');
-    Route::post('/books/{book}/video',
-        [BookController::class, 'storeVideo'])
-        ->name('books.video.store');
 
-    Route::patch('/books/{book}/video/{video}',
-        [BookController::class, 'updateVideoPosition'])
-        ->name('books.video.update');
+    /*
+    |--------------------------------------------------------------------------
+    | PENGAJAR ROUTES
+    |--------------------------------------------------------------------------
+    */
 
-    Route::get('/books/{book}/video/{video}/file',
-        [BookController::class, 'videoFile'])
-        ->name('books.video.file');
+    Route::prefix('pengajar')
+        ->name('pengajar.')
+        ->middleware('role:pengajar')
+        ->group(function () {
 
-    Route::delete('/books/{book}/video/{video}',
-        [BookController::class, 'destroyVideo'])
-        ->name('books.video.destroy');
-    Route::patch(
-        '/books/{book}/share',
-        [ShareBookController::class, 'update']
-    )->name('books.share.update');
+            Route::view('/dashboard', 'dashboards.pengajar')
+                ->name('dashboard');
+
+        });
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | MURID ROUTES
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('murid')
+        ->name('murid.')
+        ->middleware('role:murid')
+        ->group(function () {
+
+            Route::view('/dashboard', 'dashboards.murid')
+                ->name('dashboard');
+
+        });
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | FLIPBOOK MANAGEMENT
+    |--------------------------------------------------------------------------
+    |
+    | Untuk sementara hanya WRM.
+    | Hak akses AA dan assignment buku menyusul.
+    |
+    */
+
+    Route::middleware('role:wrm')->group(function () {
+
+        // BOOKS
+
+        Route::resource('books', BookController::class);
+
+        Route::get('/books/{book}/read', [
+            BookController::class,
+            'reader'
+        ])->name('books.read');
+
+        Route::get('/books/{book}/file', [
+            BookController::class,
+            'file'
+        ])->name('books.file');
+
+        Route::patch('/books/{book}/pages', [
+            BookController::class,
+            'updateTotalPages'
+        ])->name('books.pages.update');
+
+        Route::get('/books/{book}/thumbnail', [
+            BookController::class,
+            'thumbnail'
+        ])->name('books.thumbnail');
+
+
+        // FOLDERS
+
+        Route::get('/folders', [
+            FolderController::class,
+            'index'
+        ])->name('folders.index');
+
+        Route::post('/folders', [
+            FolderController::class,
+            'store'
+        ])->name('folders.store');
+
+        Route::put('/folders/{folder}', [
+            FolderController::class,
+            'update'
+        ])->name('folders.update');
+
+        Route::delete('/folders/{folder}', [
+            FolderController::class,
+            'destroy'
+        ])->name('folders.destroy');
+
+        Route::get('/folders/{folder}', [
+            FolderController::class,
+            'show'
+        ])->name('folders.show');
+
+
+        // BOOK PASSWORD
+
+        Route::put('/books/{book}/password', [
+            BookController::class,
+            'updatePassword'
+        ])->name('books.password.update');
+
+        Route::delete('/books/{book}/password', [
+            BookController::class,
+            'removePassword'
+        ])->name('books.password.remove');
+
+
+        // UNLOCK BOOK
+
+        Route::get('/books/{book}/unlock', [
+            BookController::class,
+            'showUnlock'
+        ])->name('books.unlock');
+
+        Route::post('/books/{book}/unlock', [
+            BookController::class,
+            'unlock'
+        ])->middleware('throttle:5,1')
+            ->name('books.unlock.process');
+
+
+        // DOWNLOAD
+
+        Route::get('/books/{book}/download', [
+            BookController::class,
+            'download'
+        ])->name('books.download');
+
+        Route::patch('/books/{book}/download-settings', [
+            BookController::class,
+            'updateDownloadSettings'
+        ])->name('books.download.settings');
+
+
+        // AUDIO HOTSPOTS
+
+        Route::post('/books/{book}/audio', [
+            BookController::class,
+            'storeAudio'
+        ])->name('books.audio.store');
+
+        Route::patch('/books/{book}/audio/{audio}/position', [
+            BookController::class,
+            'updateAudioPosition'
+        ])->name('books.audio.position');
+
+        Route::get('/books/{book}/audio/{audio}/file', [
+            BookController::class,
+            'audioFile'
+        ])->name('books.audio.file');
+
+        Route::delete('/books/{book}/audio/{audio}', [
+            BookController::class,
+            'destroyAudio'
+        ])->name('books.audio.destroy');
+
+
+        // VIDEO HOTSPOTS
+
+        Route::post('/books/{book}/video', [
+            BookController::class,
+            'storeVideo'
+        ])->name('books.video.store');
+
+        Route::patch('/books/{book}/video/{video}', [
+            BookController::class,
+            'updateVideoPosition'
+        ])->name('books.video.update');
+
+        Route::get('/books/{book}/video/{video}/file', [
+            BookController::class,
+            'videoFile'
+        ])->name('books.video.file');
+
+        Route::delete('/books/{book}/video/{video}', [
+            BookController::class,
+            'destroyVideo'
+        ])->name('books.video.destroy');
+
+
+        // SHARE SETTINGS
+
+        Route::patch('/books/{book}/share', [
+            ShareBookController::class,
+            'update'
+        ])->name('books.share.update');
+
+    });
+
+
+    // COMPATIBILITY REDIRECT
+
+    Route::get('/home', function () {
+
+        return redirect()->route('dashboard');
+
+    });
+
 });
-// ============================
-// SHARED FLIPBOOK ROUTES
-// ============================
+
+
+/*
+|--------------------------------------------------------------------------
+| PUBLIC SHARE ROUTES
+|--------------------------------------------------------------------------
+*/
 
 Route::group([
+
     'prefix' => 'share/{token}',
+
     'as' => 'share.',
+
     'where' => [
         'token' => '[a-f0-9]{64}',
     ],
+
 ], function () {
 
-    Route::get(
-        '/',
-        [ShareBookController::class, 'show']
-    )->name('show');
+    Route::get('/', [
+        ShareBookController::class,
+        'show'
+    ])->name('show');
 
-    Route::post(
-        '/unlock',
-        [ShareBookController::class, 'unlock']
-    )->middleware('throttle:5,1')
+    Route::post('/unlock', [
+        ShareBookController::class,
+        'unlock'
+    ])->middleware('throttle:5,1')
         ->name('unlock');
 
-    Route::get(
-        '/file',
-        [ShareBookController::class, 'file']
-    )->name('file');
+    Route::get('/file', [
+        ShareBookController::class,
+        'file'
+    ])->name('file');
 
-    Route::get(
-        '/audio/{audio}',
-        [ShareBookController::class, 'audio']
-    )->name('audio');
+    Route::get('/audio/{audio}', [
+        ShareBookController::class,
+        'audio'
+    ])->name('audio');
 
-    Route::get(
-        '/video/{video}',
-        [ShareBookController::class, 'video']
-    )->name('video');
+    Route::get('/video/{video}', [
+        ShareBookController::class,
+        'video'
+    ])->name('video');
 
-    Route::get(
-        '/download',
-        [ShareBookController::class, 'download']
-    )->name('download');
+    Route::get('/download', [
+        ShareBookController::class,
+        'download'
+    ])->name('download');
+
 });
-// Compatibility redirect
-Route::get('/home', function () {
-    return redirect()->route('dashboard');
-})->middleware('auth');

@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>@yield('title') - MyFlipbook LMS</title>
+
+    {{-- Bootstrap Icons --}}
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f8f9fa;
+            color: #222;
+        }
+
+        a {
+            text-decoration: none;
+            color: inherit;
+        }
+
+        /* =========================
+           LMS LAYOUT
+        ========================= */
+
+        .lms-layout {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* =========================
+           SIDEBAR
+        ========================= */
+
+        .lms-sidebar {
+            width: 250px;
+            height: 100vh;
+            position: sticky;
+            top: 0;
+            flex-shrink: 0;
+            background: #ffffff;
+            border-right: 1px solid #e5e5e5;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-brand {
+            padding: 25px 20px;
+            font-size: 17px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .sidebar-brand i {
+            font-size: 24px;
+        }
+
+        .sidebar-menu {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px 18px;
+        }
+
+        .menu-title {
+            font-size: 13px;
+            color: #555;
+            margin: 18px 0 8px;
+            font-weight: 500;
+        }
+
+        .menu-link {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            margin-bottom: 3px;
+            font-size: 14px;
+            border-radius: 5px;
+            transition: background 0.2s;
+        }
+
+        .menu-link i {
+            font-size: 18px;
+            width: 22px;
+            text-align: center;
+        }
+
+        a.menu-link:hover {
+            background: #f0f0f0;
+        }
+
+        .menu-link.active {
+            background: #e9ecef;
+            font-weight: 600;
+        }
+
+        .menu-link.disabled {
+            cursor: default;
+            color: #666;
+        }
+
+        .submenu {
+            padding-left: 15px;
+        }
+
+        .sidebar-footer {
+            padding: 20px;
+            border-top: 1px solid #eeeeee;
+            text-align: center;
+        }
+
+        .sidebar-role {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+
+        .sidebar-user {
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 12px;
+        }
+
+        .logout-button {
+            width: 100%;
+            padding: 10px;
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .logout-button:hover {
+            background: #f1f1f1;
+        }
+
+        /* =========================
+           MAIN CONTENT
+        ========================= */
+
+        .lms-main {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .lms-header {
+            background: #fff;
+            padding: 20px 25px;
+            border-bottom: 1px solid #e5e5e5;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+        }
+
+        .lms-content {
+            padding: 25px;
+        }
+
+        .card {
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            padding: 20px;
+            margin-bottom: 15px;
+        }
+
+        .modules {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(220px, 1fr));
+            gap: 15px;
+        }
+
+        .modules .card {
+            margin-bottom: 0;
+        }
+
+        .card a {
+            color: #2563eb;
+        }
+
+        .status {
+            color: #777;
+            font-size: 13px;
+        }
+
+        .alert-success {
+            background: #e8f5e9;
+            border: 1px solid #a5d6a7;
+            color: #166534;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+        }
+
+        /* =========================
+           MOBILE SIDEBAR
+        ========================= */
+
+        .sidebar-toggle {
+            display: none;
+            background: transparent;
+            border: 0;
+            font-size: 24px;
+            cursor: pointer;
+        }
+
+        .sidebar-overlay {
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+
+            .lms-sidebar {
+                position: fixed;
+                top: 0;
+                left: -250px;
+                z-index: 1000;
+                transition: left 0.25s ease;
+            }
+
+            .lms-sidebar.show {
+                left: 0;
+            }
+
+            .sidebar-toggle {
+                display: block;
+            }
+
+            .sidebar-overlay.show {
+                display: block;
+                position: fixed;
+                inset: 0;
+                background: rgba(0, 0, 0, 0.4);
+                z-index: 999;
+            }
+
+            .lms-header {
+                padding: 15px;
+            }
+
+            .lms-content {
+                padding: 15px;
+            }
+
+        }
+    </style>
+
+    @stack('styles')
+
+</head>
+
+<body>
+
+    @php
+
+        $user = auth()->user();
+
+        $role = $user->role;
+
+        $roleName = match ($role) {
+            'wrm' => 'WRM',
+            'aa' => 'Staff',
+            'pengajar' => 'Pengajar',
+            'murid' => 'Murid',
+            default => 'Unknown',
+        };
+
+        $dashboardRoute = match ($role) {
+            'wrm' => 'wrm.dashboard',
+            'aa' => 'aa.dashboard',
+            'pengajar' => 'pengajar.dashboard',
+            'murid' => 'murid.dashboard',
+            default => 'dashboard',
+        };
+
+    @endphp
+
+    <div class="lms-layout">
+
+        {{-- =========================
+             SIDEBAR
+        ========================= --}}
+
+        <aside class="lms-sidebar" id="lmsSidebar">
+
+            <div class="sidebar-brand">
+
+                <i class="bi bi-book"></i>
+
+                <span>MyFlipbook LMS</span>
+
+            </div>
+
+            <nav class="sidebar-menu">
+
+                {{-- DASHBOARD: SEMUA ROLE --}}
+
+                <a href="{{ route($dashboardRoute, [], false) }}"
+                    class="menu-link {{ request()->routeIs($dashboardRoute) ? 'active' : '' }}">
+
+                    <i class="bi bi-house-door"></i>
+
+                    Dashboard
+
+                </a>
+
+
+                {{-- PEMBELAJARAN: SEMUA ROLE --}}
+
+                <div class="menu-title">
+
+                    Pembelajaran
+
+                </div>
+
+                <div class="submenu">
+
+                    @if ($role === 'wrm')
+                        <a href="{{ route('books.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('books.*', 'folders.*') ? 'active' : '' }}">
+
+                            <i class="bi bi-bookshelf"></i>
+
+                            List Buku
+
+                        </a>
+                    @endif
+
+                    <span class="menu-link disabled" aria-disabled="true">
+
+                        <i class="bi bi-journal-text"></i>
+
+                        Daftar Quiz
+
+                    </span>
+
+                    <span class="menu-link disabled" aria-disabled="true">
+
+                        <i class="bi bi-bar-chart"></i>
+
+                        Rekapitulasi Nilai
+
+                    </span>
+
+                </div>
+
+
+                {{-- ASSIGN AKSES: WRM DAN AA --}}
+
+                @if (in_array($role, ['wrm', 'aa'], true))
+
+                    <div class="menu-title">
+
+                        Assign Akses
+
+                    </div>
+
+                    <div class="submenu">
+
+                        <span class="menu-link disabled" aria-disabled="true">
+
+                            <i class="bi bi-diagram-3"></i>
+
+                            Assign Pengajar
+
+                        </span>
+
+                        <span class="menu-link disabled" aria-disabled="true">
+
+                            <i class="bi bi-diagram-3"></i>
+
+                            Assign Peserta
+
+                        </span>
+
+                        <span class="menu-link disabled" aria-disabled="true">
+
+                            <i class="bi bi-diagram-3"></i>
+
+                            Assign Buku
+
+                        </span>
+
+                    </div>
+
+
+                    {{-- KELOLA AKSES --}}
+
+                    <div class="menu-title">
+
+                        Kelola Akses
+
+                    </div>
+
+                    <div class="submenu">
+
+                        {{-- LIST STAFF: KHUSUS WRM --}}
+
+                        @if ($role === 'wrm')
+                            <span class="menu-link disabled" aria-disabled="true">
+
+                                <i class="bi bi-people"></i>
+
+                                List Staff
+
+                            </span>
+                        @endif
+
+
+                        {{-- WRM DAN AA --}}
+
+                        <span class="menu-link disabled" aria-disabled="true">
+
+                            <i class="bi bi-people"></i>
+
+                            List Pengajar
+
+                        </span>
+
+                        <span class="menu-link disabled" aria-disabled="true">
+
+                            <i class="bi bi-people"></i>
+
+                            List Peserta
+
+                        </span>
+
+                    </div>
+
+                @endif
+
+
+
+                {{-- KELOLA AKSES UTAMA: KHUSUS WRM --}}
+
+                @if ($role === 'wrm')
+                    <a href="{{ route('wrm.users.index', [], false) }}"
+                        class="menu-link {{ request()->routeIs('wrm.users.*') ? 'active' : '' }}"
+                        style="margin-top: 10px;">
+
+                        <i class="bi bi-person-lock"></i>
+
+                        Kelola Akses
+
+                    </a>
+                @endif
+
+
+
+                {{-- PENGATURAN: SEMUA ROLE --}}
+
+                <span class="menu-link disabled" aria-disabled="true">
+
+                    <i class="bi bi-gear"></i>
+
+                    Pengaturan
+
+                </span>
+
+            </nav>
+
+
+            {{-- SIDEBAR FOOTER --}}
+
+            <div class="sidebar-footer">
+
+                <div class="sidebar-role">
+
+                    {{ $roleName }}
+
+                </div>
+
+                <div class="sidebar-user">
+
+                    {{ $user->name }}
+
+                </div>
+
+                <form action="{{ route('logout', [], false) }}" method="POST">
+
+                    @csrf
+
+                    <button type="submit" class="logout-button">
+
+                        <i class="bi bi-box-arrow-right"></i>
+
+                        Logout
+
+                    </button>
+
+                </form>
+
+            </div>
+
+        </aside>
+
+
+        {{-- MOBILE OVERLAY --}}
+
+        <div class="sidebar-overlay" id="sidebarOverlay">
+        </div>
+
+
+        {{-- =========================
+             MAIN CONTENT
+        ========================= --}}
+
+        <div class="lms-main">
+
+            <header class="lms-header">
+
+                <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="Buka menu"
+                    aria-controls="lmsSidebar" aria-expanded="false">
+
+                    <i class="bi bi-list"></i>
+
+                </button>
+
+                <strong>
+
+                    @yield('title')
+
+                </strong>
+
+                <span>
+
+                    {{ $user->name }}
+
+                </span>
+
+            </header>
+
+
+            <main class="lms-content">
+
+                @if (session('success'))
+                    <div class="alert-success">
+
+                        {{ session('success') }}
+
+                    </div>
+                @endif
+
+                @yield('content')
+
+            </main>
+
+        </div>
+
+    </div>
+
+
+    {{-- MOBILE SIDEBAR SCRIPT --}}
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+
+            const sidebar = document.getElementById('lmsSidebar');
+
+            const toggle = document.getElementById('sidebarToggle');
+
+            const overlay = document.getElementById('sidebarOverlay');
+
+            function setSidebar(open) {
+
+                sidebar.classList.toggle('show', open);
+
+                overlay.classList.toggle('show', open);
+
+                toggle.setAttribute('aria-expanded', String(open));
+
+            }
+
+            toggle.addEventListener('click', function() {
+
+                setSidebar(!sidebar.classList.contains('show'));
+
+            });
+
+            overlay.addEventListener('click', function() {
+
+                setSidebar(false);
+
+            });
+
+            document.addEventListener('keydown', function(event) {
+
+                if (event.key === 'Escape') {
+
+                    setSidebar(false);
+
+                }
+
+            });
+
+        });
+    </script>
+
+    @stack('scripts')
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+</body>
+
+</html>

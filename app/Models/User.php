@@ -7,31 +7,25 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class User extends Authenticatable
 {
-    use HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
 
     /**
      * The attributes that are mass assignable.
      *
      * @var array<int, string>
      */
-    protected $fillable = [
-        'name',
-        'email',
-        'password',
-    ];
+    protected $fillable = ['name', 'email', 'password'];
 
     /**
      * The attributes that should be hidden for serialization.
      *
      * @var array<int, string>
      */
-    protected $hidden = [
-        'password',
-        'remember_token',
-    ];
+    protected $hidden = ['password', 'remember_token'];
 
     /**
      * The attributes that should be cast.
@@ -41,9 +35,51 @@ class User extends Authenticatable
     protected $casts = [
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
+        'is_active' => 'boolean',
+        'access_expires_at' => 'datetime',
     ];
     public function books()
     {
         return $this->hasMany(Book::class);
+    }
+    public function isWrm(): bool
+    {
+        return $this->role === 'wrm';
+    }
+
+    public function isAa(): bool
+    {
+        return $this->role === 'aa';
+    }
+
+    public function isPengajar(): bool
+    {
+        return $this->role === 'pengajar';
+    }
+
+    public function isMurid(): bool
+    {
+        return $this->role === 'murid';
+    }
+    public function hasActiveAccess(): bool
+    {
+        return $this->is_active
+            && (
+                $this->access_expires_at === null
+                || $this->access_expires_at->isFuture()
+            );
+    }
+
+    public function accessStatus(): string
+    {
+        if (!$this->is_active) {
+            return 'inactive';
+        }
+
+        if (!$this->hasActiveAccess()) {
+            return 'expired';
+        }
+
+        return 'active';
     }
 }

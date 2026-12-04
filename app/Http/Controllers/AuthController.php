@@ -21,45 +21,81 @@ class AuthController extends Controller
 
     public function register(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:users,email',
             'password' => 'required|string|min:8|confirmed',
         ]);
 
-        $user = User::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
-        ]);
+        $user = new User();
 
-        Auth::login($user);
+        $user->name = $validated['name'];
+        $user->email = $validated['email'];
 
-        $request->session()->regenerate();
+        $user->password = Hash::make(
+            $validated['password']
+        );
 
-        return redirect()->route('dashboard')
-            ->with('success', 'Akun berhasil dibuat!');
+        $user->role = 'murid';
+
+        // Menunggu pemberian akses dari WRM
+        $user->is_active = false;
+
+        $user->access_expires_at = null;
+
+        $user->save();
+
+        return redirect()->route('login')
+            ->with(
+                'success',
+                'Registrasi berhasil. Silakan tunggu persetujuan administrator.'
+            );
     }
+
 
     public function login(Request $request)
     {
         $credentials = $request->validate([
             'email' => 'required|email',
-            'password' => 'required',
+            'password' => 'required|string',
         ]);
 
-        if (Auth::attempt($credentials)) {
-
-            // Regenerasi session setelah login
-            $request->session()->regenerate();
-
-            return redirect()->route('dashboard');
+        if (
+            !Auth::attempt(
+                $credentials,
+                $request->boolean('remember')
+            )
+        ) {
+            return back()->withErrors([
+                'email' => 'Email atau password salah.',
+            ])->onlyInput('email');
         }
 
-        return back()->withErrors([
-            'email' => 'Email atau password salah.',
-        ])->onlyInput('email');
+        $user = Auth::user();
+
+        if (!$user->hasActiveAccess()) {
+
+            $message = $user->accessStatus() === 'expired'
+                ? 'Masa akses akun telah habis. Hubungi WRM.'
+                : 'Akun belum diberikan akses atau telah dinonaktifkan.';
+
+            Auth::logout();
+
+            $request->session()->invalidate();
+
+            $request->session()->regenerateToken();
+
+            return redirect()->route('login')
+                ->withErrors([
+                    'email' => $message,
+                ]);
+        }
+
+        $request->session()->regenerate();
+
+        return redirect()->route('dashboard');
     }
+
 
     public function logout(Request $request)
     {

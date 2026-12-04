@@ -1,8 +1,11 @@
-@extends('layouts.main')
+@extends('layouts.lms')
 
-@section('title', 'My Library - MyFlipbook')
+@section('title', 'List buku')
 
 @section('content')
+    @push('styles')
+        <link rel="stylesheet" href="{{ asset('css/library.css') }}">
+    @endpush
 
     <div class="library-page">
 
@@ -29,6 +32,21 @@
             </a>
 
         </div>
+        @if ($errors->any())
+            <div class="alert alert-danger">
+                @foreach ($errors->all() as $error)
+                    <div>{{ $error }}</div>
+                @endforeach
+            </div>
+        @endif
+
+        @include('books.partials.folders')
+
+        <hr class="my-4">
+
+        <h5 class="fw-bold mb-3">
+            List Buku
+        </h5>
 
         {{-- SUCCESS MESSAGE --}}
         @if (session('success'))
@@ -175,7 +193,6 @@
                                 @endif
 
                             </div>
-
                             {{-- VISIBILITY --}}
                             <span class="visibility-badge">
 
@@ -332,8 +349,8 @@
 @push('styles')
     <style>
         /* ==============================
-                   LIBRARY PAGE
-                ============================== */
+                                           LIBRARY PAGE
+                                        ============================== */
 
         .library-page {
             --library-primary: #2563eb;
@@ -350,8 +367,8 @@
         }
 
         /* ==============================
-                   PAGE HEADER
-                ============================== */
+                                           PAGE HEADER
+                                        ============================== */
 
         .library-header {
             display: flex;
@@ -403,8 +420,8 @@
         }
 
         /* ==============================
-                   SEARCH & FILTER
-                ============================== */
+                                           SEARCH & FILTER
+                                        ============================== */
 
         .library-filter {
             display: flex;
@@ -505,8 +522,8 @@
         }
 
         /* ==============================
-                   COLLECTION INFORMATION
-                ============================== */
+                                           COLLECTION INFORMATION
+                                        ============================== */
 
         .collection-info {
             display: flex;
@@ -518,8 +535,8 @@
         }
 
         /* ==============================
-                   BOOK LIST
-                ============================== */
+                                           BOOK LIST
+                                        ============================== */
 
         .book-list {
             display: flex;
@@ -544,8 +561,8 @@
         }
 
         /* ==============================
-                   BOOK COVER
-                ============================== */
+                                           BOOK COVER
+                                        ============================== */
 
         .book-cover {
             flex: 0 0 135px;
@@ -588,8 +605,8 @@
         }
 
         /* ==============================
-                   BOOK CONTENT
-                ============================== */
+                                           BOOK CONTENT
+                                        ============================== */
 
         .book-content {
             flex: 1;
@@ -678,8 +695,8 @@
         }
 
         /* ==============================
-                   BOOK ACTIONS
-                ============================== */
+                                           BOOK ACTIONS
+                                        ============================== */
 
         .book-actions {
             display: flex;
@@ -750,8 +767,8 @@
         }
 
         /* ==============================
-                   EMPTY STATE
-                ============================== */
+                                           EMPTY STATE
+                                        ============================== */
 
         .library-empty {
             text-align: center;
@@ -790,8 +807,8 @@
         }
 
         /* ==============================
-                   RESPONSIVE
-                ============================== */
+                                           RESPONSIVE
+                                        ============================== */
 
         @media (max-width: 768px) {
 
