@@ -591,13 +591,13 @@
 
                 {{-- PENGATURAN: SEMUA ROLE --}}
 
-                <span class="menu-link disabled" aria-disabled="true">
+                {{-- <span class="menu-link disabled" aria-disabled="true">
 
                     <i class="bi bi-gear"></i>
 
                     Pengaturan
 
-                </span>
+                </span> --}}
 
             </nav>
 
@@ -606,7 +606,7 @@
 
             <div class="sidebar-footer">
 
-                <div class="sidebar-role">
+                {{-- <div class="sidebar-role">
 
                     {{ $roleName }}
 
@@ -616,7 +616,7 @@
 
                     {{ $user->name }}
 
-                </div>
+                </div> --}}
 
                 <form action="{{ route('logout', [], false) }}" method="POST">
 
