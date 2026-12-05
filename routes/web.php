@@ -5,8 +5,10 @@ use App\Http\Controllers\BookController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FolderController;
 use App\Http\Controllers\ShareBookController;
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Wrm\UserManagementController;
+use App\Http\Controllers\GradeController;
+use App\Http\Controllers\QuizController;
+use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
@@ -29,7 +31,6 @@ Route::middleware('guest')->group(function () {
 
     Route::post('/register', [AuthController::class, 'register'])
         ->name('register.process');
-
 });
 
 
@@ -40,8 +41,6 @@ Route::middleware('guest')->group(function () {
 */
 
 Route::middleware(['auth', 'active'])->group(function () {
-
-    // Redirect berdasarkan role
 
     Route::get('/dashboard', function () {
 
@@ -61,17 +60,13 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     })->name('dashboard');
 
-
-    // Logout
-
     Route::post('/logout', [AuthController::class, 'logout'])
         ->name('logout');
 
 
-
     /*
     |--------------------------------------------------------------------------
-    | WRM ROUTES
+    | WRM
     |--------------------------------------------------------------------------
     */
 
@@ -80,45 +75,28 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->middleware('role:wrm')
         ->group(function () {
 
-            // Dashboard WRM
-    
             Route::view('/dashboard', 'dashboards.wrm')
                 ->name('dashboard');
 
-
-            // Library Dashboard
-    
             Route::get('/library-dashboard', [
                 DashboardController::class,
                 'index'
             ])->name('library.dashboard');
 
-
-            // Update User Access
-    
             Route::patch('/users/{account}/access', [
                 UserManagementController::class,
                 'updateAccess'
             ])->name('users.access');
 
-
-            // CRUD User Management
-    
-            Route::resource(
-                'users',
-                UserManagementController::class
-            )->except(['show'])
-                ->parameters([
-                    'users' => 'account'
-                ]);
-
+            Route::resource('users', UserManagementController::class)
+                ->except(['show'])
+                ->parameters(['users' => 'account']);
         });
-
 
 
     /*
     |--------------------------------------------------------------------------
-    | AA ROUTES
+    | AA
     |--------------------------------------------------------------------------
     */
 
@@ -129,13 +107,12 @@ Route::middleware(['auth', 'active'])->group(function () {
 
             Route::view('/dashboard', 'dashboards.aa')
                 ->name('dashboard');
-
         });
 
 
     /*
     |--------------------------------------------------------------------------
-    | PENGAJAR ROUTES
+    | PENGAJAR
     |--------------------------------------------------------------------------
     */
 
@@ -146,13 +123,12 @@ Route::middleware(['auth', 'active'])->group(function () {
 
             Route::view('/dashboard', 'dashboards.pengajar')
                 ->name('dashboard');
-
         });
 
 
     /*
     |--------------------------------------------------------------------------
-    | MURID ROUTES
+    | MURID
     |--------------------------------------------------------------------------
     */
 
@@ -163,7 +139,50 @@ Route::middleware(['auth', 'active'])->group(function () {
 
             Route::view('/dashboard', 'dashboards.murid')
                 ->name('dashboard');
+        });
 
+
+    /*
+    |--------------------------------------------------------------------------
+    | QUIZ MANAGEMENT - NEW
+    |--------------------------------------------------------------------------
+    */
+
+    Route::middleware('role:wrm,aa,pengajar')
+        ->group(function () {
+
+            Route::resource('quizzes', QuizController::class);
+
+        });
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | REKAPITULASI NILAI
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('grades')
+        ->name('grades.')
+        ->middleware('role:wrm,aa,pengajar,murid')
+        ->group(function () {
+
+            Route::get('/', [
+                GradeController::class,
+                'index'
+            ])->name('index');
+
+            Route::post('/', [
+                GradeController::class,
+                'store'
+            ])->middleware('role:wrm,aa')
+                ->name('store');
+
+            Route::patch('/{grade}', [
+                GradeController::class,
+                'update'
+            ])->middleware('role:wrm,aa,pengajar')
+                ->name('update');
         });
 
 
@@ -171,10 +190,6 @@ Route::middleware(['auth', 'active'])->group(function () {
     |--------------------------------------------------------------------------
     | FLIPBOOK MANAGEMENT
     |--------------------------------------------------------------------------
-    |
-    | Untuk sementara hanya WRM.
-    | Hak akses AA dan assignment buku menyusul.
-    |
     */
 
     Route::middleware('role:wrm')->group(function () {
@@ -302,7 +317,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             'storeVideo'
         ])->name('books.video.store');
 
-        Route::patch('/books/{book}/video/{video}', [
+        Route::patch('/books/{book}/video/{video}/position', [
             BookController::class,
             'updateVideoPosition'
         ])->name('books.video.update');
@@ -333,7 +348,6 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/home', function () {
 
         return redirect()->route('dashboard');
-
     });
 
 });

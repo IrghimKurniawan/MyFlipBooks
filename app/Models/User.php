@@ -82,4 +82,28 @@ class User extends Authenticatable
 
         return 'active';
     }
+    // Nilai sebagai murid
+    public function receivedGrades()
+    {
+        return $this->hasMany(
+            Grade::class,
+            'student_id'
+        );
+    }
+
+    // Penilaian sebagai pengajar
+    public function teachingGrades()
+    {
+        return $this->hasMany(
+            Grade::class,
+            'teacher_id'
+        );
+    }
+    public function quizzes()
+    {
+        return $this->hasMany(
+            Quiz::class,
+            'created_by'
+        );
+    }
 }

@@ -468,21 +468,35 @@
                         </a>
                     @endif
 
-                    <span class="menu-link disabled" aria-disabled="true">
 
-                        <i class="bi bi-journal-text"></i>
+                    @if (in_array($role, ['wrm', 'aa', 'pengajar'], true))
+                        <a href="{{ route('quizzes.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('quizzes.*') ? 'active' : '' }}">
 
-                        Daftar Quiz
+                            <i class="bi bi-ui-checks-grid"></i>
 
-                    </span>
+                            Daftar Quiz
 
-                    <span class="menu-link disabled" aria-disabled="true">
+                        </a>
+                    @else
+                        <span class="menu-link disabled" aria-disabled="true">
 
-                        <i class="bi bi-bar-chart"></i>
+                            <i class="bi bi-ui-checks-grid"></i>
+
+                            Daftar Quiz
+
+                        </span>
+                    @endif
+
+
+                    <a href="{{ route('grades.index', [], false) }}"
+                        class="menu-link {{ request()->routeIs('grades.*') ? 'active' : '' }}">
+
+                        <i class="bi bi-bar-chart-line"></i>
 
                         Rekapitulasi Nilai
 
-                    </span>
+                    </a>
 
                 </div>
 
@@ -490,7 +504,6 @@
                 {{-- ASSIGN AKSES: WRM DAN AA --}}
 
                 @if (in_array($role, ['wrm', 'aa'], true))
-
                     <div class="menu-title">
 
                         Assign Akses
@@ -534,9 +547,9 @@
 
                     </div>
 
-                    <div class="submenu">
+                    {{-- <div class="submenu">
 
-                        {{-- LIST STAFF: KHUSUS WRM --}}
+                        {{-- LIST STAFF: KHUSUS WRM --
 
                         @if ($role === 'wrm')
                             <span class="menu-link disabled" aria-disabled="true">
@@ -549,7 +562,7 @@
                         @endif
 
 
-                        {{-- WRM DAN AA --}}
+                        {{-- WRM DAN AA --
 
                         <span class="menu-link disabled" aria-disabled="true">
 
@@ -567,8 +580,7 @@
 
                         </span>
 
-                    </div>
-
+                    </div> --}}
                 @endif
 
 
