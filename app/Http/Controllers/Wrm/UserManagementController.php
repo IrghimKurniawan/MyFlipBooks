@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Carbon;
 
 class UserManagementController extends Controller
 {
@@ -231,15 +232,17 @@ class UserManagementController extends Controller
 
             'access_action' => 'required|in:keep,grant,revoke',
 
-            'access_duration' => [
+            'access_expiry_date' => [
                 Rule::requiredIf(
                     $request->input('access_action') === 'grant'
                     && $request->input('role') !== 'wrm'
                 ),
                 'nullable',
-                'integer',
-                'min:1',
-                'max:365',
+                'date_format:Y-m-d',
+                'after_or_equal:' . now('Asia/Jakarta')->toDateString(),
+                'before_or_equal:' . now('Asia/Jakarta')
+                    ->addDays(364)
+                    ->toDateString(),
             ],
 
         ]);
@@ -298,29 +301,32 @@ class UserManagementController extends Controller
 
                 // Berikan akses baru
     
+
                 if ($action === 'grant') {
 
                     $target->is_active = true;
 
                     if ($target->role === 'wrm') {
 
-                        // WRM mendapatkan akses permanen
-    
+                        // WRM memiliki akses permanen
                         $target->access_expires_at = null;
 
                     } else {
 
-                        // Staff, Pengajar, Murid
-                        // mendapatkan akses sesuai durasi
-    
-                        $target->access_expires_at = now()
-                            ->addDays(
-                                (int) $validated['access_duration']
-                            );
+                        // Akses berlaku sampai akhir tanggal yang dipilih
+                        $target->access_expires_at = Carbon::createFromFormat(
+                            '!Y-m-d',
+                            $validated['access_expiry_date'],
+                            'Asia/Jakarta'
+                        )
+                            ->addDay()
+                            ->startOfDay()
+                            ->setTimezone(config('app.timezone', 'UTC'));
 
                     }
 
                 }
+
 
                 // Cabut akses
     

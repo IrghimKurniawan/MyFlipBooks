@@ -228,88 +228,89 @@
                 </div>
 
 
-                {{-- Durasi akses --}}
 
+                {{-- ACCESS EXPIRATION CALENDAR --}}
 
-                {{-- DURASI AKSES --}}
+                @php
+
+                    $today = now('Asia/Jakarta');
+
+                    $currentExpiry = $account->access_expires_at
+                        ? $account->access_expires_at->copy()->timezone('Asia/Jakarta')->subSecond()
+                        : null;
+
+                    $defaultExpiry =
+                        $currentExpiry && $currentExpiry->toDateString() >= $today->toDateString()
+                            ? $currentExpiry->toDateString()
+                            : $today->copy()->addDays(29)->toDateString();
+
+                @endphp
 
                 <div class="user-form-group" id="durationGroup">
 
-                    <label for="duration_preset">
+                    <label for="access_expiry_date">
 
-                        Lama Waktu Akses Website
+                        Tanggal Berakhir Akses
 
                     </label>
 
-                    @php
-                        $presets = [
-                            1 => '1 Hari',
-                            7 => '7 Hari',
-                            14 => '14 Hari',
-                            30 => '1 Bulan (30 Hari)',
-                            60 => '2 Bulan (60 Hari)',
-                            90 => '3 Bulan (90 Hari)',
-                            180 => '6 Bulan (180 Hari)',
-                            365 => '1 Tahun (365 Hari)',
-                        ];
+                    <div class="access-calendar-wrapper">
 
-                        $selectedDays = (int) old('access_duration', 30);
-
-                        $isCustom = !array_key_exists($selectedDays, $presets);
-                    @endphp
-
-                    <select id="duration_preset" class="user-input">
-
-                        @foreach ($presets as $days => $label)
-                            <option value="{{ $days }}" @selected($selectedDays === $days)>
-
-                                {{ $label }}
-
-                            </option>
-                        @endforeach
-
-                        <option value="custom" @selected($isCustom)>
-
-                            Custom Durasi
-
-                        </option>
-
-                    </select>
-
-
-                    {{-- CUSTOM DURATION --}}
-
-                    <div id="customDurationGroup" style="margin-top: 15px;">
-
-                        <label for="access_duration">
-
-                            Jumlah Hari
-
-                        </label>
-
-                        <input type="number" name="access_duration" id="access_duration" class="user-input" min="1"
-                            max="365" step="1" value="{{ $selectedDays }}" placeholder="Contoh: 45">
-
-                        <small>
-
-                            Masukkan jumlah hari antara 1 sampai 365.
-
-                        </small>
+                        <input type="date" name="access_expiry_date" id="access_expiry_date" class="user-input"
+                            min="{{ $today->toDateString() }}" max="{{ $today->copy()->addDays(364)->toDateString() }}"
+                            value="{{ old('access_expiry_date', $defaultExpiry) }}">
 
                     </div>
 
+                    <small>
 
-                    {{-- PREVIEW MASA AKSES --}}
+                        Pilih tanggal terakhir pengguna dapat
+                        mengakses website.
 
-                    <div class="access-duration-preview">
+                    </small>
 
-                        <i class="bi bi-clock-history"></i>
 
-                        <span id="durationPreview"></span>
+                    {{-- ACCESS PREVIEW --}}
+
+                    <div class="access-calendar-preview">
+
+                        <div class="access-calendar-title">
+
+                            <i class="bi bi-calendar-check"></i>
+
+                            Informasi Masa Akses
+
+                        </div>
+
+                        <div class="access-calendar-row">
+
+                            <span>Akses diberikan</span>
+
+                            <strong>
+                                {{ $today->format('d M Y') }}
+                            </strong>
+
+                        </div>
+
+                        <div class="access-calendar-row">
+
+                            <span>Akses berakhir</span>
+
+                            <strong id="expiryPreview">-</strong>
+
+                        </div>
+
+                        <div class="access-calendar-row">
+
+                            <span>Durasi akses</span>
+
+                            <strong id="durationPreview">-</strong>
+
+                        </div>
 
                     </div>
 
-                    @error('access_duration')
+                    @error('access_expiry_date')
                         <small class="user-text-danger">
 
                             {{ $message }}
@@ -388,47 +389,178 @@
     </div>
 
 @endsection
+
 @push('scripts')
     <script>
         document.addEventListener('DOMContentLoaded', function() {
+
+            // ==========================
+            // SHOW / HIDE PASSWORD
+            // ==========================
+
+            document.querySelectorAll('.password-toggle')
+                .forEach(function(button) {
+
+                    button.addEventListener('click', function() {
+
+                        const input = document.getElementById(
+                            button.dataset.passwordTarget
+                        );
+
+                        const icon = button.querySelector('i');
+
+                        if (!input || !icon) return;
+
+                        const show = input.type === 'password';
+
+                        input.type = show ?
+                            'text' :
+                            'password';
+
+                        icon.classList.toggle('bi-eye', !show);
+
+                        icon.classList.toggle('bi-eye-slash', show);
+
+                        button.setAttribute(
+                            'aria-pressed',
+                            String(show)
+                        );
+
+                        button.setAttribute(
+                            'aria-label',
+                            show ?
+                            'Sembunyikan password' :
+                            'Tampilkan password'
+                        );
+
+                    });
+
+                });
+
+
+            // ==========================
+            // ACCESS CALENDAR
+            // ==========================
 
             const role = document.getElementById('role');
 
             const action = document.getElementById('access_action');
 
-            const duration = document.getElementById('access_duration');
+            const expiry = document.getElementById('access_expiry_date');
 
-            const durationGroup = document.getElementById('durationGroup');
+            const durationGroup =
+                document.getElementById('durationGroup');
 
-            if (!role || !action || !duration || !durationGroup) {
+            const expiryPreview =
+                document.getElementById('expiryPreview');
+
+            const durationPreview =
+                document.getElementById('durationPreview');
+
+
+            if (
+                !role ||
+                !action ||
+                !expiry ||
+                !durationGroup ||
+                !expiryPreview ||
+                !durationPreview
+            ) {
                 return;
             }
 
-            function updateDurationVisibility() {
 
-                const showDuration =
+            // Format tanggal
+
+            function formatDate(value) {
+
+                const date = new Date(value + 'T00:00:00Z');
+
+                return new Intl.DateTimeFormat('id-ID', {
+
+                    day: 'numeric',
+
+                    month: 'long',
+
+                    year: 'numeric',
+
+                    timeZone: 'UTC'
+
+                }).format(date);
+
+            }
+
+
+            // Preview masa akses
+
+            function updatePreview() {
+
+                if (!expiry.value || !expiry.validity.valid) {
+
+                    expiryPreview.textContent = '-';
+
+                    durationPreview.textContent =
+                        'Pilih tanggal yang valid';
+
+                    return;
+                }
+
+                const start = new Date(
+                    expiry.min + 'T00:00:00Z'
+                );
+
+                const end = new Date(
+                    expiry.value + 'T00:00:00Z'
+                );
+
+                const days = Math.round(
+                    (end - start) / 86400000
+                ) + 1;
+
+
+                expiryPreview.textContent =
+                    formatDate(expiry.value) + ', 23:59 WIB';
+
+                durationPreview.textContent =
+                    days + ' hari kalender';
+
+            }
+
+
+            // Tampilkan kalender ketika memberikan akses
+
+            function updateVisibility() {
+
+                const showCalendar =
                     action.value === 'grant' &&
                     role.value !== 'wrm';
 
                 durationGroup.style.display =
-                    showDuration ? 'block' : 'none';
+                    showCalendar ? 'block' : 'none';
 
-                duration.disabled = !showDuration;
+                expiry.disabled = !showCalendar;
 
-                duration.required = showDuration;
+                expiry.required = showCalendar;
+
+                if (showCalendar) {
+
+                    updatePreview();
+
+                }
+
             }
 
-            role.addEventListener(
-                'change',
-                updateDurationVisibility
-            );
 
-            action.addEventListener(
-                'change',
-                updateDurationVisibility
-            );
+            expiry.addEventListener('change', updatePreview);
 
-            updateDurationVisibility();
+            expiry.addEventListener('input', updatePreview);
+
+            role.addEventListener('change', updateVisibility);
+
+            action.addEventListener('change', updateVisibility);
+
+
+            updateVisibility();
 
         });
     </script>

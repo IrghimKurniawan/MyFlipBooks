@@ -262,6 +262,129 @@
             }
 
         }
+
+        /* ==========================
+   LMS HEADER PROFILE
+========================== */
+
+        .lms-header {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+
+            min-height: 76px;
+            background: #ffffff;
+            padding: 15px 25px;
+            border-bottom: 1px solid #e5e7eb;
+
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        }
+
+        .lms-header-left {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            min-width: 0;
+        }
+
+        .lms-page-title {
+            font-size: 17px;
+            font-weight: 600;
+            color: #1f2937;
+        }
+
+        /* Profile */
+
+        .lms-header-profile {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 12px;
+            margin-left: auto;
+            min-width: 0;
+        }
+
+        .header-profile-info {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 4px;
+            min-width: 0;
+        }
+
+        .header-profile-name {
+            font-size: 14px;
+            font-weight: 600;
+            color: #1e293b;
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .header-profile-role {
+            font-size: 12px;
+            font-weight: 400;
+            color: #64748b;
+        }
+
+        .header-profile-avatar {
+            width: 44px;
+            height: 44px;
+            flex-shrink: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 50%;
+            background: #e5e7eb;
+            border: 1px solid #d1d5db;
+            color: #64748b;
+            overflow: hidden;
+        }
+
+        .header-profile-avatar i {
+            font-size: 27px;
+        }
+
+        /* Responsive */
+
+        @media (max-width: 768px) {
+
+            .lms-header {
+                padding: 12px 15px;
+            }
+
+            .lms-page-title {
+                font-size: 14px;
+            }
+
+            .header-profile-name {
+                font-size: 12px;
+                max-width: 110px;
+            }
+
+            .header-profile-role {
+                font-size: 11px;
+            }
+
+            .header-profile-avatar {
+                width: 38px;
+                height: 38px;
+            }
+
+            .header-profile-avatar i {
+                font-size: 23px;
+            }
+
+            .lms-header-profile {
+                gap: 8px;
+            }
+        }
     </style>
 
     @stack('styles')
@@ -526,28 +649,68 @@
 
         <div class="lms-main">
 
+
+            {{-- ==========================
+     LMS HEADER
+========================== --}}
+
             <header class="lms-header">
 
-                <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="Buka menu"
-                    aria-controls="lmsSidebar" aria-expanded="false">
+                {{-- LEFT HEADER --}}
 
-                    <i class="bi bi-list"></i>
+                <div class="lms-header-left">
 
-                </button>
+                    <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="Buka menu"
+                        aria-controls="lmsSidebar" aria-expanded="false">
 
-                <strong>
+                        <i class="bi bi-list"></i>
 
-                    @yield('title')
+                    </button>
 
-                </strong>
+                    <div class="lms-page-title">
 
-                <span>
+                        @yield('title')
 
-                    {{ $user->name }}
+                    </div>
 
-                </span>
+                </div>
+
+
+                {{-- RIGHT HEADER PROFILE --}}
+
+                <div class="lms-header-profile">
+
+                    {{-- USER INFORMATION --}}
+
+                    <div class="header-profile-info">
+
+                        <div class="header-profile-name">
+
+                            {{ $user->name }}
+
+                        </div>
+
+                        <div class="header-profile-role">
+
+                            {{ $roleName }}
+
+                        </div>
+
+                    </div>
+
+
+                    {{-- USER AVATAR --}}
+
+                    <div class="header-profile-avatar">
+
+                        <i class="bi bi-person-fill"></i>
+
+                    </div>
+
+                </div>
 
             </header>
+
 
 
             <main class="lms-content">

@@ -292,3 +292,70 @@
     }
 
 }
+
+/* ==========================
+   ACCESS CALENDAR
+========================== */
+
+.access-calendar-wrapper {
+    position: relative;
+    width: 100%;
+}
+
+.access-calendar-wrapper input {
+    width: 100%;
+    min-height: 45px;
+    cursor: pointer;
+}
+
+.access-calendar-wrapper input::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.7;
+    font-size: 18px;
+}
+
+.access-calendar-preview {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 16px;
+    margin-top: 15px;
+}
+
+.access-calendar-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #334155;
+    margin-bottom: 15px;
+}
+
+.access-calendar-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 13px;
+}
+
+.access-calendar-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.access-calendar-row span {
+    color: #64748b;
+}
+
+.access-calendar-row strong {
+    color: #1e293b;
+}
+
+#durationPreview {
+    color: #15803d;
+}
