@@ -61,10 +61,43 @@
 
         {{-- SEARCH & FILTER --}}
 
+
+        {{-- SEARCH & FILTER --}}
+
         <form action="{{ route('quizzes.index', [], false) }}" method="GET" class="quiz-filter">
+
+            {{-- SEARCH --}}
 
             <input type="text" name="search" class="form-control" value="{{ request('search') }}"
                 placeholder="Cari judul Quiz...">
+
+
+            {{-- LANGUAGE FILTER --}}
+
+            <select name="language" class="form-select">
+
+                <option value="">
+                    Semua Bahasa
+                </option>
+
+                @foreach ($languages as $code => $name)
+                    <option value="{{ $code }}" @selected(request('language') === $code)>
+
+                        {{ $name }}
+
+                    </option>
+                @endforeach
+
+                <option value="unclassified" @selected(request('language') === 'unclassified')>
+
+                    Belum Dikategorikan
+
+                </option>
+
+            </select>
+
+
+            {{-- QUIZ FILTER --}}
 
             <select name="filter" class="form-select">
 
@@ -73,31 +106,47 @@
                 </option>
 
                 <option value="mine" @selected(request('filter') === 'mine')>
+
                     Quiz Saya
+
                 </option>
 
                 <option value="shared" @selected(request('filter') === 'shared')>
+
                     Quiz Tersedia
+
                 </option>
 
                 <option value="draft" @selected(request('filter') === 'draft')>
+
                     Draft
+
                 </option>
 
             </select>
 
+
+            {{-- SEARCH BUTTON --}}
+
             <button type="submit" class="btn btn-dark">
 
-                <i class="bi bi-search"></i>
+                <i class="bi bi-search me-1"></i>
                 Cari
 
             </button>
 
+
+            {{-- RESET BUTTON --}}
+
             <a href="{{ route('quizzes.index', [], false) }}" class="btn btn-outline-secondary">
+
+                <i class="bi bi-arrow-clockwise"></i>
                 Reset
+
             </a>
 
         </form>
+
 
 
         {{-- QUIZ GRID --}}
@@ -137,6 +186,13 @@
 
                                 </span>
                             @endif
+
+                        </div>
+                        <div class="quiz-language mb-2">
+
+                            <i class="bi bi-translate"></i>
+
+                            {{ $quiz->language_name }}
 
                         </div>
 
@@ -186,8 +242,7 @@
 
                                 </a>
 
-                                <form method="POST"
-                                    action="{{ route('quizzes.destroy', $quiz, false) }}"
+                                <form method="POST" action="{{ route('quizzes.destroy', $quiz, false) }}"
                                     onsubmit="return confirm('Arsipkan Quiz ini?')">
 
                                     @csrf

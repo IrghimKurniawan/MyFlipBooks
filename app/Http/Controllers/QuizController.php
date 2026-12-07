@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Quiz;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
 
 class QuizController extends Controller
@@ -13,20 +14,37 @@ class QuizController extends Controller
     // DAFTAR QUIZ
     // ==========================
 
+
     public function index(Request $request)
     {
         $user = $request->user();
 
+        $languages = config('quiz.languages', []);
+
         $request->validate([
+
             'search' => 'nullable|string|max:255',
+
             'filter' => 'nullable|in:mine,shared,draft',
+
+            'language' => [
+                'nullable',
+                'string',
+                Rule::in(array_merge(
+                    array_keys($languages),
+                    ['unclassified']
+                )),
+            ],
+
         ]);
 
         $query = Quiz::with('creator')
             ->withCount('questions');
 
-        // Pengajar hanya dapat melihat Quiz sendiri
-        // dan Quiz published yang dibagikan.
+
+        // ==========================
+        // ROLE ACCESS
+        // ==========================
 
         if (!$this->isAdmin($user)) {
 
@@ -40,10 +58,14 @@ class QuizController extends Controller
                             ->where('status', 'published');
 
                     });
+
             });
         }
 
-        // Search
+
+        // ==========================
+        // SEARCH
+        // ==========================
 
         if ($request->filled('search')) {
 
@@ -52,9 +74,31 @@ class QuizController extends Controller
                 'like',
                 '%' . $request->input('search') . '%'
             );
+
         }
 
-        // Filter Quiz
+
+        // ==========================
+        // FILTER LANGUAGE
+        // ==========================
+
+        if ($request->input('language') === 'unclassified') {
+
+            $query->whereNull('language');
+
+        } elseif ($request->filled('language')) {
+
+            $query->where(
+                'language',
+                $request->input('language')
+            );
+
+        }
+
+
+        // ==========================
+        // FILTER QUIZ
+        // ==========================
 
         if ($request->input('filter') === 'mine') {
 
@@ -68,14 +112,24 @@ class QuizController extends Controller
         } elseif ($request->input('filter') === 'draft') {
 
             $query->where('status', 'draft');
+
         }
+
+
+        // ==========================
+        // PAGINATION
+        // ==========================
 
         $quizzes = $query->latest()
             ->paginate(9)
             ->withQueryString();
 
-        return view('quizzes.index', compact('quizzes'));
+        return view('quizzes.index', compact(
+            'quizzes',
+            'languages'
+        ));
     }
+
 
 
     // ==========================
@@ -111,13 +165,12 @@ class QuizController extends Controller
 
                 'title' => $validated['title'],
 
+                'language' => $validated['language'],
+
                 'description' =>
                     $validated['description'] ?? null,
 
                 'status' => $validated['status'],
-
-                // Hanya WRM dan AA yang boleh
-                // membagikan Quiz sebagai materi bersama.
 
                 'is_shared' => $this->isAdmin($user)
                     ? (bool) ($validated['is_shared'] ?? false)
@@ -233,6 +286,7 @@ class QuizController extends Controller
             );
 
             $quiz->title = $validated['title'];
+            $quiz->language = $validated['language'];
 
             $quiz->description =
                 $validated['description'] ?? null;
@@ -288,40 +342,58 @@ class QuizController extends Controller
     // VALIDATION
     // ==========================
 
-    private function validateQuiz(Request $request): array
-    {
-        return $request->validate([
 
-            'title' => 'required|string|max:255',
+    // private function validateQuiz(Request $request): array
+    // {
+    //     return $request->validate([
 
-            'description' => 'nullable|string|max:5000',
+    //         'title' => 'required|string|max:255',
 
-            'status' => 'required|in:draft,published',
+    //         'language' => [
+    //             'required',
+    //             'string',
+    //             Rule::in(
+    //                 array_keys(config('quiz.languages', []))
+    //             ),
+    //         ],
 
-            'is_shared' => 'nullable|boolean',
+    //         'description' => 'nullable|string|max:5000',
 
-            'questions' => 'required|array|min:1|max:100',
+    //         'status' => 'required|in:draft,published',
 
-            'questions.*.question' =>
-                'required|string|max:5000',
+    //         'is_shared' => 'nullable|boolean',
 
-            'questions.*.points' =>
-                'required|integer|min:1|max:100',
+    //         'questions' => 'required|array|min:1|max:100',
 
-            'questions.*.time_limit' =>
-                'required|integer|min:5|max:300',
+    //         'questions.*.question' =>
+    //             'required|string|max:5000',
 
-            'questions.*.options' =>
-                'required|array|size:4',
+    //         'questions.*.points' =>
+    //             'required|integer|min:1|max:100',
 
-            'questions.*.options.*' =>
-                'required|string|max:1000',
+    //         'questions.*.time_limit' =>
+    //             'required|integer|min:5|max:300',
 
-            'questions.*.correct_option' =>
-                'required|integer|between:0,3',
+    //         'questions.*.options' =>
+    //             'required|array|size:4',
 
-        ]);
-    }
+    //         'questions.*.options.*' =>
+    //             'required|string|max:1000',
+
+    //         'questions.*.correct_option' =>
+    //             'required|integer|between:0,3',
+
+    //     ], [
+
+    //         'language.required' =>
+    //             'Silakan pilih bahasa untuk Quiz ini.',
+
+    //         'language.in' =>
+    //             'Bahasa Quiz yang dipilih tidak valid.',
+
+    //     ]);
+    // }
+
 
 
     // ==========================
@@ -390,4 +462,56 @@ class QuizController extends Controller
                 && (int) $quiz->created_by === (int) $user->id
             );
     }
+
+    private function validateQuiz(Request $request): array
+    {
+        return $request->validate([
+
+            'title' => 'required|string|max:255',
+
+            'language' => [
+                'required',
+                'string',
+                Rule::in(
+                    array_keys(config('quiz.languages', []))
+                ),
+            ],
+
+            'description' => 'nullable|string|max:5000',
+
+            'status' => 'required|in:draft,published',
+
+            'is_shared' => 'nullable|boolean',
+
+            'questions' => 'required|array|min:1|max:100',
+
+            'questions.*.question' =>
+                'required|string|max:5000',
+
+            'questions.*.points' =>
+                'required|integer|min:1|max:100',
+
+            'questions.*.time_limit' =>
+                'required|integer|min:5|max:300',
+
+            'questions.*.options' =>
+                'required|array|size:4',
+
+            'questions.*.options.*' =>
+                'required|string|max:1000',
+
+            'questions.*.correct_option' =>
+                'required|integer|between:0,3',
+
+        ], [
+
+            'language.required' =>
+                'Silakan pilih bahasa untuk Quiz ini.',
+
+            'language.in' =>
+                'Bahasa Quiz yang dipilih tidak valid.',
+
+        ]);
+    }
+
 }

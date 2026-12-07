@@ -32,6 +32,13 @@
                 <h3 class="mt-2">
                     {{ $quiz->title }}
                 </h3>
+                <div class="quiz-language mb-2">
+
+                    <i class="bi bi-translate"></i>
+
+                    {{ $quiz->language_name }}
+
+                </div>
 
                 <p>{{ $quiz->description }}</p>
 

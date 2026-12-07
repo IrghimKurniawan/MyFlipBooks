@@ -13,6 +13,7 @@ class Quiz extends Model
     protected $fillable = [
         'created_by',
         'title',
+        'language',
         'description',
         'status',
         'is_shared',
@@ -35,5 +36,10 @@ class Quiz extends Model
         return $this->hasMany(
             QuizQuestion::class
         )->orderBy('position');
+    }
+    public function getLanguageNameAttribute(): string
+    {
+        return config('quiz.languages', [])[$this->language]
+        ??'belum dikategorikan';
     }
 }

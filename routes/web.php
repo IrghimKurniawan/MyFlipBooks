@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\QuizSessionController;
 use App\Http\Controllers\StudentQuizController;
 use App\Http\Controllers\QuizPlayController;
+use App\Http\Controllers\Wrm\WrmDashboardController;
 
 /*
 |--------------------------------------------------------------------------
@@ -78,8 +79,10 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->middleware('role:wrm')
         ->group(function () {
 
-            Route::view('/dashboard', 'dashboards.wrm')
-                ->name('dashboard');
+            Route::get('/dashboard', [
+                WrmDashboardController::class,
+                'index'
+            ])->name('dashboard');
 
             Route::get('/library-dashboard', [
                 DashboardController::class,

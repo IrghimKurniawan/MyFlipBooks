@@ -83,8 +83,7 @@
         @endif
 
 
-        <form
-            action="{{ $isEdit ? route('quizzes.update', $quiz, false) : route('quizzes.store', [], false) }}"
+        <form action="{{ $isEdit ? route('quizzes.update', $quiz, false) : route('quizzes.store', [], false) }}"
             method="POST" id="quizForm">
 
             @csrf
@@ -115,6 +114,53 @@
                         maxlength="255" placeholder="Masukkan judul Quiz" required>
 
                 </div>
+
+                {{-- QUIZ LANGUAGE --}}
+
+                <div class="mb-3">
+
+                    <label for="language" class="form-label">
+
+                        <i class="bi bi-translate me-1"></i>
+
+                        Quiz ini untuk bahasa apa?
+
+                        <span class="text-danger">*</span>
+
+                    </label>
+
+                    <select name="language" id="language" class="form-select @error('language') is-invalid @enderror"
+                        required>
+
+                        <option value="">
+                            -- Pilih Bahasa --
+                        </option>
+
+                        @foreach (config('quiz.languages', []) as $code => $name)
+                            <option value="{{ $code }}" @selected(old('language', $quiz->language) === $code)>
+
+                                {{ $name }}
+
+                            </option>
+                        @endforeach
+
+                    </select>
+
+                    @error('language')
+                        <div class="invalid-feedback">
+                            {{ $message }}
+                        </div>
+                    @enderror
+
+                    <small class="text-muted">
+
+                        Bahasa ini digunakan untuk mengelompokkan
+                        dan memfilter Quiz pembelajaran.
+
+                    </small>
+
+                </div>
+
 
                 <div class="mb-3">
 
