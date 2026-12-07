@@ -474,18 +474,17 @@
                             class="menu-link {{ request()->routeIs('quizzes.*') ? 'active' : '' }}">
 
                             <i class="bi bi-ui-checks-grid"></i>
-
                             Daftar Quiz
 
                         </a>
-                    @else
-                        <span class="menu-link disabled" aria-disabled="true">
+                    @elseif ($role === 'murid')
+                        <a href="{{ route('murid.quizzes.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('murid.quizzes.*') ? 'active' : '' }}">
 
                             <i class="bi bi-ui-checks-grid"></i>
-
                             Daftar Quiz
 
-                        </span>
+                        </a>
                     @endif
 
 

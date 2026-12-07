@@ -160,8 +160,32 @@ class QuizController extends Controller
             'creator',
             'questions.options',
         ]);
+        $students = User::where('role', 'murid')
+            ->where('is_active', true)
+            ->where(function ($query) {
+                $query->whereNull('access_expires_at')
+                    ->orWhere('access_expires_at', '>', now());
+            })
+            ->orderBy('name')
+            ->get();
+        $quizSessions = DB::table('quiz_sessions')
+            ->where('quiz_id', $quiz->id)
+            ->when(!$this->isAdmin($user), function ($query) use ($user) {
+                $query->where('host_id', $user->id);
+            })
+            ->latest('id')
+            ->get([
+                'id',
+                'title',
+                'join_code',
+                'status',
+            ]);
 
-        return view('quizzes.show', compact('quiz'));
+        return view('quizzes.show', compact(
+            'quiz',
+            'students',
+            'quizSessions'
+        ));
     }
 
 

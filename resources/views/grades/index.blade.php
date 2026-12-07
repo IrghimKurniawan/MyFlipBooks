@@ -285,18 +285,27 @@
                                 @if ($canEdit)
                                     <td>
 
-                                        <button type="button"
-                                            class="btn btn-sm
+                                        @if ($grade->quiz_attempt_id !== null)
+                                            <span class="text-success small">
+
+                                                <i class="bi bi-check-circle"></i>
+                                                Otomatis
+
+                                            </span>
+                                        @else
+                                            <button type="button"
+                                                class="btn btn-sm
                                                        btn-outline-primary
                                                        edit-grade-button"
-                                            data-bs-toggle="modal" data-bs-target="#editGradeModal"
-                                            data-title="{{ $grade->title }}" data-score="{{ $grade->score }}"
-                                            data-url="{{ route('grades.update', $grade, false) }}">
+                                                data-bs-toggle="modal" data-bs-target="#editGradeModal"
+                                                data-title="{{ $grade->title }}" data-score="{{ $grade->score }}"
+                                                data-url="{{ route('grades.update', $grade, false) }}">
 
-                                            <i class="bi bi-pencil"></i>
-                                            Edit Nilai
+                                                <i class="bi bi-pencil"></i>
+                                                Edit Nilai
 
-                                        </button>
+                                            </button>
+                                        @endif
 
                                     </td>
                                 @endif

@@ -209,6 +209,11 @@ class GradeController extends Controller
             $isAdmin || $isAssignedTeacher,
             403
         );
+        abort_if(
+            $grade->quiz_attempt_id !== null,
+            422,
+            'Nilai Quiz otomatis tidak dapat diubah secara manual.'
+        );
 
         $validated = $request->validate([
 

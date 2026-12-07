@@ -48,6 +48,143 @@
 
         </div>
 
+        @if (session('success'))
+            <div class="alert alert-success">
+                {{ session('success') }}
+            </div>
+        @endif
+
+        @if ($errors->any())
+
+            <div class="alert alert-danger">
+
+                @foreach ($errors->all() as $error)
+                    <div>{{ $error }}</div>
+                @endforeach
+
+            </div>
+
+        @endif
+
+        @if (session('join_code'))
+            <div class="card p-4 text-center mb-4">
+
+                <p class="text-muted mb-2">
+                    Join Code
+                </p>
+
+                <h1 class="fw-bold text-primary" style="letter-spacing: 10px;">
+
+                    {{ session('join_code') }}
+
+                </h1>
+
+                <p class="text-muted">
+                    Bagikan kode ini kepada peserta.
+                </p>
+
+            </div>
+        @endif
+
+        @if ($quiz->status === 'published')
+
+            <div class="quiz-editor-card mb-4">
+
+                <h5>
+                    <i class="bi bi-play-circle me-2"></i>
+                    Host Quiz
+                </h5>
+
+                <form action="{{ route('quizzes.host', $quiz, false) }}" method="POST">
+
+                    @csrf
+
+                    <label class="form-label mt-3">
+                        Pilih Peserta
+                    </label>
+
+                    <div class="border rounded p-3 mb-3" style="max-height: 250px; overflow-y: auto;">
+
+                        @forelse ($students as $student)
+                            <div class="form-check mb-2">
+
+                                <input type="checkbox" class="form-check-input" name="student_ids[]"
+                                    value="{{ $student->id }}" id="student{{ $student->id }}">
+
+                                <label class="form-check-label" for="student{{ $student->id }}">
+
+                                    {{ $student->name }}
+
+                                </label>
+
+                            </div>
+
+                        @empty
+
+                            <p class="text-muted mb-0">
+                                Belum ada murid aktif.
+                            </p>
+                        @endforelse
+
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" @disabled($students->isEmpty())>
+
+                        <i class="bi bi-play-fill"></i>
+                        Host Quiz
+
+                    </button>
+
+                </form>
+
+            </div>
+
+        @endif
+
+        <div class="quiz-editor-card mb-4">
+
+            <h5 class="mb-3">
+                <i class="bi bi-clock-history me-2"></i>
+                Daftar Sesi Quiz
+            </h5>
+
+            @forelse ($quizSessions as $item)
+                <div class="d-flex justify-content-between
+                    align-items-center border-bottom py-3 gap-2">
+
+                    <div>
+
+                        <strong>{{ $item->title }}</strong>
+
+                        <div class="small text-muted">
+
+                            Code: {{ $item->join_code }}
+                            | {{ ucfirst($item->status) }}
+
+                        </div>
+
+                    </div>
+
+                    <a href="{{ route('quiz-sessions.show', ['sessionId' => $item->id], false) }}"
+                        class="btn btn-outline-primary btn-sm">
+
+                        Buka Sesi
+
+                    </a>
+
+                </div>
+
+            @empty
+
+                <p class="text-muted mb-0">
+                    Belum ada sesi Quiz.
+                </p>
+            @endforelse
+
+        </div>
+
+
+
 
         {{-- STATISTICS --}}
 

@@ -9,6 +9,9 @@ use App\Http\Controllers\Wrm\UserManagementController;
 use App\Http\Controllers\GradeController;
 use App\Http\Controllers\QuizController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\QuizSessionController;
+use App\Http\Controllers\StudentQuizController;
+use App\Http\Controllers\QuizPlayController;
 
 /*
 |--------------------------------------------------------------------------
@@ -132,6 +135,12 @@ Route::middleware(['auth', 'active'])->group(function () {
     |--------------------------------------------------------------------------
     */
 
+    /*
+|--------------------------------------------------------------------------
+| MURID ROUTES
+|--------------------------------------------------------------------------
+*/
+
     Route::prefix('murid')
         ->name('murid.')
         ->middleware('role:murid')
@@ -139,6 +148,38 @@ Route::middleware(['auth', 'active'])->group(function () {
 
             Route::view('/dashboard', 'dashboards.murid')
                 ->name('dashboard');
+
+            // DAFTAR QUIZ
+    
+            Route::get('/quizzes', [
+                StudentQuizController::class,
+                'index'
+            ])->name('quizzes.index');
+
+            // JOIN QUIZ
+    
+            Route::post('/quizzes/join', [
+                StudentQuizController::class,
+                'join'
+            ])->middleware('throttle:10,1')
+                ->name('quizzes.join');
+
+            // PLAY QUIZ
+    
+            Route::get('/quizzes/{sessionId}/play', [
+                QuizPlayController::class,
+                'show'
+            ])->whereNumber('sessionId')
+                ->name('quizzes.play');
+
+            // SUBMIT ANSWER
+    
+            Route::post('/quizzes/{sessionId}/answer', [
+                QuizPlayController::class,
+                'answer'
+            ])->whereNumber('sessionId')
+                ->name('quizzes.answer');
+
         });
 
 
@@ -148,10 +189,39 @@ Route::middleware(['auth', 'active'])->group(function () {
     |--------------------------------------------------------------------------
     */
 
+    /*
+ |--------------------------------------------------------------------------
+ | QUIZ MANAGEMENT
+ |--------------------------------------------------------------------------
+ */
+
     Route::middleware('role:wrm,aa,pengajar')
         ->group(function () {
 
             Route::resource('quizzes', QuizController::class);
+
+            // HOST QUIZ
+    
+            Route::post('/quizzes/{quiz}/host', [
+                QuizSessionController::class,
+                'store'
+            ])->name('quizzes.host');
+
+            // HOST DASHBOARD
+    
+            Route::get('/quiz-sessions/{sessionId}', [
+                QuizSessionController::class,
+                'show'
+            ])->whereNumber('sessionId')
+                ->name('quiz-sessions.show');
+
+            // START QUIZ
+    
+            Route::post('/quiz-sessions/{sessionId}/start', [
+                QuizSessionController::class,
+                'start'
+            ])->whereNumber('sessionId')
+                ->name('quiz-sessions.start');
 
         });
 
