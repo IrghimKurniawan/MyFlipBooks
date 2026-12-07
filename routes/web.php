@@ -229,6 +229,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         });
 
 
+
     /*
     |--------------------------------------------------------------------------
     | REKAPITULASI NILAI
@@ -240,24 +241,40 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->middleware('role:wrm,aa,pengajar,murid')
         ->group(function () {
 
+            // Daftar Nilai
+    
             Route::get('/', [
                 GradeController::class,
                 'index'
             ])->name('index');
 
+
+            // Export PDF
+    
+            Route::get('/export/pdf', [
+                GradeController::class,
+                'exportPdf'
+            ])->name('export.pdf');
+
+
+            // Tambah Nilai
+    
             Route::post('/', [
                 GradeController::class,
                 'store'
             ])->middleware('role:wrm,aa')
                 ->name('store');
 
+
+            // Update Nilai
+    
             Route::patch('/{grade}', [
                 GradeController::class,
                 'update'
             ])->middleware('role:wrm,aa,pengajar')
                 ->name('update');
-        });
 
+        });
 
     /*
     |--------------------------------------------------------------------------

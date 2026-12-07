@@ -38,7 +38,16 @@
                     Tambah Nilai
 
                 </button>
-            @endif
+                @endif
+                <a href="{{ route('grades.export.pdf', request()->only(['search', 'type']), false) }}"
+                    class="btn btn-outline-danger">
+
+                    <i class="bi bi-file-earmark-pdf me-1"></i>
+
+                    Export PDF
+
+                </a>
+
 
         </div>
 

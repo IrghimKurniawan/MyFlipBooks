@@ -1,4 +1,4 @@
-@extends('layouts.main')
+@extends('layouts.lms')
 
 @section('title', 'Upload Book - MyFlipbook')
 
