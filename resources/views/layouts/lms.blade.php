@@ -527,13 +527,26 @@
 
                         </span>
 
-                        <span class="menu-link disabled" aria-disabled="true">
+                        @if (in_array($role, ['wrm', 'aa', 'pengajar'], true))
+                            <a href="{{ route('book-assignments.index', [], false) }}"
+                                class="menu-link {{ request()->routeIs('book-assignments.*') ? 'active' : '' }}">
 
-                            <i class="bi bi-diagram-3"></i>
+                                <i class="bi bi-book-half"></i>
 
-                            Assign Buku
+                                Assign Buku
 
-                        </span>
+                            </a>
+                        @endif
+                        @if (in_array($role, ['aa', 'pengajar', 'murid'], true))
+                            <a href="{{ route('learning.books.index', [], false) }}"
+                                class="menu-link {{ request()->routeIs('learning.books.*') ? 'active' : '' }}">
+
+                                <i class="bi bi-book"></i>
+
+                                Buku Pembelajaran
+
+                            </a>
+                        @endif
 
                     </div>
 

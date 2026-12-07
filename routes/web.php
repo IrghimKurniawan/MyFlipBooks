@@ -1,18 +1,30 @@
 <?php
 
+use Illuminate\Support\Facades\Route;
+
+// ============================
+// IMPORT CONTROLLERS
+// ============================
+
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FolderController;
 use App\Http\Controllers\ShareBookController;
+
 use App\Http\Controllers\Wrm\UserManagementController;
+use App\Http\Controllers\Wrm\WrmDashboardController;
+
 use App\Http\Controllers\GradeController;
+
 use App\Http\Controllers\QuizController;
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\QuizSessionController;
 use App\Http\Controllers\StudentQuizController;
 use App\Http\Controllers\QuizPlayController;
-use App\Http\Controllers\Wrm\WrmDashboardController;
+
+use App\Http\Controllers\BookAssignmentController;
+use App\Http\Controllers\LearningBookController;
+
 
 /*
 |--------------------------------------------------------------------------
@@ -35,6 +47,7 @@ Route::middleware('guest')->group(function () {
 
     Route::post('/register', [AuthController::class, 'register'])
         ->name('register.process');
+
 });
 
 
@@ -45,6 +58,13 @@ Route::middleware('guest')->group(function () {
 */
 
 Route::middleware(['auth', 'active'])->group(function () {
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | DASHBOARD REDIRECT
+    |--------------------------------------------------------------------------
+    */
 
     Route::get('/dashboard', function () {
 
@@ -64,13 +84,20 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     })->name('dashboard');
 
+
+    /*
+    |--------------------------------------------------------------------------
+    | LOGOUT
+    |--------------------------------------------------------------------------
+    */
+
     Route::post('/logout', [AuthController::class, 'logout'])
         ->name('logout');
 
 
     /*
     |--------------------------------------------------------------------------
-    | WRM
+    | WRM ROUTES
     |--------------------------------------------------------------------------
     */
 
@@ -79,30 +106,46 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->middleware('role:wrm')
         ->group(function () {
 
+            // Dashboard WRM terbaru
+    
             Route::get('/dashboard', [
                 WrmDashboardController::class,
                 'index'
             ])->name('dashboard');
 
+
+            // Library Dashboard
+    
             Route::get('/library-dashboard', [
                 DashboardController::class,
                 'index'
             ])->name('library.dashboard');
 
+
+            // Update Akses Pengguna
+    
             Route::patch('/users/{account}/access', [
                 UserManagementController::class,
                 'updateAccess'
             ])->name('users.access');
 
-            Route::resource('users', UserManagementController::class)
-                ->except(['show'])
-                ->parameters(['users' => 'account']);
+
+            // Kelola Pengguna
+    
+            Route::resource(
+                'users',
+                UserManagementController::class
+            )->except(['show'])
+                ->parameters([
+                    'users' => 'account'
+                ]);
+
         });
 
 
     /*
     |--------------------------------------------------------------------------
-    | AA
+    | AA ROUTES
     |--------------------------------------------------------------------------
     */
 
@@ -113,12 +156,13 @@ Route::middleware(['auth', 'active'])->group(function () {
 
             Route::view('/dashboard', 'dashboards.aa')
                 ->name('dashboard');
+
         });
 
 
     /*
     |--------------------------------------------------------------------------
-    | PENGAJAR
+    | PENGAJAR ROUTES
     |--------------------------------------------------------------------------
     */
 
@@ -129,37 +173,36 @@ Route::middleware(['auth', 'active'])->group(function () {
 
             Route::view('/dashboard', 'dashboards.pengajar')
                 ->name('dashboard');
+
         });
 
 
     /*
     |--------------------------------------------------------------------------
-    | MURID
+    | MURID ROUTES
     |--------------------------------------------------------------------------
     */
-
-    /*
-|--------------------------------------------------------------------------
-| MURID ROUTES
-|--------------------------------------------------------------------------
-*/
 
     Route::prefix('murid')
         ->name('murid.')
         ->middleware('role:murid')
         ->group(function () {
 
+            // Dashboard
+    
             Route::view('/dashboard', 'dashboards.murid')
                 ->name('dashboard');
 
-            // DAFTAR QUIZ
+
+            // Daftar Quiz
     
             Route::get('/quizzes', [
                 StudentQuizController::class,
                 'index'
             ])->name('quizzes.index');
 
-            // JOIN QUIZ
+
+            // Join Quiz
     
             Route::post('/quizzes/join', [
                 StudentQuizController::class,
@@ -167,7 +210,8 @@ Route::middleware(['auth', 'active'])->group(function () {
             ])->middleware('throttle:10,1')
                 ->name('quizzes.join');
 
-            // PLAY QUIZ
+
+            // Play Quiz dan Lihat Hasil
     
             Route::get('/quizzes/{sessionId}/play', [
                 QuizPlayController::class,
@@ -175,7 +219,8 @@ Route::middleware(['auth', 'active'])->group(function () {
             ])->whereNumber('sessionId')
                 ->name('quizzes.play');
 
-            // SUBMIT ANSWER
+
+            // Submit Jawaban
     
             Route::post('/quizzes/{sessionId}/answer', [
                 QuizPlayController::class,
@@ -188,29 +233,32 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | QUIZ MANAGEMENT - NEW
+    | QUIZ MANAGEMENT
+    |--------------------------------------------------------------------------
+    | WRM, AA, PENGAJAR
     |--------------------------------------------------------------------------
     */
-
-    /*
- |--------------------------------------------------------------------------
- | QUIZ MANAGEMENT
- |--------------------------------------------------------------------------
- */
 
     Route::middleware('role:wrm,aa,pengajar')
         ->group(function () {
 
-            Route::resource('quizzes', QuizController::class);
+            // Bank Quiz & CRUD
+    
+            Route::resource(
+                'quizzes',
+                QuizController::class
+            );
 
-            // HOST QUIZ
+
+            // Host Quiz
     
             Route::post('/quizzes/{quiz}/host', [
                 QuizSessionController::class,
                 'store'
             ])->name('quizzes.host');
 
-            // HOST DASHBOARD
+
+            // Host Dashboard / Waiting Room
     
             Route::get('/quiz-sessions/{sessionId}', [
                 QuizSessionController::class,
@@ -218,7 +266,8 @@ Route::middleware(['auth', 'active'])->group(function () {
             ])->whereNumber('sessionId')
                 ->name('quiz-sessions.show');
 
-            // START QUIZ
+
+            // Start Quiz
     
             Route::post('/quiz-sessions/{sessionId}/start', [
                 QuizSessionController::class,
@@ -229,10 +278,11 @@ Route::middleware(['auth', 'active'])->group(function () {
         });
 
 
-
     /*
     |--------------------------------------------------------------------------
     | REKAPITULASI NILAI
+    |--------------------------------------------------------------------------
+    | WRM, AA, PENGAJAR, MURID
     |--------------------------------------------------------------------------
     */
 
@@ -249,7 +299,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             ])->name('index');
 
 
-            // Export PDF
+            // Export PDF DomPDF
     
             Route::get('/export/pdf', [
                 GradeController::class,
@@ -257,7 +307,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             ])->name('export.pdf');
 
 
-            // Tambah Nilai
+            // Tambah Nilai Manual
     
             Route::post('/', [
                 GradeController::class,
@@ -276,32 +326,168 @@ Route::middleware(['auth', 'active'])->group(function () {
 
         });
 
+
     /*
     |--------------------------------------------------------------------------
-    | FLIPBOOK MANAGEMENT
+    | ASSIGN BUKU
+    |--------------------------------------------------------------------------
+    | WRM, AA, PENGAJAR
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('book-assignments')
+        ->name('book-assignments.')
+        ->middleware('role:wrm,aa,pengajar')
+        ->group(function () {
+
+            // Halaman Assign Buku
+    
+            Route::get('/', [
+                BookAssignmentController::class,
+                'index'
+            ])->name('index');
+
+
+            // Simpan Assignment
+    
+            Route::post('/', [
+                BookAssignmentController::class,
+                'store'
+            ])->name('store');
+
+
+            // Cabut Assignment
+    
+            Route::delete('/{assignmentId}', [
+                BookAssignmentController::class,
+                'destroy'
+            ])->whereNumber('assignmentId')
+                ->name('destroy');
+
+        });
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | BUKU PEMBELAJARAN
+    |--------------------------------------------------------------------------
+    | WRM, AA, PENGAJAR, MURID
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('learning/books')
+        ->name('learning.books.')
+        ->middleware('role:wrm,aa,pengajar,murid')
+        ->group(function () {
+
+            // Daftar Buku Pembelajaran
+    
+            Route::get('/', [
+                LearningBookController::class,
+                'index'
+            ])->name('index');
+
+
+            // Reader Flipbook
+    
+            Route::get('/{book}', [
+                LearningBookController::class,
+                'show'
+            ])->whereNumber('book')
+                ->name('show');
+
+
+            // Unlock Password Buku
+    
+            Route::post('/{book}/unlock', [
+                LearningBookController::class,
+                'unlock'
+            ])->whereNumber('book')
+                ->middleware('throttle:5,1')
+                ->name('unlock');
+
+
+            // File PDF
+    
+            Route::get('/{book}/file', [
+                LearningBookController::class,
+                'file'
+            ])->whereNumber('book')
+                ->name('file');
+
+
+            // Download PDF
+    
+            Route::get('/{book}/download', [
+                LearningBookController::class,
+                'download'
+            ])->whereNumber('book')
+                ->name('download');
+
+
+            // Audio Buku
+    
+            Route::get('/{book}/audio/{hotspot}', [
+                LearningBookController::class,
+                'audio'
+            ])->whereNumber(['book', 'hotspot'])
+                ->name('audio');
+
+
+            // Video Buku
+    
+            Route::get('/{book}/video/{hotspot}', [
+                LearningBookController::class,
+                'video'
+            ])->whereNumber(['book', 'hotspot'])
+                ->name('video');
+
+        });
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | LIBRARY MANAGEMENT / FLIPBOOK STUDIO
+    |--------------------------------------------------------------------------
+    | WRM ONLY
     |--------------------------------------------------------------------------
     */
 
     Route::middleware('role:wrm')->group(function () {
 
-        // BOOKS
+
+        /*
+        |--------------------------------------------------------------------------
+        | BOOK CRUD
+        |--------------------------------------------------------------------------
+        */
 
         Route::resource('books', BookController::class);
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | FLIPBOOK READER
+        |--------------------------------------------------------------------------
+        */
 
         Route::get('/books/{book}/read', [
             BookController::class,
             'reader'
         ])->name('books.read');
 
+
         Route::get('/books/{book}/file', [
             BookController::class,
             'file'
         ])->name('books.file');
 
+
         Route::patch('/books/{book}/pages', [
             BookController::class,
             'updateTotalPages'
         ])->name('books.pages.update');
+
 
         Route::get('/books/{book}/thumbnail', [
             BookController::class,
@@ -309,27 +495,35 @@ Route::middleware(['auth', 'active'])->group(function () {
         ])->name('books.thumbnail');
 
 
-        // FOLDERS
+        /*
+        |--------------------------------------------------------------------------
+        | FOLDER MANAGEMENT
+        |--------------------------------------------------------------------------
+        */
 
         Route::get('/folders', [
             FolderController::class,
             'index'
         ])->name('folders.index');
 
+
         Route::post('/folders', [
             FolderController::class,
             'store'
         ])->name('folders.store');
+
 
         Route::put('/folders/{folder}', [
             FolderController::class,
             'update'
         ])->name('folders.update');
 
+
         Route::delete('/folders/{folder}', [
             FolderController::class,
             'destroy'
         ])->name('folders.destroy');
+
 
         Route::get('/folders/{folder}', [
             FolderController::class,
@@ -337,12 +531,17 @@ Route::middleware(['auth', 'active'])->group(function () {
         ])->name('folders.show');
 
 
-        // BOOK PASSWORD
+        /*
+        |--------------------------------------------------------------------------
+        | BOOK PASSWORD
+        |--------------------------------------------------------------------------
+        */
 
         Route::put('/books/{book}/password', [
             BookController::class,
             'updatePassword'
         ])->name('books.password.update');
+
 
         Route::delete('/books/{book}/password', [
             BookController::class,
@@ -350,12 +549,11 @@ Route::middleware(['auth', 'active'])->group(function () {
         ])->name('books.password.remove');
 
 
-        // UNLOCK BOOK
-
         Route::get('/books/{book}/unlock', [
             BookController::class,
             'showUnlock'
         ])->name('books.unlock');
+
 
         Route::post('/books/{book}/unlock', [
             BookController::class,
@@ -364,12 +562,17 @@ Route::middleware(['auth', 'active'])->group(function () {
             ->name('books.unlock.process');
 
 
-        // DOWNLOAD
+        /*
+        |--------------------------------------------------------------------------
+        | BOOK DOWNLOAD
+        |--------------------------------------------------------------------------
+        */
 
         Route::get('/books/{book}/download', [
             BookController::class,
             'download'
         ])->name('books.download');
+
 
         Route::patch('/books/{book}/download-settings', [
             BookController::class,
@@ -377,22 +580,29 @@ Route::middleware(['auth', 'active'])->group(function () {
         ])->name('books.download.settings');
 
 
-        // AUDIO HOTSPOTS
+        /*
+        |--------------------------------------------------------------------------
+        | AUDIO HOTSPOT
+        |--------------------------------------------------------------------------
+        */
 
         Route::post('/books/{book}/audio', [
             BookController::class,
             'storeAudio'
         ])->name('books.audio.store');
 
+
         Route::patch('/books/{book}/audio/{audio}/position', [
             BookController::class,
             'updateAudioPosition'
         ])->name('books.audio.position');
 
+
         Route::get('/books/{book}/audio/{audio}/file', [
             BookController::class,
             'audioFile'
         ])->name('books.audio.file');
+
 
         Route::delete('/books/{book}/audio/{audio}', [
             BookController::class,
@@ -400,22 +610,29 @@ Route::middleware(['auth', 'active'])->group(function () {
         ])->name('books.audio.destroy');
 
 
-        // VIDEO HOTSPOTS
+        /*
+        |--------------------------------------------------------------------------
+        | VIDEO HOTSPOT
+        |--------------------------------------------------------------------------
+        */
 
         Route::post('/books/{book}/video', [
             BookController::class,
             'storeVideo'
         ])->name('books.video.store');
 
+
         Route::patch('/books/{book}/video/{video}/position', [
             BookController::class,
             'updateVideoPosition'
         ])->name('books.video.update');
 
+
         Route::get('/books/{book}/video/{video}/file', [
             BookController::class,
             'videoFile'
         ])->name('books.video.file');
+
 
         Route::delete('/books/{book}/video/{video}', [
             BookController::class,
@@ -423,7 +640,11 @@ Route::middleware(['auth', 'active'])->group(function () {
         ])->name('books.video.destroy');
 
 
-        // SHARE SETTINGS
+        /*
+        |--------------------------------------------------------------------------
+        | SHARE BOOK SETTINGS
+        |--------------------------------------------------------------------------
+        */
 
         Route::patch('/books/{book}/share', [
             ShareBookController::class,
@@ -433,11 +654,16 @@ Route::middleware(['auth', 'active'])->group(function () {
     });
 
 
-    // COMPATIBILITY REDIRECT
+    /*
+    |--------------------------------------------------------------------------
+    | HOME REDIRECT
+    |--------------------------------------------------------------------------
+    */
 
     Route::get('/home', function () {
 
         return redirect()->route('dashboard');
+
     });
 
 });
@@ -445,7 +671,10 @@ Route::middleware(['auth', 'active'])->group(function () {
 
 /*
 |--------------------------------------------------------------------------
-| PUBLIC SHARE ROUTES
+| PUBLIC SHARE BOOK
+|--------------------------------------------------------------------------
+| Tidak memerlukan login.
+| Tetap menggunakan share token dan password buku.
 |--------------------------------------------------------------------------
 */
 
@@ -456,15 +685,20 @@ Route::group([
     'as' => 'share.',
 
     'where' => [
-        'token' => '[a-f0-9]{64}',
+        'token' => '[a-f0-9]{64}'
     ],
 
 ], function () {
+
+    // Shared Reader
 
     Route::get('/', [
         ShareBookController::class,
         'show'
     ])->name('show');
+
+
+    // Unlock Shared Book
 
     Route::post('/unlock', [
         ShareBookController::class,
@@ -472,20 +706,32 @@ Route::group([
     ])->middleware('throttle:5,1')
         ->name('unlock');
 
+
+    // Shared PDF
+
     Route::get('/file', [
         ShareBookController::class,
         'file'
     ])->name('file');
+
+
+    // Shared Audio
 
     Route::get('/audio/{audio}', [
         ShareBookController::class,
         'audio'
     ])->name('audio');
 
+
+    // Shared Video
+
     Route::get('/video/{video}', [
         ShareBookController::class,
         'video'
     ])->name('video');
+
+
+    // Shared Download
 
     Route::get('/download', [
         ShareBookController::class,

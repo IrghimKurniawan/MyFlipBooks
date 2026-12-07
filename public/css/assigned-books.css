@@ -1,0 +1,198 @@
+.ab-page {
+    color: #1e293b;
+    min-width: 0
+}
+
+.ab-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 24px
+}
+
+.ab-heading h3 {
+    font-weight: 700;
+    margin: 0 0 5px
+}
+
+.ab-heading p {
+    margin: 0;
+    color: #64748b
+}
+
+.ab-panel,
+.ab-book {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 2px 8px #0f172a08
+}
+
+.ab-panel {
+    padding: 22px
+}
+
+.ab-recipients {
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    max-height: 290px;
+    overflow: auto;
+    padding: 10px
+}
+
+.ab-group-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #64748b;
+    padding: 9px;
+    text-transform: uppercase
+}
+
+.ab-recipient {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 9px 12px;
+    border-radius: 7px;
+    cursor: pointer
+}
+
+.ab-recipient:hover {
+    background: #f1f5f9
+}
+
+.ab-recipient .form-check-input {
+    margin-top: 0
+}
+
+.ab-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
+    gap: 18px
+}
+
+.ab-book {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column
+}
+
+.ab-cover {
+    height: 145px;
+    display: grid;
+    place-items: center;
+    background: #eef2ff;
+    color: #4338ca;
+    font-size: 48px
+}
+
+.ab-book-body {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    overflow-wrap: anywhere
+}
+
+.ab-empty {
+    grid-column: 1/-1;
+    text-align: center
+}
+
+.ab-controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 18px
+}
+
+.ab-stage {
+    min-height: 240px;
+    background: #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    overflow: hidden;
+    border-radius: 10px
+}
+
+.ab-flip-page {
+    position: relative;
+    background: white;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #64748b
+}
+
+.ab-flip-page canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain
+}
+
+.ab-media audio,
+.ab-media video {
+    max-width: 100%
+}
+
+.ab-media video {
+    width: min(100%, 560px)
+}
+
+.ab-page [hidden] {
+    display: none !important
+}
+
+@media(max-width:600px) {
+    .ab-panel {
+        padding: 14px
+    }
+
+    .ab-stage {
+        padding: 3px
+    }
+}
+
+/* ============================
+   BOOK ACCESS DURATION
+============================ */
+
+.ab-custom-duration {
+    display: none;
+}
+
+.ab-page form:has(#duration-custom:checked) .ab-custom-duration {
+    display: block;
+}
+
+.ab-page .btn-check+.btn {
+    transition: all 0.2s ease;
+}
+
+.ab-page .btn-check:checked+.btn {
+    background: #0d6efd;
+    color: #ffffff;
+    border-color: #0d6efd;
+}
+
+.ab-expiry {
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.ab-expiry-active {
+    color: #15803d;
+}
+
+.ab-expiry-expired {
+    color: #dc2626;
+}
