@@ -1,62 +1,35 @@
-@extends('layouts.lms')
+<!DOCTYPE html>
+<html lang="id">
 
-@section('title', 'Teaching Mode')
+<head>
 
-@push('styles')
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{{ $book->title }} - Teaching Mode</title>
+
+    {{-- BOOTSTRAP --}}
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+
+    {{-- BOOTSTRAP ICONS --}}
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    {{-- TEACHER READER CSS --}}
+
     <link rel="stylesheet" href="{{ asset('css/teacher-reader.css') }}">
-@endpush
 
-@section('content')
+</head>
+
+<body class="teaching-body">
 
     <div class="teacher-reader reader-wrapper">
 
-        {{-- ============================
-             HEADER
-        ============================ --}}
-
-        <div class="tr-header">
-
-            <div>
-
-                <div class="tr-mode-label">
-                    <i class="bi bi-person-video3"></i>
-                    Teaching Mode
-                </div>
-
-                <h3>{{ $book->title }}</h3>
-
-                <p>
-                    Gunakan tools untuk menjelaskan materi pembelajaran.
-                </p>
-
-            </div>
-
-            <div class="d-flex gap-2 flex-wrap">
-
-                <a href="{{ route('learning.books.index', [], false) }}" class="btn btn-outline-secondary">
-
-                    <i class="bi bi-arrow-left me-1"></i>
-                    Kembali
-
-                </a>
-
-                @if ($book->allow_download)
-                    <a href="{{ route('learning.books.download', $book, false) }}" class="btn btn-outline-primary">
-
-                        <i class="bi bi-download me-1"></i>
-                        Download
-
-                    </a>
-                @endif
-
-            </div>
-
-        </div>
-
-
-        {{-- ============================
+        {{-- ==============================
              BOOK READER
-        ============================ --}}
+        ============================== --}}
 
         <div id="bookReader" data-book-id="teacher_{{ auth()->id() }}_{{ $book->id }}"
             data-pdf-url="{{ route('learning.books.file', $book, false) }}"
@@ -64,15 +37,27 @@
             data-audio-hotspots="{{ $audioData->toJson() }}" data-video-hotspots="{{ $videoData->toJson() }}">
 
 
-            {{-- ============================
-                 ANNOTATION TOOLBAR
-            ============================ --}}
+            {{-- ==============================
+                 TOP TOOLBAR
+            ============================== --}}
 
             <div class="tr-toolbar">
 
-                <div class="tr-tool-group">
+                {{-- BACK BUTTON --}}
 
-                    {{-- READ MODE --}}
+                <a href="{{ route('learning.books.index', [], false) }}"
+                    class="btn btn-outline-secondary btn-sm tr-back">
+
+                    <i class="bi bi-arrow-left"></i>
+
+                    Kembali
+
+                </a>
+
+
+                {{-- DRAWING TOOLS --}}
+
+                <div class="tr-tool-group">
 
                     <button type="button" id="readTool" class="btn btn-primary btn-sm">
 
@@ -81,18 +66,12 @@
 
                     </button>
 
-
-                    {{-- PEN --}}
-
                     <button type="button" id="penTool" class="btn btn-outline-secondary btn-sm">
 
                         <i class="bi bi-pencil"></i>
                         Pen
 
                     </button>
-
-
-                    {{-- ERASER --}}
 
                     <button type="button" id="eraserTool" class="btn btn-outline-secondary btn-sm">
 
@@ -127,65 +106,45 @@
                 </div>
 
 
-                {{-- CLEAR ANNOTATION --}}
+                {{-- CLEAR GLOBAL ANNOTATION --}}
 
                 <div class="tr-tool-group">
 
-                    <button type="button" id="clearAnnotations" class="btn btn-outline-danger btn-sm">
+                    <button type="button" id="clearStageAnnotations" class="btn btn-outline-secondary btn-sm"
+                        title="Hapus seluruh anotasi">
 
                         <i class="bi bi-trash3"></i>
-                        Clear Page
+                        Clear Canvas
 
                     </button>
 
-                    <button type="button" id="clearStageAnnotations" class="btn btn-outline-danger btn-sm">
+                    {{-- Kompatibilitas JavaScript Studio lama --}}
 
-                        <i class="bi bi-trash3"></i>
-                        Clear Area
-
+                    <button type="button" id="clearAnnotations" hidden>
                     </button>
 
                 </div>
 
 
-                {{-- FULLSCREEN --}}
-
-                <button type="button" id="fullscreenBtn" class="btn btn-dark btn-sm">
-
-                    <i class="bi bi-arrows-fullscreen"></i>
-                    Fullscreen
-
-                </button>
-
-            </div>
-
-
-            {{-- ============================
-                 DRAWING SETTINGS
-            ============================ --}}
-
-            <div class="tr-settings">
-
-                {{-- COLOR --}}
+                {{-- ANNOTATION COLOR --}}
 
                 <div class="tr-setting">
 
                     <label for="annotationColor">
-                        <i class="bi bi-palette"></i>
-                        Warna
+                        Warna:
                     </label>
 
-                    <input type="color" id="annotationColor" class="form-control form-control-color" value="#ff0000">
+                    <input type="color" id="annotationColor" value="#ff0000">
 
                 </div>
 
 
-                {{-- DRAWING SHAPE --}}
+                {{-- ANNOTATION SHAPE --}}
 
                 <div class="tr-setting">
 
                     <label for="annotationShape">
-                        Bentuk
+                        Bentuk:
                     </label>
 
                     <select id="annotationShape" class="form-select form-select-sm">
@@ -220,11 +179,11 @@
                 <div class="tr-setting">
 
                     <label for="annotationSize">
-                        Ketebalan
+                        Ketebalan:
                     </label>
 
-                    <input type="range" id="annotationSize" class="form-range tr-brush-size" min="1" max="30"
-                        value="4">
+                    <input type="range" id="annotationSize" class="form-range tr-brush-size" min="1"
+                        max="30" value="4">
 
                     <span id="annotationSizeValue">
                         4
@@ -233,99 +192,128 @@
                 </div>
 
 
-                {{-- STATUS --}}
+                {{-- ANNOTATION STATUS --}}
 
-                <div class="tr-status" id="annotationStatus">
+                <span id="annotationStatus" class="tr-status">
 
                     Mode: Read
 
-                </div>
-
-            </div>
+                </span>
 
 
-            {{-- ============================
-                 FLIPBOOK STAGE
-            ============================ --}}
+                {{-- DOWNLOAD BOOK --}}
 
-            <div class="reader-stage">
+                @if ($book->allow_download)
+                    <a href="{{ route('learning.books.download', $book, false) }}"
+                        class="btn btn-outline-secondary btn-sm" title="Download Buku">
 
-                <div id="loadingMessage" class="tr-loading">
+                        <i class="bi bi-download"></i>
 
-                    <div class="spinner-border text-primary" role="status">
-
-                        <span class="visually-hidden">
-                            Loading...
-                        </span>
-
-                    </div>
-
-                    <h6 class="mt-3">
-                        Memuat buku pembelajaran...
-                    </h6>
-
-                    <small class="text-muted">
-                        Harap tunggu proses rendering PDF.
-                    </small>
-
-                </div>
+                    </a>
+                @endif
 
 
-                {{-- ERROR MESSAGE --}}
+                {{-- FULLSCREEN --}}
 
-                <div id="errorMessage" class="alert alert-danger d-none">
+                <button type="button" id="fullscreenBtn" class="btn btn-dark btn-sm">
 
-                </div>
+                    <i class="bi bi-arrows-fullscreen"></i>
 
-
-                {{-- FLIPBOOK CONTAINER --}}
-
-                <div id="bookContainer" style="display: none;">
-
-                </div>
-
-
-                {{-- DRAWING AREA OUTSIDE BOOK --}}
-
-                <canvas id="stageAnnotationCanvas" class="stage-annotation-canvas">
-
-                </canvas>
-
-            </div>
-
-
-            {{-- ============================
-                 PAGE NAVIGATION
-            ============================ --}}
-
-            <div class="tr-navigation">
-
-                <button type="button" id="prevPage" class="btn btn-outline-secondary" disabled>
-
-                    <i class="bi bi-chevron-left"></i>
-                    Previous
+                    Fullscreen
 
                 </button>
 
-                <div class="text-center">
+            </div>
 
-                    <div id="pageCounter" class="fw-bold">
 
-                        0 / 0
+            {{-- ==============================
+                 BOOK WORKSPACE
+            ============================== --}}
+
+            <div class="tr-workspace">
+
+
+                {{-- LEFT NAVIGATION --}}
+
+                <button type="button" id="sidePrev" class="tr-side-arrow tr-side-prev" aria-label="Halaman sebelumnya"
+                    disabled>
+
+                    <i class="bi bi-chevron-left"></i>
+
+                </button>
+
+
+                {{-- BOOK VIEWPORT --}}
+
+                <div class="tr-viewport" id="teacherViewport">
+
+                    <div class="reader-stage" id="readerStage">
+
+
+                        {{-- LOADING MESSAGE --}}
+
+                        <div id="loadingMessage" class="tr-loading">
+
+                            <div class="spinner-border text-primary" role="status">
+
+                                <span class="visually-hidden">
+                                    Loading...
+                                </span>
+
+                            </div>
+
+                            <h6 class="mt-3">
+
+                                Memuat buku pembelajaran...
+
+                            </h6>
+
+                            <small class="text-muted">
+
+                                Harap tunggu proses rendering PDF.
+
+                            </small>
+
+                        </div>
+
+
+                        {{-- ERROR MESSAGE --}}
+
+                        <div id="errorMessage" class="alert alert-danger d-none">
+
+                        </div>
+
+
+                        {{-- FLIPBOOK CONTAINER --}}
+
+                        <div id="bookContainer" style="display: none;">
+
+                        </div>
+
+
+                        {{-- ==============================
+                             GLOBAL ANNOTATION CANVAS
+
+                             Satu canvas untuk seluruh
+                             area buku dan background.
+                        ============================== --}}
+
+                        <canvas id="stageAnnotationCanvas" class="stage-annotation-canvas global-annotation-canvas"
+                            aria-label="Area anotasi pengajar">
+
+                        </canvas>
+
 
                     </div>
 
-                    <small id="totalPages" class="text-muted">
-
-                        0 halaman
-
-                    </small>
-
                 </div>
 
-                <button type="button" id="nextPage" class="btn btn-outline-secondary" disabled>
 
-                    Next
+                {{-- RIGHT NAVIGATION --}}
+
+                <button type="button" id="sideNext" class="tr-side-arrow tr-side-next"
+                    aria-label="Halaman berikutnya" disabled>
+
                     <i class="bi bi-chevron-right"></i>
 
                 </button>
@@ -333,9 +321,100 @@
             </div>
 
 
-            {{-- ============================
+            {{-- ==============================
+                 FLOATING BOTTOM NAVIGATION
+            ============================== --}}
+
+            <div class="tr-navigation">
+
+
+                {{-- PAGE CONTROLS --}}
+
+                <div class="tr-page-controls">
+
+                    <button type="button" id="prevPage" class="btn btn-outline-secondary btn-sm"
+                        title="Halaman sebelumnya" disabled>
+
+                        <i class="bi bi-chevron-left"></i>
+
+                        Previous
+
+                    </button>
+
+
+                    <div class="tr-page-info">
+
+                        <strong id="pageCounter">
+
+                            0 / 0
+
+                        </strong>
+
+                        <small id="totalPages">
+
+                            0 halaman
+
+                        </small>
+
+                    </div>
+
+
+                    <button type="button" id="nextPage" class="btn btn-outline-secondary btn-sm"
+                        title="Halaman berikutnya" disabled>
+
+                        Next
+
+                        <i class="bi bi-chevron-right"></i>
+
+                    </button>
+
+                </div>
+
+
+                {{-- ZOOM CONTROLS --}}
+
+                <div class="tr-zoom-controls">
+
+                    <button type="button" id="zoomOut" class="btn btn-outline-secondary btn-sm" title="Zoom Out"
+                        disabled>
+
+                        <i class="bi bi-dash-lg"></i>
+
+                    </button>
+
+
+                    <span id="zoomValue">
+
+                        100%
+
+                    </span>
+
+
+                    <button type="button" id="zoomIn" class="btn btn-outline-secondary btn-sm" title="Zoom In"
+                        disabled>
+
+                        <i class="bi bi-plus-lg"></i>
+
+                    </button>
+
+
+                    <button type="button" id="zoomReset" class="btn btn-outline-secondary btn-sm"
+                        title="Fit to Screen" disabled>
+
+                        <i class="bi bi-aspect-ratio me-1"></i>
+
+                        Fit
+
+                    </button>
+
+                </div>
+
+            </div>
+
+
+            {{-- ==============================
                  AUDIO PLAYER
-            ============================ --}}
+            ============================== --}}
 
             <div id="audioPlayerBar" class="tr-audio-player" hidden>
 
@@ -346,7 +425,9 @@
                         <i class="bi bi-music-note-beamed me-1"></i>
 
                         <strong id="audioPlayingTitle">
+
                             Audio Buku
+
                         </strong>
 
                     </div>
@@ -357,19 +438,22 @@
 
                 </div>
 
+
                 <audio id="bookAudioPlayer" controls preload="none" class="w-100">
 
                 </audio>
 
+
                 <div id="audioHotspotStatus" class="small mt-2">
+
                 </div>
 
             </div>
 
 
-            {{-- ============================
+            {{-- ==============================
                  VIDEO PLAYER MODAL
-            ============================ --}}
+            ============================== --}}
 
             <div class="modal fade" id="videoPlayerModal" tabindex="-1" aria-labelledby="videoPlayerTitle"
                 aria-hidden="true">
@@ -386,11 +470,13 @@
 
                             </h5>
 
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"
+                                aria-label="Tutup video">
 
                             </button>
 
                         </div>
+
 
                         <div id="videoPlayerContent" class="modal-body tr-video-player">
 
@@ -402,24 +488,27 @@
 
             </div>
 
-            <div id="videoHotspotStatus" class="small mt-2">
+
+            <div id="videoHotspotStatus" class="small">
+
             </div>
-
-        </div>
-
-        <div class="tr-information">
-
-            <i class="bi bi-info-circle"></i>
-
-            Anotasi digunakan untuk kegiatan mengajar
-            dan tidak mengubah buku master.
 
         </div>
 
     </div>
 
-@endsection
 
-@push('scripts')
+    {{-- ==============================
+         BOOTSTRAP JAVASCRIPT
+    ============================== --}}
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+
+    {{-- FLIPBOOK JAVASCRIPT --}}
+
     @vite('resources/js/flipbook.js')
-@endpush
+
+</body>
+
+</html>
