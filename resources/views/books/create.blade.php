@@ -265,8 +265,7 @@
                                 PDF format only. Maximum size 1GB.
                             </p>
 
-                            <input type="file" name="pdf" id="pdfInput" class="form-control"
-                                accept="application/pdf,.pdf" required>
+                            <input type="file" id="pdfFileInput" name="pdf" accept=".pdf,application/pdf" class="d-none" required>
 
                             <div id="fileName" class="small text-success mt-2"></div>
                         </div>
