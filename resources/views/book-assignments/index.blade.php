@@ -297,4 +297,32 @@
             {{ $assignments->links('pagination::bootstrap-5') }}
         </div>
     </div>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const expiresInput = document.getElementById('expires_at');
+            const daysCountEl = document.getElementById('duration-days-count');
+
+            if (expiresInput && daysCountEl) {
+                const updateDurationLabel = () => {
+                    if (!expiresInput.value) return;
+
+                    const today = new Date();
+                    today.setHours(0, 0, 0, 0);
+
+                    const selectedDate = new Date(expiresInput.value + 'T00:00:00');
+                    const diffTime = selectedDate - today;
+                    const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+
+                    if (diffDays > 0) {
+                        daysCountEl.textContent = `${diffDays} hari`;
+                    } else {
+                        daysCountEl.textContent = 'tanggal tidak valid';
+                    }
+                };
+
+                expiresInput.addEventListener('change', updateDurationLabel);
+                updateDurationLabel();
+            }
+        });
+    </script>
 @endsection
