@@ -95,6 +95,9 @@ class BookAssignmentController extends Controller
         // VALIDATION
         // ============================
 
+        $minDate = now()->addDay()->toDateString();
+        $maxDate = now()->addDays(365)->toDateString();
+
         $data = $request->validate([
 
             'book_id' => 'required|integer|min:1',
@@ -103,50 +106,35 @@ class BookAssignmentController extends Controller
 
             'recipient_ids.*' => 'required|integer|min:1|distinct',
 
-            'duration_option' =>
-                'required|in:7,14,30,90,180,365,custom',
-
-            'duration_days' => [
-                'exclude_unless:duration_option,custom',
+            'expires_at' => [
                 'required',
-                'integer',
-                'min:1',
-                'max:365',
+                'date',
+                "after_or_equal:{$minDate}",
+                "before_or_equal:{$maxDate}",
             ],
 
         ], [
 
-            'duration_option.required' =>
-                'Silakan pilih durasi akses buku.',
+            'expires_at.required' =>
+                'Silakan pilih tanggal berakhir akses buku.',
 
-            'duration_days.required' =>
-                'Masukkan jumlah hari akses buku.',
+            'expires_at.date' =>
+                'Format tanggal berakhir tidak valid.',
 
-            'duration_days.min' =>
-                'Durasi minimal adalah 1 hari.',
+            'expires_at.after_or_equal' =>
+                'Tanggal berakhir minimal besok (1 hari dari sekarang).',
 
-            'duration_days.max' =>
-                'Durasi maksimal adalah 365 hari.',
+            'expires_at.before_or_equal' =>
+                'Tanggal berakhir maksimal 365 hari dari sekarang.',
 
         ]);
-
-
-        // ============================
-        // CALCULATE DURATION
-        // ============================
-
-        $duration = $data['duration_option'] === 'custom'
-
-            ? (int) $data['duration_days']
-
-            : (int) $data['duration_option'];
 
 
         // ============================
         // SAVE ASSIGNMENT
         // ============================
 
-        $result = DB::transaction(function () use ($data, $user, $admin, $duration) {
+        $result = DB::transaction(function () use ($data, $user, $admin) {
 
             $book = Book::query()
 
@@ -163,8 +151,8 @@ class BookAssignmentController extends Controller
 
             $now = now();
 
-            $expiresAt = $now->copy()
-                ->addDays($duration);
+            // Berakhir pukul 23:59:59 pada tanggal yang dipilih
+            $expiresAt = Carbon::parse($data['expires_at'])->endOfDay();
 
             $parentId = null;
 
@@ -214,8 +202,8 @@ class BookAssignmentController extends Controller
                 $parentId = $parent->id;
 
 
-                // Durasi murid tidak boleh melebihi
-                // durasi akses buku pengajar
+                // Tanggal berakhir murid tidak boleh melebihi
+                // tanggal berakhir akses buku pengajar
 
                 if ($parent->expires_at !== null) {
 
@@ -398,7 +386,7 @@ class BookAssignmentController extends Controller
 
         if ($result['duration_limited']) {
 
-            $message .= ' Durasi disesuaikan dengan masa akses buku pengajar.';
+            $message .= ' Tanggal berakhir disesuaikan dengan masa akses buku pengajar.';
 
         }
 

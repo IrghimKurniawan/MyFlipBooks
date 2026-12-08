@@ -61,109 +61,32 @@
 
                 {{-- DURASI AKSES BUKU --}}
 
-                <div class="mb-4">
-
-                    <label class="form-label fw-semibold">
-
-                        <i class="bi bi-calendar-event me-1"></i>
-
-                        Durasi Akses Buku
-
-                        <span class="text-danger">*</span>
-
+                <div class="mb-3">
+                    <label for="expires_at" class="form-label fw-semibold">
+                        <i class="bi bi-calendar-event me-1"></i> Tanggal Berakhir Akses Buku <span
+                            class="text-danger">*</span>
                     </label>
 
-                    <div class="row g-2">
-
-                        @foreach ([7, 14, 30, 90, 180, 365] as $days)
-                            <div class="col-md-4 col-6">
-
-                                <input type="radio" class="btn-check" name="duration_option"
-                                    id="duration-{{ $days }}" value="{{ $days }}" autocomplete="off"
-                                    @checked((string) old('duration_option', '30') === (string) $days) required>
-
-                                <label class="btn btn-outline-primary w-100 py-3" for="duration-{{ $days }}">
-
-                                    <i class="bi bi-calendar3 me-1"></i>
-
-                                    {{ $days }} Hari
-
-                                </label>
-
-                            </div>
-                        @endforeach
-
-                        <div class="col-12">
-
-                            <input type="radio" class="btn-check" name="duration_option" id="duration-custom"
-                                value="custom" autocomplete="off" @checked(old('duration_option') === 'custom')>
-
-                            <label class="btn btn-outline-primary w-100 py-3" for="duration-custom">
-
-                                <i class="bi bi-pencil-square me-1"></i>
-
-                                Custom Durasi
-
-                            </label>
-
-                        </div>
-
+                    <div class="input-group">
+                        <span class="input-group-text bg-white">
+                            <i class="bi bi-calendar3 text-primary"></i>
+                        </span>
+                        <input type="date" id="expires_at" name="expires_at"
+                            class="form-control @error('expires_at') is-invalid @enderror"
+                            value="{{ old('expires_at', now()->addDays(30)->format('Y-m-d')) }}"
+                            min="{{ now()->addDay()->format('Y-m-d') }}" max="{{ now()->addDays(365)->format('Y-m-d') }}"
+                            required>
                     </div>
 
-
-                    {{-- CUSTOM DURATION --}}
-
-                    <div class="ab-custom-duration mt-3">
-
-                        <label for="duration_days" class="form-label">
-
-                            Jumlah Hari (jika memilih Custom)
-
-                        </label>
-
-                        <div class="input-group">
-
-                            <input type="number" name="duration_days" id="duration_days"
-                                class="form-control @error('duration_days') is-invalid @enderror"
-                                value="{{ old('duration_days') }}" placeholder="Masukkan jumlah hari" min="1"
-                                max="365">
-
-                            <span class="input-group-text">
-
-                                Hari
-
-                            </span>
-
-                        </div>
-
-                        @error('duration_days')
-                            <div class="text-danger small mt-1">
-
-                                {{ $message }}
-
-                            </div>
-                        @enderror
-
-                    </div>
-
-
-                    <small class="text-muted d-block mt-3">
-
-                        <i class="bi bi-info-circle me-1"></i>
-
-                        Akses buku otomatis berakhir sesuai durasi
-                        yang telah ditentukan.
-
-                    </small>
-
-                    @error('duration_option')
-                        <div class="text-danger small mt-1">
-
-                            {{ $message }}
-
-                        </div>
+                    @error('expires_at')
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
                     @enderror
 
+                    <div class="form-text text-muted mt-1" id="duration-helper">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Akses berlaku hingga pukul 23:59 WIB pada tanggal yang dipilih (<span id="duration-days-count"
+                            class="fw-semibold text-primary">30 hari</span> dari hari ini).
+                    </div>
                 </div>
 
                 <button class="btn btn-primary" type="submit" @disabled($books->isEmpty() || $recipients->isEmpty())><i

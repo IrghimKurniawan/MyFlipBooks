@@ -2,148 +2,95 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Book;
-use App\Models\BookAudioHotspot;
-use App\Models\BookVideoHotspot;
-use App\Models\Folder;
+use App\Models\User;
+use App\Models\Quiz;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request)
+    public function staff(Request $request)
     {
-        $userId = $request->user()->id;
+        $user = $request->user();
 
-        // Query buku milik user yang sedang login
+        // Daftar program bahasa di Kukche Languages
+        $languages = [
+            ['id' => 'Mandarin', 'name' => 'Mandarin', 'code' => 'ZH', 'badgeClass' => 'bg-primary-subtle text-primary border-primary-subtle'],
+            ['id' => 'Inggris',  'name' => 'Inggris',  'code' => 'EN', 'badgeClass' => 'bg-info-subtle text-info-emphasis border-info-subtle'],
+            ['id' => 'Jepang',   'name' => 'Jepang',   'code' => 'JA', 'badgeClass' => 'bg-success-subtle text-success border-success-subtle'],
+            ['id' => 'Korea',    'name' => 'Korea',    'code' => 'KO', 'badgeClass' => 'bg-secondary-subtle text-secondary-emphasis border-secondary-subtle'],
+            ['id' => 'Arab',     'name' => 'Arab',     'code' => 'AR', 'badgeClass' => 'bg-warning-subtle text-warning-emphasis border-warning-subtle'],
+            ['id' => 'Jerman',   'name' => 'Jerman',   'code' => 'DE', 'badgeClass' => 'bg-danger-subtle text-danger border-danger-subtle'],
+        ];
 
-        $books = Book::where('user_id', $userId);
+        $hasUserLanguage = Schema::hasColumn('users', 'language');
+        $hasQuizLanguage = Schema::hasColumn('quizzes', 'language');
+        $hasMiniGames    = Schema::hasTable('mini_games');
 
-        // ============================
-        // BOOK STATISTICS
-        // ============================
+        $languageDataset = [];
 
-        $totalBooks = (clone $books)->count();
+        foreach ($languages as $lang) {
+            $langName = $lang['name'];
 
-        $totalPages = (clone $books)->sum('total_pages');
+            // 1. Hitung Pengajar & Murid
+            if ($hasUserLanguage) {
+                $teachers = User::where('role', 'pengajar')->where('language', $langName)->count();
+                $activeTeachers = User::where('role', 'pengajar')->where('language', $langName)->where('is_active', true)->count();
 
-        $totalFolders = Folder::where(
-            'user_id',
-            $userId
-        )->count();
-
-        $sharedBooks = (clone $books)
-            ->where('share_enabled', true)
-            ->whereNotNull('share_token')
-            ->count();
-
-        $privateBooks = $totalBooks - $sharedBooks;
-
-        // ============================
-        // SECURITY STATISTICS
-        // ============================
-
-        $protectedBooks = (clone $books)
-            ->whereNotNull('password')
-            ->where('password', '!=', '')
-            ->count();
-
-        $downloadableBooks = (clone $books)
-            ->where('allow_download', true)
-            ->count();
-
-        // ============================
-        // AUDIO STATISTICS
-        // ============================
-
-        $totalAudios = BookAudioHotspot::whereHas(
-            'book',
-            function ($query) use ($userId) {
-
-                $query->where('user_id', $userId);
+                $students = User::where('role', 'murid')->where('language', $langName)->count();
+                $activeStudents = User::where('role', 'murid')->where('language', $langName)->where('is_active', true)->count();
+            } else {
+                // Jika tabel users belum memiliki kolom language, hitung total keseluruhan di baris pertama agar tidak error
+                $teachers = 0;
+                $activeTeachers = 0;
+                $students = 0;
+                $activeStudents = 0;
             }
-        )->count();
 
-        // ============================
-        // VIDEO STATISTICS
-        // ============================
+            // 2. Hitung Total Quiz per Bahasa
+            $quizzes = $hasQuizLanguage
+                ? Quiz::where('language', $langName)->count()
+                : 0;
 
-        $totalVideos = BookVideoHotspot::whereHas(
-            'book',
-            function ($query) use ($userId) {
-
-                $query->where('user_id', $userId);
+            // 3. Hitung Total Mini Games per Bahasa (aman jika tabel belum dimigrasi)
+            $miniGames = 0;
+            $gameTypes = 0;
+            if ($hasMiniGames) {
+                $miniGames = Schema::hasColumn('mini_games', 'language')
+                    ? DB::table('mini_games')->where('language', $langName)->count()
+                    : 0;
+                $gameTypes = Schema::hasColumn('mini_games', 'type')
+                    ? DB::table('mini_games')->where('language', $langName)->distinct('type')->count('type')
+                    : 0;
             }
-        )->count();
 
-        // ============================
-        // PDF STORAGE
-        // ============================
-
-        $storageUsed = (clone $books)
-            ->sum('file_size');
-
-        $formattedStorage = $this->formatBytes(
-            (int) $storageUsed
-        );
-
-        // ============================
-        // RECENT BOOKS
-        // ============================
-
-        $recentBooks = (clone $books)
-            ->with('folder')
-            ->withCount([
-                'audioHotspots',
-                'videoHotspots',
-            ])
-            ->latest()
-            ->limit(5)
-            ->get();
-
-        // ============================
-        // SHARING PERCENTAGE
-        // ============================
-
-        $sharedPercentage = $totalBooks > 0
-            ? round(($sharedBooks / $totalBooks) * 100)
-            : 0;
-
-        return view('dashboard.index', compact(
-            'totalBooks',
-            'totalPages',
-            'totalFolders',
-            'sharedBooks',
-            'privateBooks',
-            'protectedBooks',
-            'downloadableBooks',
-            'totalAudios',
-            'totalVideos',
-            'formattedStorage',
-            'recentBooks',
-            'sharedPercentage'
-        ));
-    }
-
-    // ============================
-    // FORMAT FILE SIZE
-    // ============================
-
-    private function formatBytes(int $bytes): string
-    {
-        if ($bytes <= 0) {
-            return '0 B';
+            $languageDataset[] = [
+                'id'             => $lang['id'],
+                'name'           => $langName,
+                'code'           => $lang['code'],
+                'badgeClass'     => $lang['badgeClass'],
+                'teachers'       => $teachers,
+                'activeTeachers' => $activeTeachers,
+                'students'       => $students,
+                'activeStudents' => $activeStudents,
+                'quizzes'        => $quizzes,
+                'miniGames'      => $miniGames,
+                'gameTypes'      => $gameTypes,
+            ];
         }
 
-        $units = ['B', 'KB', 'MB', 'GB', 'TB'];
+        // Fallback total user jika kolom users.language belum ditambahkan di roadmap berikutnya
+        $overallStats = [
+            'totalTeachers'  => User::where('role', 'pengajar')->count(),
+            'activeTeachers' => User::where('role', 'pengajar')->where('is_active', true)->count(),
+            'totalStudents'  => User::where('role', 'murid')->count(),
+            'activeStudents' => User::where('role', 'murid')->where('is_active', true)->count(),
+            'totalQuizzes'   => Quiz::count(),
+            'totalGames'     => $hasMiniGames ? DB::table('mini_games')->count() : 0,
+            'hasUserLang'    => $hasUserLanguage,
+        ];
 
-        $index = min(
-            (int) floor(log($bytes, 1024)),
-            count($units) - 1
-        );
-
-        return round(
-            $bytes / pow(1024, $index),
-            2
-        ).' '.$units[$index];
+        return view('dashboards.staff', compact('user', 'languageDataset', 'overallStats'));
     }
 }
