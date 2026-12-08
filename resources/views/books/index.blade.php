@@ -11,17 +11,20 @@
     $folderItems = isset($folders)
         ? collect($folders)
         : (Schema::hasTable('folders')
-            ? DB::table('folders')->orderBy('name')->get()
+            ? DB::table('folders')->where('user_id', auth()->id())->orderBy('name')->get()
             : collect());
 
     $bookItems = isset($books)
         ? collect($books instanceof \Illuminate\Pagination\AbstractPaginator ? $books->items() : $books)
         : (Schema::hasTable('books')
-            ? DB::table('books')->orderByDesc('id')->get()
+            ? DB::table('books')->where('user_id', auth()->id())->orderByDesc('id')->get()
             : collect());
 
     $selectedFolderParam = request('folder_id', request('folder', 'all'));
     $searchParam = request('search', request('q', ''));
+    $selectedFolderParam = is_scalar($selectedFolderParam) ? (string) $selectedFolderParam : 'all';
+    $searchParam = is_scalar($searchParam) ? (string) $searchParam : '';
+    $libraryUrl = route('books.index', [], false);
 
     $routeBookStore = Route::has('books.store') ? route('books.store', [], false) : url('/books');
     $routeFolderStore = Route::has('folders.store') ? route('folders.store', [], false) : url('/folders');
@@ -84,19 +87,10 @@
             : '-';
         $timestamp = !empty($b->created_at) ? Carbon::parse($b->created_at)->timestamp : (int) $bId;
 
-        $isPrivate = isset($b->is_public) ? !$b->is_public : true;
+        $isPrivate = ($b->visibility ?? 'private') === 'private';
         $language = $b->language ?? 'Umum';
 
-        $openUrl = '#';
-        foreach (['books.show', 'books.read', 'books.studio', 'books.edit'] as $rName) {
-            if (Route::has($rName)) {
-                try {
-                    $openUrl = route($rName, $bId, false);
-                    break;
-                } catch (\Throwable $e) {
-                }
-            }
-        }
+        $openUrl = route('books.read', $bId, false);
 
         $deleteUrl = null;
         if (Route::has('books.destroy')) {
@@ -106,20 +100,11 @@
             }
         }
 
-        // Deteksi URL stream PDF untuk dirender menjadi cover halaman 1 via PDF.js
-        $pdfUrl = null;
-        foreach (['books.pdf', 'books.stream', 'books.file', 'books.download'] as $pRoute) {
-            if (Route::has($pRoute)) {
-                try {
-                    $pdfUrl = route($pRoute, $bId, false);
-                    break;
-                } catch (\Throwable $e) {
-                }
-            }
-        }
-        if (!$pdfUrl && !empty($b->cover_path)) {
-            $pdfUrl = asset('storage/' . ltrim($b->cover_path, '/'));
-        }
+        // Gunakan thumbnail tersimpan; jangan membuka PDF besar di Library.
+        $thumbnailUrl =
+            !empty($b->thumbnail_path) && empty($b->password) && Route::has('books.thumbnail')
+                ? route('books.thumbnail', $bId, false)
+                : null;
 
         $booksPayload[] = [
             'id' => (string) $bId,
@@ -134,7 +119,7 @@
             'isPrivate' => $isPrivate,
             'openUrl' => $openUrl,
             'deleteUrl' => $deleteUrl,
-            'pdfUrl' => $pdfUrl,
+            'thumbnailUrl' => $thumbnailUrl,
             'hasPassword' => !empty($b->password),
         ];
     }
@@ -477,12 +462,13 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
 
-                <form action="{{ $routeBookStore }}" method="POST" enctype="multipart/form-data">
+                <form id="uploadForm" action="{{ $routeBookStore }}" method="POST" enctype="multipart/form-data">
                     @csrf
                     <div class="modal-body p-4">
-                        <div id="pdfDropzone" class="lib-dropzone p-4 text-center mb-3">
+                        <div id="pdfDropzone" class="lib-dropzone p-4 text-center mb-3" role="button" tabindex="0"
+                            aria-label="Pilih file PDF">
                             <input type="file" id="pdfFileInput" name="pdf" accept=".pdf,application/pdf"
-                                class="d-none" required>
+                                class="visually-hidden" tabindex="-1" required>
                             <div class="rounded-3 bg-white border shadow-sm d-inline-flex align-items-center justify-content-center text-primary mb-2"
                                 style="width: 44px; height: 44px;">
                                 <i class="bi bi-file-earmark-arrow-up fs-4"></i>
@@ -497,7 +483,7 @@
                             <label for="bookTitleInput" class="form-label small fw-semibold">Judul Flipbook <span
                                     class="text-danger">*</span></label>
                             <input type="text" id="bookTitleInput" name="title" class="form-control rounded-3"
-                                placeholder="Masukkan judul buku..." required>
+                                placeholder="Masukkan judul buku..." value="{{ old('title') }}" required>
                         </div>
 
                         <div class="row g-3 mb-3">
@@ -507,29 +493,52 @@
                                 <select id="bookFolderSelect" name="folder_id" class="form-select rounded-3">
                                     <option value="">Tanpa Folder</option>
                                     @foreach ($folderItems as $f)
-                                        <option value="{{ $f->id }}">{{ $f->name }}</option>
+                                        <option value="{{ $f->id }}" @selected((string) old('folder_id') === (string) $f->id)>
+                                            {{ $f->name }}</option>
                                     @endforeach
                                 </select>
                             </div>
                             <div class="col-12 col-sm-6">
                                 <label for="bookPasswordInput" class="form-label small fw-semibold">Password Buku
                                     (Opsional)</label>
-                                <input type="text" id="bookPasswordInput" name="password"
-                                    class="form-control rounded-3" placeholder="Kosongkan jika tanpa password">
+                                <input type="password" id="bookPasswordInput" name="password"
+                                    autocomplete="new-password" class="form-control rounded-3"
+                                    placeholder="Kosongkan jika tanpa password">
                             </div>
                         </div>
 
                         <div class="mb-0">
                             <label for="bookDescInput" class="form-label small fw-semibold">Deskripsi (Opsional)</label>
                             <textarea id="bookDescInput" name="description" rows="2" class="form-control rounded-3"
-                                placeholder="Keterangan singkat materi buku..."></textarea>
+                                placeholder="Keterangan singkat materi buku...">{{ old('description') }}</textarea>
+                        </div>
+                        <div id="uploadError" class="alert alert-danger mt-3 mb-0 d-none" role="alert"
+                            style="white-space: pre-line;"></div>
+
+                        <div id="uploadProgressContainer" class="border rounded-3 bg-light p-3 mt-3 d-none"
+                            aria-live="polite">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <strong id="uploadStatus" class="small">Menyiapkan upload...</strong>
+                                <span id="uploadPercent" class="small fw-bold text-primary">0%</span>
+                            </div>
+                            <div class="progress" role="progressbar" aria-label="Progress upload PDF" aria-valuemin="0"
+                                aria-valuemax="100" aria-valuenow="0" style="height: 10px;">
+                                <div id="uploadProgressBar"
+                                    class="progress-bar progress-bar-striped progress-bar-animated" style="width: 0%">
+                                </div>
+                            </div>
+                            <div id="uploadBytes" class="small text-muted mt-2">0 MB</div>
+                            <div id="uploadHint" class="small text-muted mt-1">Jangan tutup halaman selama proses upload.
+                            </div>
                         </div>
                     </div>
 
                     <div class="modal-footer border-top px-4 py-3">
-                        <button type="button" class="btn btn-light rounded-3 fw-semibold"
+                        <button type="button" id="closeUploadButton" class="btn btn-light rounded-3 fw-semibold"
                             data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary rounded-3 fw-semibold px-4">
+                        <button type="button" id="cancelButton" class="btn btn-outline-danger rounded-3 d-none">Batalkan
+                            Upload</button>
+                        <button type="submit" id="uploadButton" class="btn btn-primary rounded-3 fw-semibold px-4">
                             <i class="bi bi-check-lg me-1"></i> Upload &amp; Simpan
                         </button>
                     </div>
@@ -583,80 +592,33 @@
         @method('DELETE')
     </form>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script>
-        if (window.pdfjsLib) {
-            pdfjsLib.GlobalWorkerOptions.workerSrc =
-                'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-        }
-
-        const pdfCoverCache = new Map();
-
-        async function renderPdfCovers() {
-            if (!window.pdfjsLib) return;
-
-            const canvases = document.querySelectorAll('canvas.pdf-cover-canvas');
-            for (const canvas of canvases) {
-                const url = canvas.dataset.pdfUrl;
-                if (!url) continue;
-
-                try {
-                    let dataUrl = pdfCoverCache.get(url);
-
-                    if (!dataUrl) {
-                        const loadingTask = pdfjsLib.getDocument({
-                            url,
-                            withCredentials: true
-                        });
-                        const pdf = await loadingTask.promise;
-                        const page = await pdf.getPage(1);
-
-                        const unscaledViewport = page.getViewport({
-                            scale: 1
-                        });
-                        const scale = 260 / unscaledViewport.width;
-                        const viewport = page.getViewport({
-                            scale
-                        });
-
-                        const offscreen = document.createElement('canvas');
-                        offscreen.width = viewport.width;
-                        offscreen.height = viewport.height;
-
-                        await page.render({
-                            canvasContext: offscreen.getContext('2d'),
-                            viewport: viewport
-                        }).promise;
-
-                        dataUrl = offscreen.toDataURL('image/jpeg', 0.85);
-                        pdfCoverCache.set(url, dataUrl);
-                    }
-
-                    const img = new Image();
-                    img.onload = () => {
-                        canvas.width = img.width;
-                        canvas.height = img.height;
-                        const ctx = canvas.getContext('2d');
-                        ctx.drawImage(img, 0, 0);
-
-                        const fallbackTitle = canvas.parentElement?.querySelector('.pdf-fallback-title');
-                        if (fallbackTitle) {
-                            fallbackTitle.style.opacity = '0';
-                        }
-                    };
-                    img.src = dataUrl;
-                } catch (err) {
-                    console.warn('Gagal render cover PDF:', url, err);
-                }
-            }
+        function renderThumbnails() {
+            document.querySelectorAll('img.lib-thumbnail').forEach(img => {
+                const fallback = img.parentElement?.querySelector('.pdf-fallback-title');
+                const loaded = () => {
+                    if (img.naturalWidth > 0 && fallback) fallback.style.opacity = '0';
+                };
+                const failed = () => {
+                    img.style.display = 'none';
+                    if (fallback) fallback.style.opacity = '1';
+                };
+                img.addEventListener('load', loaded, {
+                    once: true
+                });
+                img.addEventListener('error', failed, {
+                    once: true
+                });
+                if (img.complete) img.naturalWidth > 0 ? loaded() : failed();
+            });
         }
 
         document.addEventListener('DOMContentLoaded', () => {
             const foldersData = @json($foldersPayload);
             const booksData = @json($booksPayload);
 
-            let activeFolderId = @json((string) $selectedFolderParam);
-            let searchKeyword = @json((string) $searchParam);
+            let activeFolderId = @json($selectedFolderParam);
+            let searchKeyword = @json($searchParam);
             let sortBy = 'newest';
             let viewMode = 'grid';
 
@@ -830,8 +792,13 @@
                                                 </span>
 
                                                 <div class="lib-book-mockup text-white d-flex flex-column justify-content-between" style="background: ${gradient};">
+<<<<<<< HEAD
                                                     ${book.pdfUrl && !book.hasPassword
                                                         ? `<canvas data-pdf-url="${escapeHtml(book.pdfUrl)}" class="pdf-cover-canvas position-absolute top-0 start-0 w-100 h-100" style="object-fit: cover; z-index: 0;"></canvas>`
+=======
+                                                    ${book.thumbnailUrl && !book.hasPassword
+                                                        ? `<img src="${escapeHtml(book.thumbnailUrl)}" alt="" loading="lazy" class="lib-thumbnail position-absolute top-0 start-0 w-100 h-100" style="object-fit: cover; z-index: 0;">`
+>>>>>>> f9bbc907ec58448f57205c0c041dbb4dd52941ff
                                                         : ''}
 
                                                     <div class="position-absolute top-0 start-0 w-100 h-100" style="background: linear-gradient(180deg, rgba(15,23,42,0.48) 0%, rgba(15,23,42,0.04) 38%, rgba(15,23,42,0.04) 65%, rgba(15,23,42,0.58) 100%); z-index: 1; pointer-events: none;"></div>
@@ -921,8 +888,13 @@
                                                     <td class="ps-4 py-3">
                                                         <div class="d-flex align-items-center gap-3">
                                                             <div class="position-relative rounded-2 text-white fw-bold d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm overflow-hidden" style="width: 36px; height: 48px; font-size: 0.65rem; background: ${gradient};">
+<<<<<<< HEAD
                                                                 ${book.pdfUrl && !book.hasPassword
                                                                     ? `<canvas data-pdf-url="${escapeHtml(book.pdfUrl)}" class="pdf-cover-canvas position-absolute top-0 start-0 w-100 h-100" style="object-fit: cover; z-index: 0;"></canvas>`
+=======
+                                                                ${book.thumbnailUrl && !book.hasPassword
+                                                                    ? `<img src="${escapeHtml(book.thumbnailUrl)}" alt="" loading="lazy" class="lib-thumbnail position-absolute top-0 start-0 w-100 h-100" style="object-fit: cover; z-index: 0;">`
+>>>>>>> f9bbc907ec58448f57205c0c041dbb4dd52941ff
                                                                     : ''}
                                                                 <div class="book-spine-effect position-absolute top-0 start-0 w-100 h-100" style="z-index: 1; pointer-events: none;"></div>
                                                                 <span class="pdf-fallback-title position-relative" style="z-index: 2;">PDF</span>
@@ -978,7 +950,7 @@
                     });
                 });
 
-                renderPdfCovers();
+                renderThumbnails();
             }
 
             function selectFolder(folderId) {
@@ -1033,45 +1005,268 @@
                 renderBooks();
             });
 
+            // Upload PDF dengan progress asli dari browser.
+            const form = document.getElementById('uploadForm');
+            const modal = document.getElementById('uploadBookModal');
             const dropzone = document.getElementById('pdfDropzone');
             const pdfInput = document.getElementById('pdfFileInput');
             const pdfLabel = document.getElementById('pdfFileNameLabel');
             const titleInput = document.getElementById('bookTitleInput');
+            const uploadButton = document.getElementById('uploadButton');
+            const cancelButton = document.getElementById('cancelButton');
+            const closeButton = document.getElementById('closeUploadButton');
+            const progress = document.getElementById('uploadProgressContainer');
+            const bar = document.getElementById('uploadProgressBar');
+            const percent = document.getElementById('uploadPercent');
+            const bytes = document.getElementById('uploadBytes');
+            const status = document.getElementById('uploadStatus');
+            const hint = document.getElementById('uploadHint');
+            const errorBox = document.getElementById('uploadError');
+            const initialButton = uploadButton.innerHTML;
+            let xhr = null;
+            let saving = false;
 
-            if (dropzone && pdfInput) {
-                dropzone.addEventListener('click', () => pdfInput.click());
+            const formatMB = n => (n / 1048576).toFixed(2) + ' MB';
 
-                pdfInput.addEventListener('change', (e) => {
-                    const file = e.target.files[0];
-                    if (!file) return;
-                    pdfLabel.innerHTML = `<span class="text-primary">${escapeHtml(file.name)}</span>`;
-                    if (!titleInput.value.trim()) {
-                        titleInput.value = file.name.replace(/\.pdf$/i, '').replace(/[-_]/g, ' ');
-                    }
-                });
-
-                ['dragenter', 'dragover'].forEach((evt) => {
-                    dropzone.addEventListener(evt, (e) => {
-                        e.preventDefault();
-                        dropzone.classList.add('dragover');
-                    });
-                });
-
-                ['dragleave', 'drop'].forEach((evt) => {
-                    dropzone.addEventListener(evt, (e) => {
-                        e.preventDefault();
-                        dropzone.classList.remove('dragover');
-                    });
-                });
-
-                dropzone.addEventListener('drop', (e) => {
-                    const files = e.dataTransfer?.files;
-                    if (files && files.length > 0) {
-                        pdfInput.files = files;
-                        pdfInput.dispatchEvent(new Event('change'));
-                    }
-                });
+            function showUploadError(message) {
+                errorBox.textContent = message;
+                errorBox.classList.remove('d-none');
             }
+
+            function clearUploadError() {
+                errorBox.textContent = '';
+                errorBox.classList.add('d-none');
+            }
+
+            function setProgress(value) {
+                const n = Math.max(0, Math.min(100, value));
+                bar.style.width = n + '%';
+                percent.textContent = n + '%';
+                bar.parentElement.setAttribute('aria-valuenow', String(n));
+            }
+
+            function setBusy(busy) {
+                uploadButton.disabled = busy;
+                closeButton.disabled = busy;
+                cancelButton.classList.toggle('d-none', !busy);
+                cancelButton.disabled = false;
+                modal.querySelectorAll('.btn-close').forEach(el => el.disabled = busy);
+                form.querySelectorAll('input, select, textarea').forEach(el => el.disabled = busy);
+                dropzone.setAttribute('aria-disabled', String(busy));
+                uploadButton.innerHTML = busy ?
+                    '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> Mengupload...' :
+                    initialButton;
+            }
+
+            function finishError(message) {
+                xhr = null;
+                saving = false;
+                setBusy(false);
+                bar.classList.remove('progress-bar-animated', 'progress-bar-striped');
+                bar.classList.add('bg-danger');
+                status.textContent = 'Upload belum berhasil';
+                hint.textContent = 'Periksa pesan di atas. File dapat dipilih ulang atau dicoba kembali.';
+                showUploadError(message);
+            }
+
+            function checkFile(file) {
+                if (!file) return 'Pilih file PDF terlebih dahulu.';
+                if (!/\.pdf$/i.test(file.name)) return 'File harus berformat PDF (.pdf).';
+                if (!file.size) return 'File PDF kosong.';
+                return null;
+            }
+
+            function updateSelectedFile() {
+                if (xhr) return;
+                clearUploadError();
+                progress.classList.add('d-none');
+                const file = pdfInput.files[0];
+                const error = checkFile(file);
+                if (error) {
+                    pdfInput.value = '';
+                    pdfLabel.textContent = 'Klik untuk memilih file PDF atau seret ke area ini';
+                    if (file) showUploadError(error);
+                    return;
+                }
+                pdfLabel.textContent = `${file.name} (${formatMB(file.size)})`;
+                if (!titleInput.value.trim()) {
+                    titleInput.value = file.name.replace(/\.pdf$/i, '').replace(/[-_]/g, ' ');
+                }
+            }
+
+            dropzone.addEventListener('click', event => {
+                if (!xhr && event.target !== pdfInput) pdfInput.click();
+            });
+            dropzone.addEventListener('keydown', event => {
+                if (!xhr && event.target === dropzone && ['Enter', ' '].includes(event.key)) {
+                    event.preventDefault();
+                    pdfInput.click();
+                }
+            });
+            pdfInput.addEventListener('change', updateSelectedFile);
+            pdfInput.addEventListener('invalid', () => showUploadError('Pilih file PDF terlebih dahulu.'));
+
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                dropzone.addEventListener(eventName, event => {
+                    event.preventDefault();
+                    if (xhr) return;
+                    dropzone.classList.toggle('dragover', ['dragenter', 'dragover'].includes(
+                        eventName));
+                    if (eventName === 'drop') {
+                        const files = event.dataTransfer?.files;
+                        if (!files?.length) return;
+                        if (files.length !== 1) {
+                            showUploadError('Pilih satu PDF untuk setiap upload.');
+                            return;
+                        }
+                        pdfInput.files = files;
+                        updateSelectedFile();
+                    }
+                });
+            });
+
+            modal.addEventListener('hide.bs.modal', event => {
+                if (xhr) event.preventDefault();
+            });
+            window.addEventListener('beforeunload', event => {
+                if (xhr) {
+                    event.preventDefault();
+                    event.returnValue = '';
+                }
+            });
+            cancelButton.addEventListener('click', () => {
+                if (xhr && !saving) xhr.abort();
+            });
+
+            form.addEventListener('submit', event => {
+                event.preventDefault();
+                if (xhr) return;
+                clearUploadError();
+                const file = pdfInput.files[0];
+                const error = checkFile(file);
+                if (error) {
+                    showUploadError(error);
+                    return;
+                }
+                if (!titleInput.value.trim()) {
+                    showUploadError('Judul buku wajib diisi.');
+                    return;
+                }
+
+                // FormData harus dibuat sebelum input dinonaktifkan.
+                const data = new FormData(form);
+                const request = new XMLHttpRequest();
+                xhr = request;
+                saving = false;
+                progress.classList.remove('d-none');
+                bar.classList.remove('bg-danger', 'bg-success');
+                bar.classList.add('progress-bar-striped', 'progress-bar-animated');
+                setProgress(0);
+                bytes.textContent = `0 MB / ${formatMB(file.size)} (ukuran PDF)`;
+                status.textContent = 'Mengupload PDF...';
+                hint.textContent = 'Jangan tutup halaman selama proses upload.';
+                setBusy(true);
+
+                request.upload.addEventListener('progress', e => {
+                    if (!e.lengthComputable) {
+                        percent.textContent = '...';
+                        bytes.textContent = `${formatMB(e.loaded)} dikirim`;
+                        return;
+                    }
+                    setProgress(Math.min(99, Math.floor(e.loaded / e.total * 100)));
+                    bytes.textContent = `${formatMB(e.loaded)} / ${formatMB(e.total)} (request)`;
+                });
+                request.upload.addEventListener('load', () => {
+                    saving = true;
+                    setProgress(100);
+                    status.textContent = 'Menyimpan buku ke server...';
+                    hint.textContent = 'Transfer selesai. Menunggu konfirmasi server.';
+                    cancelButton.disabled = true;
+                    uploadButton.innerHTML =
+                        '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> Menyimpan...';
+                });
+
+                request.addEventListener('load', () => {
+                    let result = null;
+                    try {
+                        result = JSON.parse(request.responseText);
+                    } catch (_) {}
+                    const http = request.status;
+                    if (http === 422) {
+                        const errors = Object.values(result?.errors ?? {}).flat().filter(v =>
+                            typeof v === 'string');
+                        finishError(errors.join('\n') || result?.message ||
+                            'Validasi upload gagal. Periksa data dan ukuran PDF.');
+                        return;
+                    }
+                    if (http === 413) {
+                        finishError(
+                            'PDF melebihi batas upload server (HTTP 413). Periksa konfigurasi PHP dan web server.'
+                            );
+                        return;
+                    }
+                    if (http === 419 || http === 401) {
+                        finishError('Sesi login berakhir. Refresh halaman dan login kembali.');
+                        return;
+                    }
+                    if (http === 403) {
+                        finishError('Akun tidak memiliki izin upload buku (HTTP 403).');
+                        return;
+                    }
+                    if (http < 200 || http >= 300 || result?.success === false) {
+                        finishError(
+                            `Upload belum berhasil (HTTP ${http}). ${http >= 500 ? 'Periksa storage/logs/laravel.log.' : 'Periksa respons server.'}`
+                            );
+                        return;
+                    }
+                    // Controller lama redirect ke Library. XHR mengikuti redirect secara otomatis.
+                    // Jangan menganggap halaman login atau halaman error HTML sebagai upload sukses.
+                    if (!result) {
+                        const doc = new DOMParser().parseFromString(request.responseText,
+                            'text/html');
+                        const failure = doc.querySelector('.lib-wrapper .alert-danger');
+                        if (failure) {
+                            finishError(failure.textContent.trim());
+                            return;
+                        }
+                        if (!doc.querySelector('.lib-wrapper') || !doc.querySelector(
+                                '.lib-wrapper .alert-success')) {
+                            finishError(
+                                'Server tidak memberikan konfirmasi upload. Periksa Library sebelum mengulang agar buku tidak terduplikasi.'
+                                );
+                            return;
+                        }
+                    } else if (result.success !== true) {
+                        finishError(
+                            'Respons server belum mengonfirmasi keberhasilan. Periksa Library sebelum mengulang.'
+                            );
+                        return;
+                    }
+                    xhr = null;
+                    saving = false;
+                    setProgress(100);
+                    bar.classList.remove('progress-bar-animated', 'progress-bar-striped');
+                    bar.classList.add('bg-success');
+                    status.textContent = 'Upload berhasil!';
+                    hint.textContent = 'Memuat ulang Library...';
+                    window.location.assign(@json($libraryUrl));
+                });
+                request.addEventListener('error', () => finishError(
+                    'Koneksi terputus. Periksa Library sebelum mengulang upload.'));
+                request.addEventListener('abort', () => finishError(
+                    'Upload dibatalkan dari browser. Periksa Library sebelum mengulang.'));
+                request.addEventListener('timeout', () => finishError(
+                    'Server tidak merespons. Periksa Library dan log server.'));
+
+                try {
+                    request.open('POST', form.action, true);
+                    request.setRequestHeader('Accept', 'application/json');
+                    request.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+                    request.send(data);
+                } catch (error) {
+                    finishError('Tidak dapat mengirim upload. Periksa koneksi atau konfigurasi URL.');
+                }
+            });
         });
     </script>
 @endsection
