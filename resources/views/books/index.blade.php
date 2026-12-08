@@ -101,10 +101,10 @@
         }
 
         // Gunakan thumbnail tersimpan; jangan membuka PDF besar di Library.
-        $thumbnailUrl =
-            !empty($b->thumbnail_path) && empty($b->password) && Route::has('books.thumbnail')
-                ? route('books.thumbnail', $bId, false)
-                : null;
+        $thumbnailUrl = !empty($b->thumbnail_path) && empty($b->password)
+            && Route::has('books.thumbnail')
+            ? route('books.thumbnail', $bId, false)
+            : null;
 
         $booksPayload[] = [
             'id' => (string) $bId,
@@ -465,8 +465,7 @@
                 <form id="uploadForm" action="{{ $routeBookStore }}" method="POST" enctype="multipart/form-data">
                     @csrf
                     <div class="modal-body p-4">
-                        <div id="pdfDropzone" class="lib-dropzone p-4 text-center mb-3" role="button" tabindex="0"
-                            aria-label="Pilih file PDF">
+                        <div id="pdfDropzone" class="lib-dropzone p-4 text-center mb-3" role="button" tabindex="0" aria-label="Pilih file PDF">
                             <input type="file" id="pdfFileInput" name="pdf" accept=".pdf,application/pdf"
                                 class="visually-hidden" tabindex="-1" required>
                             <div class="rounded-3 bg-white border shadow-sm d-inline-flex align-items-center justify-content-center text-primary mb-2"
@@ -493,17 +492,15 @@
                                 <select id="bookFolderSelect" name="folder_id" class="form-select rounded-3">
                                     <option value="">Tanpa Folder</option>
                                     @foreach ($folderItems as $f)
-                                        <option value="{{ $f->id }}" @selected((string) old('folder_id') === (string) $f->id)>
-                                            {{ $f->name }}</option>
+                                        <option value="{{ $f->id }}" @selected((string) old('folder_id') === (string) $f->id)>{{ $f->name }}</option>
                                     @endforeach
                                 </select>
                             </div>
                             <div class="col-12 col-sm-6">
                                 <label for="bookPasswordInput" class="form-label small fw-semibold">Password Buku
                                     (Opsional)</label>
-                                <input type="password" id="bookPasswordInput" name="password"
-                                    autocomplete="new-password" class="form-control rounded-3"
-                                    placeholder="Kosongkan jika tanpa password">
+                                <input type="password" id="bookPasswordInput" name="password" autocomplete="new-password"
+                                    class="form-control rounded-3" placeholder="Kosongkan jika tanpa password">
                             </div>
                         </div>
 
@@ -512,32 +509,25 @@
                             <textarea id="bookDescInput" name="description" rows="2" class="form-control rounded-3"
                                 placeholder="Keterangan singkat materi buku...">{{ old('description') }}</textarea>
                         </div>
-                        <div id="uploadError" class="alert alert-danger mt-3 mb-0 d-none" role="alert"
-                            style="white-space: pre-line;"></div>
+                        <div id="uploadError" class="alert alert-danger mt-3 mb-0 d-none" role="alert" style="white-space: pre-line;"></div>
 
-                        <div id="uploadProgressContainer" class="border rounded-3 bg-light p-3 mt-3 d-none"
-                            aria-live="polite">
+                        <div id="uploadProgressContainer" class="border rounded-3 bg-light p-3 mt-3 d-none" aria-live="polite">
                             <div class="d-flex justify-content-between align-items-center mb-2">
                                 <strong id="uploadStatus" class="small">Menyiapkan upload...</strong>
                                 <span id="uploadPercent" class="small fw-bold text-primary">0%</span>
                             </div>
-                            <div class="progress" role="progressbar" aria-label="Progress upload PDF" aria-valuemin="0"
-                                aria-valuemax="100" aria-valuenow="0" style="height: 10px;">
-                                <div id="uploadProgressBar"
-                                    class="progress-bar progress-bar-striped progress-bar-animated" style="width: 0%">
-                                </div>
+                            <div class="progress" role="progressbar" aria-label="Progress upload PDF" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="height: 10px;">
+                                <div id="uploadProgressBar" class="progress-bar progress-bar-striped progress-bar-animated" style="width: 0%"></div>
                             </div>
                             <div id="uploadBytes" class="small text-muted mt-2">0 MB</div>
-                            <div id="uploadHint" class="small text-muted mt-1">Jangan tutup halaman selama proses upload.
-                            </div>
+                            <div id="uploadHint" class="small text-muted mt-1">Jangan tutup halaman selama proses upload.</div>
                         </div>
                     </div>
 
                     <div class="modal-footer border-top px-4 py-3">
                         <button type="button" id="closeUploadButton" class="btn btn-light rounded-3 fw-semibold"
                             data-bs-dismiss="modal">Batal</button>
-                        <button type="button" id="cancelButton" class="btn btn-outline-danger rounded-3 d-none">Batalkan
-                            Upload</button>
+                        <button type="button" id="cancelButton" class="btn btn-outline-danger rounded-3 d-none">Batalkan Upload</button>
                         <button type="submit" id="uploadButton" class="btn btn-primary rounded-3 fw-semibold px-4">
                             <i class="bi bi-check-lg me-1"></i> Upload &amp; Simpan
                         </button>
@@ -603,12 +593,8 @@
                     img.style.display = 'none';
                     if (fallback) fallback.style.opacity = '1';
                 };
-                img.addEventListener('load', loaded, {
-                    once: true
-                });
-                img.addEventListener('error', failed, {
-                    once: true
-                });
+                img.addEventListener('load', loaded, { once: true });
+                img.addEventListener('error', failed, { once: true });
                 if (img.complete) img.naturalWidth > 0 ? loaded() : failed();
             });
         }
@@ -780,85 +766,80 @@
                         const gradient = coverGradients[index % coverGradients.length];
 
                         return `
-                                    <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
-                                        <div class="lib-book-card h-100 d-flex flex-column">
-                                            <div class="lib-cover-stage p-4">
-                                                <span class="badge bg-white text-dark border shadow-sm position-absolute top-0 start-0 m-3" style="z-index: 3; font-size: 0.7rem;">
-                                                    <i class="bi bi-folder2 text-primary me-1"></i>${escapeHtml(folderName)}
-                                                </span>
+                                <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
+                                    <div class="lib-book-card h-100 d-flex flex-column">
+                                        <div class="lib-cover-stage p-4">
+                                            <span class="badge bg-white text-dark border shadow-sm position-absolute top-0 start-0 m-3" style="z-index: 3; font-size: 0.7rem;">
+                                                <i class="bi bi-folder2 text-primary me-1"></i>${escapeHtml(folderName)}
+                                            </span>
 
-                                                <span class="badge bg-white text-secondary border position-absolute top-0 end-0 m-3" style="z-index: 3; font-size: 0.68rem;">
-                                                    <i class="bi bi-lock-fill me-1"></i>${book.isPrivate ? 'Private' : 'Public'}
-                                                </span>
+                                            <span class="badge bg-white text-secondary border position-absolute top-0 end-0 m-3" style="z-index: 3; font-size: 0.68rem;">
+                                                <i class="bi bi-lock-fill me-1"></i>${book.isPrivate ? 'Private' : 'Public'}
+                                            </span>
 
-                                                <div class="lib-book-mockup text-white d-flex flex-column justify-content-between" style="background: ${gradient};">
-<<<<<<< HEAD
-                                                    ${book.pdfUrl && !book.hasPassword
-                                                        ? `<canvas data-pdf-url="${escapeHtml(book.pdfUrl)}" class="pdf-cover-canvas position-absolute top-0 start-0 w-100 h-100" style="object-fit: cover; z-index: 0;"></canvas>`
-=======
-                                                    ${book.thumbnailUrl && !book.hasPassword
-                                                        ? `<img src="${escapeHtml(book.thumbnailUrl)}" alt="" loading="lazy" class="lib-thumbnail position-absolute top-0 start-0 w-100 h-100" style="object-fit: cover; z-index: 0;">`
->>>>>>> f9bbc907ec58448f57205c0c041dbb4dd52941ff
-                                                        : ''}
+                                            <div class="lib-book-mockup text-white d-flex flex-column justify-content-between" style="background: ${gradient};">
+                                                ${book.thumbnailUrl && !book.hasPassword
+                                                    ? `<img src="${escapeHtml(book.thumbnailUrl)}" alt="" loading="lazy" class="lib-thumbnail position-absolute top-0 start-0 w-100 h-100" style="object-fit: cover; z-index: 0;">`
+                                                    : ''}
 
-                                                    <div class="position-absolute top-0 start-0 w-100 h-100" style="background: linear-gradient(180deg, rgba(15,23,42,0.48) 0%, rgba(15,23,42,0.04) 38%, rgba(15,23,42,0.04) 65%, rgba(15,23,42,0.58) 100%); z-index: 1; pointer-events: none;"></div>
+                                                <div class="position-absolute top-0 start-0 w-100 h-100" style="background: linear-gradient(180deg, rgba(15,23,42,0.48) 0%, rgba(15,23,42,0.04) 38%, rgba(15,23,42,0.04) 65%, rgba(15,23,42,0.58) 100%); z-index: 1; pointer-events: none;"></div>
 
-                                                    <div class="book-spine-effect position-absolute top-0 start-0 w-100 h-100" style="z-index: 2; pointer-events: none;"></div>
+                                                <div class="book-spine-effect position-absolute top-0 start-0 w-100 h-100" style="z-index: 2; pointer-events: none;"></div>
 
-                                                    <div class="position-relative d-flex align-items-center justify-content-between" style="z-index: 3; padding: 10px 11px;">
-                                                        <span class="badge bg-dark bg-opacity-50 text-white border border-white border-opacity-25" style="font-size: 0.58rem; backdrop-filter: blur(2px);">WRM</span>
-                                                        <span class="badge bg-dark bg-opacity-50 text-white" style="font-size: 0.6rem; backdrop-filter: blur(2px);">${book.pages} hal</span>
-                                                    </div>
-
-                                                    <div class="pdf-fallback-title position-relative my-auto" style="z-index: 3; padding: 0 11px;">
-                                                        <p class="fw-bold mb-0" style="font-size: 0.75rem; line-height: 1.3; text-shadow: 0 1px 3px rgba(0,0,0,0.6); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">
-                                                            ${escapeHtml(book.title)}
-                                                        </p>
-                                                    </div>
-
-                                                    <div class="position-relative d-flex justify-content-between text-uppercase fw-semibold" style="z-index: 3; padding: 7px 11px; font-size: 0.56rem; letter-spacing: 0.04em; opacity: 0.92;">
-                                                        <span>Flipbook</span>
-                                                        <span>PDF</span>
-                                                    </div>
+                                                <div class="position-relative d-flex align-items-center justify-content-between" style="z-index: 3; padding: 10px 11px;">
+                                                    <span class="badge bg-dark bg-opacity-50 text-white border border-white border-opacity-25" style="font-size: 0.58rem; backdrop-filter: blur(2px);">WRM</span>
+                                                    <span class="badge bg-dark bg-opacity-50 text-white" style="font-size: 0.6rem; backdrop-filter: blur(2px);">${book.pages} hal</span>
                                                 </div>
 
-                                                <div class="lib-cover-overlay">
-                                                    <a href="${escapeHtml(book.openUrl)}" class="btn btn-primary btn-sm rounded-3 fw-semibold text-white">
-            <i class="bi bi-book me-1"></i> Open Book
-        </a>
+                                                <div class="pdf-fallback-title position-relative my-auto" style="z-index: 3; padding: 0 11px;">
+                                                    <p class="fw-bold mb-0" style="font-size: 0.75rem; line-height: 1.3; text-shadow: 0 1px 3px rgba(0,0,0,0.6); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">
+                                                        ${escapeHtml(book.title)}
+                                                    </p>
+                                                </div>
+
+                                                <div class="position-relative d-flex justify-content-between text-uppercase fw-semibold" style="z-index: 3; padding: 7px 11px; font-size: 0.56rem; letter-spacing: 0.04em; opacity: 0.92;">
+                                                    <span>Flipbook</span>
+                                                    <span>PDF</span>
                                                 </div>
                                             </div>
 
-                                            <div class="p-3 d-flex flex-column justify-content-between flex-grow-1">
-                                                <div class="mb-3">
-                                                    <a href="${escapeHtml(book.openUrl)}" class="text-decoration-none text-dark fw-bold d-block mb-1" style="font-size: 0.92rem; line-height: 1.35;">
-                                                        ${escapeHtml(book.title)}
-                                                    </a>
-                                                    <p class="text-muted small mb-0 text-truncate">${escapeHtml(book.description)}</p>
+                                            <div class="lib-cover-overlay">
+                                                <a href="${escapeHtml(book.openUrl)}" class="btn btn-primary btn-sm rounded-3 fw-semibold text-white">
+        <i class="bi bi-book me-1"></i> Open Book
+    </a>
+                                            </div>
+                                        </div>
+
+                                        <div class="p-3 d-flex flex-column justify-content-between flex-grow-1">
+                                            <div class="mb-3">
+                                                <a href="${escapeHtml(book.openUrl)}" class="text-decoration-none text-dark fw-bold d-block mb-1" style="font-size: 0.92rem; line-height: 1.35;">
+                                                    ${escapeHtml(book.title)}
+                                                </a>
+                                                <p class="text-muted small mb-0 text-truncate">${escapeHtml(book.description)}</p>
+                                            </div>
+
+                                            <div>
+                                                <div class="d-flex align-items-center justify-content-between text-muted border-top pt-2 mb-2" style="font-size: 0.75rem;">
+                                                    <span><i class="bi bi-file-earmark-text me-1"></i>${book.pages} halaman</span>
+                                                    <span><i class="bi bi-calendar3 me-1"></i>${escapeHtml(book.uploadedAt)}</span>
+                                                    <span>${escapeHtml(book.size)}</span>
                                                 </div>
 
-                                                <div>
-                                                    <div class="d-flex align-items-center justify-content-between text-muted border-top pt-2 mb-2" style="font-size: 0.75rem;">
-                                                        <span><i class="bi bi-file-earmark-text me-1"></i>${book.pages} halaman</span>
-                                                        <span><i class="bi bi-calendar3 me-1"></i>${escapeHtml(book.uploadedAt)}</span>
-                                                        <span>${escapeHtml(book.size)}</span>
-                                                    </div>
-
-                                                    <div class="d-flex align-items-center justify-content-between gap-2 pt-1">
-                                                        <a href="${escapeHtml(book.openUrl)}" class="btn btn-primary btn-sm rounded-3 fw-semibold flex-grow-1">
-                                                            <i class="bi bi-book me-1"></i> Open Book
-                                                        </a>
-                                                        ${book.deleteUrl
-                                                            ? `<button type="button" data-delete-url="${escapeHtml(book.deleteUrl)}" data-book-title="${escapeHtml(book.title)}" class="btn btn-outline-danger btn-sm rounded-3 btn-delete-book" title="Hapus buku">
+                                                <div class="d-flex align-items-center justify-content-between gap-2 pt-1">
+                                                    <a href="${escapeHtml(book.openUrl)}" class="btn btn-primary btn-sm rounded-3 fw-semibold flex-grow-1">
+                                                        <i class="bi bi-book me-1"></i> Open Book
+                                                    </a>
+                                                    ${book.deleteUrl
+                                                        ? `<button type="button" data-delete-url="${escapeHtml(book.deleteUrl)}" data-book-title="${escapeHtml(book.title)}" class="btn btn-outline-danger btn-sm rounded-3 btn-delete-book" title="Hapus buku">
                                                            <i class="bi bi-trash"></i>
                                                        </button>`
-                                                            : ''}
-                                                    </div>
+                                                        : ''}
                                                 </div>
                                             </div>
                                         </div>
                                     </div>
-                                `;
+                                </div>
+                            `;
                     }).join('')}
                 </div>
             `;
@@ -884,51 +865,46 @@
                                     const gradient = coverGradients[index % coverGradients.length];
 
                                     return `
-                                                <tr>
-                                                    <td class="ps-4 py-3">
-                                                        <div class="d-flex align-items-center gap-3">
-                                                            <div class="position-relative rounded-2 text-white fw-bold d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm overflow-hidden" style="width: 36px; height: 48px; font-size: 0.65rem; background: ${gradient};">
-<<<<<<< HEAD
-                                                                ${book.pdfUrl && !book.hasPassword
-                                                                    ? `<canvas data-pdf-url="${escapeHtml(book.pdfUrl)}" class="pdf-cover-canvas position-absolute top-0 start-0 w-100 h-100" style="object-fit: cover; z-index: 0;"></canvas>`
-=======
-                                                                ${book.thumbnailUrl && !book.hasPassword
-                                                                    ? `<img src="${escapeHtml(book.thumbnailUrl)}" alt="" loading="lazy" class="lib-thumbnail position-absolute top-0 start-0 w-100 h-100" style="object-fit: cover; z-index: 0;">`
->>>>>>> f9bbc907ec58448f57205c0c041dbb4dd52941ff
-                                                                    : ''}
-                                                                <div class="book-spine-effect position-absolute top-0 start-0 w-100 h-100" style="z-index: 1; pointer-events: none;"></div>
-                                                                <span class="pdf-fallback-title position-relative" style="z-index: 2;">PDF</span>
-                                                            </div>
-                                                            <div>
-                                                                <a href="${escapeHtml(book.openUrl)}" class="fw-bold text-dark text-decoration-none d-block">
-                                                                    ${escapeHtml(book.title)}
-                                                                </a>
-                                                                <small class="text-muted">${escapeHtml(book.description)}</small>
-                                                            </div>
+                                            <tr>
+                                                <td class="ps-4 py-3">
+                                                    <div class="d-flex align-items-center gap-3">
+                                                        <div class="position-relative rounded-2 text-white fw-bold d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm overflow-hidden" style="width: 36px; height: 48px; font-size: 0.65rem; background: ${gradient};">
+                                                            ${book.thumbnailUrl && !book.hasPassword
+                                                                ? `<img src="${escapeHtml(book.thumbnailUrl)}" alt="" loading="lazy" class="lib-thumbnail position-absolute top-0 start-0 w-100 h-100" style="object-fit: cover; z-index: 0;">`
+                                                                : ''}
+                                                            <div class="book-spine-effect position-absolute top-0 start-0 w-100 h-100" style="z-index: 1; pointer-events: none;"></div>
+                                                            <span class="pdf-fallback-title position-relative" style="z-index: 2;">PDF</span>
                                                         </div>
-                                                    </td>
-                                                    <td class="py-3">
-                                                        <span class="badge bg-light text-dark border">
-                                                            <i class="bi bi-folder2 text-primary me-1"></i>${escapeHtml(folderName)}
-                                                        </span>
-                                                    </td>
-                                                    <td class="py-3 text-end fw-medium">${book.pages} hal</td>
-                                                    <td class="py-3 text-end text-muted small">${escapeHtml(book.size)}</td>
-                                                    <td class="py-3 text-muted small">${escapeHtml(book.uploadedAt)}</td>
-                                                    <td class="pe-4 py-3 text-end">
-                                                        <div class="d-inline-flex align-items-center gap-2">
-                                                            <a href="${escapeHtml(book.openUrl)}" class="btn btn-primary btn-sm rounded-3 fw-semibold">
-                                                                <i class="bi bi-book me-1"></i> Open Book
+                                                        <div>
+                                                            <a href="${escapeHtml(book.openUrl)}" class="fw-bold text-dark text-decoration-none d-block">
+                                                                ${escapeHtml(book.title)}
                                                             </a>
-                                                            ${book.deleteUrl
-                                                                ? `<button type="button" data-delete-url="${escapeHtml(book.deleteUrl)}" data-book-title="${escapeHtml(book.title)}" class="btn btn-outline-danger btn-sm rounded-3 btn-delete-book">
+                                                            <small class="text-muted">${escapeHtml(book.description)}</small>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td class="py-3">
+                                                    <span class="badge bg-light text-dark border">
+                                                        <i class="bi bi-folder2 text-primary me-1"></i>${escapeHtml(folderName)}
+                                                    </span>
+                                                </td>
+                                                <td class="py-3 text-end fw-medium">${book.pages} hal</td>
+                                                <td class="py-3 text-end text-muted small">${escapeHtml(book.size)}</td>
+                                                <td class="py-3 text-muted small">${escapeHtml(book.uploadedAt)}</td>
+                                                <td class="pe-4 py-3 text-end">
+                                                    <div class="d-inline-flex align-items-center gap-2">
+                                                        <a href="${escapeHtml(book.openUrl)}" class="btn btn-primary btn-sm rounded-3 fw-semibold">
+                                                            <i class="bi bi-book me-1"></i> Open Book
+                                                        </a>
+                                                        ${book.deleteUrl
+                                                            ? `<button type="button" data-delete-url="${escapeHtml(book.deleteUrl)}" data-book-title="${escapeHtml(book.title)}" class="btn btn-outline-danger btn-sm rounded-3 btn-delete-book">
                                                                <i class="bi bi-trash"></i>
                                                            </button>`
-                                                                : ''}
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            `;
+                                                            : ''}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        `;
                                 }).join('')}
                             </tbody>
                         </table>
@@ -942,7 +918,7 @@
                         const title = btn.dataset.bookTitle;
                         if (confirm(
                                 `Hapus buku "${title}" beserta seluruh halaman dan assignment terkait?`
-                            )) {
+                                )) {
                             const form = document.getElementById('deleteBookForm');
                             form.action = btn.dataset.deleteUrl;
                             form.submit();
@@ -1053,9 +1029,9 @@
                 modal.querySelectorAll('.btn-close').forEach(el => el.disabled = busy);
                 form.querySelectorAll('input, select, textarea').forEach(el => el.disabled = busy);
                 dropzone.setAttribute('aria-disabled', String(busy));
-                uploadButton.innerHTML = busy ?
-                    '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> Mengupload...' :
-                    initialButton;
+                uploadButton.innerHTML = busy
+                    ? '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> Mengupload...'
+                    : initialButton;
             }
 
             function finishError(message) {
@@ -1110,8 +1086,7 @@
                 dropzone.addEventListener(eventName, event => {
                     event.preventDefault();
                     if (xhr) return;
-                    dropzone.classList.toggle('dragover', ['dragenter', 'dragover'].includes(
-                        eventName));
+                    dropzone.classList.toggle('dragover', ['dragenter', 'dragover'].includes(eventName));
                     if (eventName === 'drop') {
                         const files = event.dataTransfer?.files;
                         if (!files?.length) return;
@@ -1129,10 +1104,7 @@
                 if (xhr) event.preventDefault();
             });
             window.addEventListener('beforeunload', event => {
-                if (xhr) {
-                    event.preventDefault();
-                    event.returnValue = '';
-                }
+                if (xhr) { event.preventDefault(); event.returnValue = ''; }
             });
             cancelButton.addEventListener('click', () => {
                 if (xhr && !saving) xhr.abort();
@@ -1144,14 +1116,8 @@
                 clearUploadError();
                 const file = pdfInput.files[0];
                 const error = checkFile(file);
-                if (error) {
-                    showUploadError(error);
-                    return;
-                }
-                if (!titleInput.value.trim()) {
-                    showUploadError('Judul buku wajib diisi.');
-                    return;
-                }
+                if (error) { showUploadError(error); return; }
+                if (!titleInput.value.trim()) { showUploadError('Judul buku wajib diisi.'); return; }
 
                 // FormData harus dibuat sebelum input dinonaktifkan.
                 const data = new FormData(form);
@@ -1182,64 +1148,37 @@
                     status.textContent = 'Menyimpan buku ke server...';
                     hint.textContent = 'Transfer selesai. Menunggu konfirmasi server.';
                     cancelButton.disabled = true;
-                    uploadButton.innerHTML =
-                        '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> Menyimpan...';
+                    uploadButton.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> Menyimpan...';
                 });
 
                 request.addEventListener('load', () => {
                     let result = null;
-                    try {
-                        result = JSON.parse(request.responseText);
-                    } catch (_) {}
+                    try { result = JSON.parse(request.responseText); } catch (_) {}
                     const http = request.status;
                     if (http === 422) {
-                        const errors = Object.values(result?.errors ?? {}).flat().filter(v =>
-                            typeof v === 'string');
-                        finishError(errors.join('\n') || result?.message ||
-                            'Validasi upload gagal. Periksa data dan ukuran PDF.');
+                        const errors = Object.values(result?.errors ?? {}).flat().filter(v => typeof v === 'string');
+                        finishError(errors.join('\n') || result?.message || 'Validasi upload gagal. Periksa data dan ukuran PDF.');
                         return;
                     }
-                    if (http === 413) {
-                        finishError(
-                            'PDF melebihi batas upload server (HTTP 413). Periksa konfigurasi PHP dan web server.'
-                            );
-                        return;
-                    }
-                    if (http === 419 || http === 401) {
-                        finishError('Sesi login berakhir. Refresh halaman dan login kembali.');
-                        return;
-                    }
-                    if (http === 403) {
-                        finishError('Akun tidak memiliki izin upload buku (HTTP 403).');
-                        return;
-                    }
+                    if (http === 413) { finishError('PDF melebihi batas upload server (HTTP 413). Periksa konfigurasi PHP dan web server.'); return; }
+                    if (http === 419 || http === 401) { finishError('Sesi login berakhir. Refresh halaman dan login kembali.'); return; }
+                    if (http === 403) { finishError('Akun tidak memiliki izin upload buku (HTTP 403).'); return; }
                     if (http < 200 || http >= 300 || result?.success === false) {
-                        finishError(
-                            `Upload belum berhasil (HTTP ${http}). ${http >= 500 ? 'Periksa storage/logs/laravel.log.' : 'Periksa respons server.'}`
-                            );
+                        finishError(`Upload belum berhasil (HTTP ${http}). ${http >= 500 ? 'Periksa storage/logs/laravel.log.' : 'Periksa respons server.'}`);
                         return;
                     }
                     // Controller lama redirect ke Library. XHR mengikuti redirect secara otomatis.
                     // Jangan menganggap halaman login atau halaman error HTML sebagai upload sukses.
                     if (!result) {
-                        const doc = new DOMParser().parseFromString(request.responseText,
-                            'text/html');
+                        const doc = new DOMParser().parseFromString(request.responseText, 'text/html');
                         const failure = doc.querySelector('.lib-wrapper .alert-danger');
-                        if (failure) {
-                            finishError(failure.textContent.trim());
-                            return;
-                        }
-                        if (!doc.querySelector('.lib-wrapper') || !doc.querySelector(
-                                '.lib-wrapper .alert-success')) {
-                            finishError(
-                                'Server tidak memberikan konfirmasi upload. Periksa Library sebelum mengulang agar buku tidak terduplikasi.'
-                                );
+                        if (failure) { finishError(failure.textContent.trim()); return; }
+                        if (!doc.querySelector('.lib-wrapper') || !doc.querySelector('.lib-wrapper .alert-success')) {
+                            finishError('Server tidak memberikan konfirmasi upload. Periksa Library sebelum mengulang agar buku tidak terduplikasi.');
                             return;
                         }
                     } else if (result.success !== true) {
-                        finishError(
-                            'Respons server belum mengonfirmasi keberhasilan. Periksa Library sebelum mengulang.'
-                            );
+                        finishError('Respons server belum mengonfirmasi keberhasilan. Periksa Library sebelum mengulang.');
                         return;
                     }
                     xhr = null;
@@ -1251,12 +1190,9 @@
                     hint.textContent = 'Memuat ulang Library...';
                     window.location.assign(@json($libraryUrl));
                 });
-                request.addEventListener('error', () => finishError(
-                    'Koneksi terputus. Periksa Library sebelum mengulang upload.'));
-                request.addEventListener('abort', () => finishError(
-                    'Upload dibatalkan dari browser. Periksa Library sebelum mengulang.'));
-                request.addEventListener('timeout', () => finishError(
-                    'Server tidak merespons. Periksa Library dan log server.'));
+                request.addEventListener('error', () => finishError('Koneksi terputus. Periksa Library sebelum mengulang upload.'));
+                request.addEventListener('abort', () => finishError('Upload dibatalkan dari browser. Periksa Library sebelum mengulang.'));
+                request.addEventListener('timeout', () => finishError('Server tidak merespons. Periksa Library dan log server.'));
 
                 try {
                     request.open('POST', form.action, true);
