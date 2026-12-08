@@ -1,890 +1,1077 @@
 @extends('layouts.lms')
 
-@section('title', 'List buku')
+@section('title', 'List Buku — Library')
+
+@php
+    use Illuminate\Support\Facades\DB;
+    use Illuminate\Support\Facades\Route;
+    use Illuminate\Support\Facades\Schema;
+    use Illuminate\Support\Carbon;
+
+    $folderItems = isset($folders)
+        ? collect($folders)
+        : (Schema::hasTable('folders')
+            ? DB::table('folders')->orderBy('name')->get()
+            : collect());
+
+    $bookItems = isset($books)
+        ? collect($books instanceof \Illuminate\Pagination\AbstractPaginator ? $books->items() : $books)
+        : (Schema::hasTable('books')
+            ? DB::table('books')->orderByDesc('id')->get()
+            : collect());
+
+    $selectedFolderParam = request('folder_id', request('folder', 'all'));
+    $searchParam = request('search', request('q', ''));
+
+    $routeBookStore = Route::has('books.store') ? route('books.store', [], false) : url('/books');
+    $routeFolderStore = Route::has('folders.store') ? route('folders.store', [], false) : url('/folders');
+
+    $folderColorPalette = ['amber', 'emerald', 'indigo', 'purple', 'rose'];
+
+    $foldersPayload = [
+        [
+            'id' => 'all',
+            'name' => 'Semua Buku',
+            'color' => 'amber',
+            'isSystem' => true,
+            'deleteUrl' => null,
+        ],
+    ];
+
+    foreach ($folderItems as $idx => $f) {
+        $fId = (string) ($f->id ?? $idx);
+        $deleteFolderUrl = null;
+        if (Route::has('folders.destroy')) {
+            try {
+                $deleteFolderUrl = route('folders.destroy', $f->id, false);
+            } catch (\Throwable $e) {
+                $deleteFolderUrl = null;
+            }
+        }
+
+        $foldersPayload[] = [
+            'id' => $fId,
+            'name' => $f->name ?? 'Folder',
+            'color' => $folderColorPalette[($idx + 1) % count($folderColorPalette)],
+            'isSystem' => false,
+            'deleteUrl' => $deleteFolderUrl,
+        ];
+    }
+
+    $booksPayload = [];
+    foreach ($bookItems as $b) {
+        $bId = $b->id;
+        $folderId = isset($b->folder_id) && $b->folder_id !== null ? (string) $b->folder_id : 'all';
+        $title = $b->title ?? 'Tanpa Judul';
+        $desc = $b->description ?? 'Tidak ada deskripsi.';
+        $pages =
+            $b->pages_count ??
+            ($b->page_count ??
+                ($b->total_pages ??
+                    (Schema::hasTable('book_pages') ? DB::table('book_pages')->where('book_id', $bId)->count() : 0)));
+
+        $rawSize = $b->file_size ?? ($b->size ?? null);
+        if (is_numeric($rawSize) && $rawSize > 0) {
+            $sizeText = number_format($rawSize / 1048576, 2, ',', '.') . ' MB';
+        } elseif (!empty($rawSize)) {
+            $sizeText = (string) $rawSize;
+        } else {
+            $sizeText = '-';
+        }
+
+        $createdAt = !empty($b->created_at)
+            ? Carbon::parse($b->created_at)->timezone('Asia/Jakarta')->format('d M Y')
+            : '-';
+        $timestamp = !empty($b->created_at) ? Carbon::parse($b->created_at)->timestamp : (int) $bId;
+
+        $isPrivate = isset($b->is_public) ? !$b->is_public : true;
+        $language = $b->language ?? 'Umum';
+
+        $openUrl = '#';
+        foreach (['books.show', 'books.read', 'books.studio', 'books.edit'] as $rName) {
+            if (Route::has($rName)) {
+                try {
+                    $openUrl = route($rName, $bId, false);
+                    break;
+                } catch (\Throwable $e) {
+                }
+            }
+        }
+
+        $deleteUrl = null;
+        if (Route::has('books.destroy')) {
+            try {
+                $deleteUrl = route('books.destroy', $bId, false);
+            } catch (\Throwable $e) {
+            }
+        }
+
+        // Deteksi URL stream PDF untuk dirender menjadi cover halaman 1 via PDF.js
+        $pdfUrl = null;
+        foreach (['books.pdf', 'books.stream', 'books.file', 'books.download'] as $pRoute) {
+            if (Route::has($pRoute)) {
+                try {
+                    $pdfUrl = route($pRoute, $bId, false);
+                    break;
+                } catch (\Throwable $e) {
+                }
+            }
+        }
+        if (!$pdfUrl && !empty($b->cover_path)) {
+            $pdfUrl = asset('storage/' . ltrim($b->cover_path, '/'));
+        }
+
+        $booksPayload[] = [
+            'id' => (string) $bId,
+            'title' => $title,
+            'description' => $desc,
+            'folderId' => $folderId,
+            'language' => $language,
+            'pages' => (int) $pages,
+            'size' => $sizeText,
+            'uploadedAt' => $createdAt,
+            'timestamp' => $timestamp,
+            'isPrivate' => $isPrivate,
+            'openUrl' => $openUrl,
+            'deleteUrl' => $deleteUrl,
+            'pdfUrl' => $pdfUrl,
+            'hasPassword' => !empty($b->password),
+        ];
+    }
+@endphp
 
 @section('content')
-    @push('styles')
-        <link rel="stylesheet" href="{{ asset('css/library.css') }}">
-    @endpush
-
-    <div class="library-page">
-
-        {{-- PAGE HEADER --}}
-        <div class="library-header">
-
-            <div>
-                <div class="library-eyebrow">
-                    COLLECTION
-                </div>
-
-                <h2>Library</h2>
-
-                <p>
-                    Kelola dan atur semua flipbook milikmu.
-                </p>
-            </div>
-
-            <a href="{{ route('books.create') }}" class="btn-upload-book">
-
-                <i class="bi bi-plus-lg"></i>
-                Upload Book
-
-            </a>
-
-        </div>
-        @if ($errors->any())
-            <div class="alert alert-danger">
-                @foreach ($errors->all() as $error)
-                    <div>{{ $error }}</div>
-                @endforeach
-            </div>
-        @endif
-
-        @include('books.partials.folders')
-
-        <hr class="my-4">
-
-        <h5 class="fw-bold mb-3">
-            List Buku
-        </h5>
-
-        {{-- SUCCESS MESSAGE --}}
-        @if (session('success'))
-            <div class="alert alert-success">
-                <i class="bi bi-check-circle me-1"></i>
-                {{ session('success') }}
-            </div>
-        @endif
-
-        @if (session('error'))
-            <div class="alert alert-danger">
-                {{ session('error') }}
-            </div>
-        @endif
-
-        @if (session('warning'))
-            <div class="alert alert-warning">
-                {{ session('warning') }}
-            </div>
-        @endif
-
-        {{-- SEARCH & FILTER --}}
-        <form action="{{ route('books.index') }}" method="GET" class="library-filter">
-
-            <div class="search-wrapper">
-
-                <i class="bi bi-search"></i>
-
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari judul buku...">
-
-            </div>
-
-            <div class="filter-wrapper">
-
-                <i class="bi bi-folder"></i>
-
-                <select name="folder">
-
-                    <option value="">
-                        Semua folder
-                    </option>
-
-                    @foreach ($folders as $folder)
-                        <option value="{{ $folder->id }}" {{ request('folder') == $folder->id ? 'selected' : '' }}>
-
-                            {{ $folder->name }}
-
-                        </option>
-                    @endforeach
-
-                </select>
-
-            </div>
-
-            <button type="submit" class="btn-search">
-
-                <i class="bi bi-search"></i>
-                Search
-
-            </button>
-
-            @if (request('search') || request('folder'))
-                <a href="{{ route('books.index') }}" class="btn-reset" title="Reset filter">
-
-                    <i class="bi bi-arrow-counterclockwise"></i>
-
-                </a>
-            @endif
-
-        </form>
-
-        {{-- COLLECTION INFO --}}
-        <div class="collection-info">
-
-            <div>
-                <i class="bi bi-collection me-1"></i>
-
-                <strong>{{ $books->total() }}</strong> buku
-            </div>
-
-            <span>
-                <i class="bi bi-list-ul me-1"></i>
-                List View
-            </span>
-
-        </div>
-
-        {{-- BOOK LIST --}}
-        <div class="book-list">
-
-            @forelse ($books as $book)
-                <div class="book-item">
-
-                    {{-- BOOK THUMBNAIL --}}
-                    <div class="book-cover">
-
-                        @if ($book->thumbnail_path)
-                            <img src="{{ route('books.thumbnail', $book) }}" alt="{{ $book->title }}" loading="lazy">
-                        @else
-                            <div class="book-cover-empty">
-
-                                <i class="bi bi-file-earmark-pdf"></i>
-
-                                <span>PDF</span>
-
-                            </div>
-                        @endif
-
-                    </div>
-
-                    {{-- BOOK CONTENT --}}
-                    <div class="book-content">
-
-                        {{-- TOP INFORMATION --}}
-                        <div class="book-top">
-
-                            <div class="book-badges">
-
-                                {{-- FOLDER --}}
-                                @if ($book->folder)
-                                    <span class="folder-badge">
-
-                                        <i class="bi bi-folder"></i>
-                                        {{ $book->folder->name }}
-
-                                    </span>
-                                @else
-                                    <span class="folder-badge">
-
-                                        <i class="bi bi-folder"></i>
-                                        Tanpa Folder
-
-                                    </span>
-                                @endif
-
-                                {{-- PASSWORD --}}
-                                @if ($book->password)
-                                    <span class="protected-badge">
-
-                                        <i class="bi bi-lock-fill"></i>
-                                        Protected
-
-                                    </span>
-                                @endif
-
-                            </div>
-                            {{-- VISIBILITY --}}
-                            <span class="visibility-badge">
-
-                                <i class="bi bi-shield-lock"></i>
-
-                                {{ ucfirst($book->visibility ?? 'private') }}
-
-                            </span>
-
-                        </div>
-
-                        {{-- TITLE --}}
-                        <h4 class="book-title">
-
-                            {{ $book->title }}
-
-                        </h4>
-
-                        {{-- DESCRIPTION --}}
-                        <p class="book-description">
-
-                            {{ \Illuminate\Support\Str::limit($book->description ?: 'Tidak ada deskripsi.', 150) }}
-
-                        </p>
-
-                        {{-- METADATA --}}
-                        <div class="book-metadata">
-
-                            <span>
-
-                                <i class="bi bi-book"></i>
-
-                                @if ($book->total_pages > 0)
-                                    {{ $book->total_pages }} halaman
-                                @else
-                                    Belum diproses
-                                @endif
-
-                            </span>
-
-                            <span>
-
-                                <i class="bi bi-calendar3"></i>
-
-                                {{ $book->created_at->format('d M Y') }}
-
-                            </span>
-
-                            @if ($book->file_size)
-                                <span>
-
-                                    <i class="bi bi-hdd"></i>
-
-                                    {{ number_format($book->file_size / 1048576, 2) }} MB
-
-                                </span>
-                            @endif
-
-                        </div>
-
-                        {{-- BOOK ACTIONS --}}
-                        <div class="book-actions">
-
-                            {{-- OPEN BOOK --}}
-                            <a href="{{ route('books.read', $book) }}" class="action-open">
-
-                                <i class="bi bi-book-half"></i>
-                                Open Book
-
-                            </a>
-
-                            {{-- EDIT BOOK
-                            <a href="{{ route('books.read', $book) }}" class="action-open">
-
-                                <i class="bi bi-book-half"></i>
-                                Open Studio
-
-                            </a> --}}
-                            @if ($book->allow_download)
-                                <a href="{{ route('books.download', $book) }}" class="action-link">
-
-                                    <i class="bi bi-download"></i>
-                                    Download
-
-                                </a>
-                            @endif
-
-                            <div class="action-spacer"></div>
-
-                            {{-- DELETE BOOK --}}
-                            <form action="{{ route('books.destroy', $book) }}" method="POST" class="delete-form"
-                                onsubmit="return confirm('Yakin ingin menghapus buku ini?')">
-
-                                @csrf
-                                @method('DELETE')
-
-                                <button type="submit" class="action-delete">
-
-                                    <i class="bi bi-trash3"></i>
-                                    Delete
-
-                                </button>
-
-                            </form>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-            @empty
-
-                {{-- EMPTY STATE --}}
-                <div class="library-empty">
-
-                    <div class="empty-icon">
-
-                        <i class="bi bi-journal-bookmark"></i>
-
-                    </div>
-
-                    <h5>Belum ada buku</h5>
-
-                    <p>
-                        Upload PDF untuk mulai membuat
-                        koleksi flipbook milikmu.
-                    </p>
-
-                    <a href="{{ route('books.create') }}" class="btn-upload-book">
-
-                        <i class="bi bi-plus-lg"></i>
-                        Upload Book
-
-                    </a>
-
-                </div>
-            @endforelse
-
-        </div>
-
-        {{-- PAGINATION --}}
-        <div class="library-pagination">
-
-            {{ $books->withQueryString()->links('pagination::bootstrap-5') }}
-
-        </div>
-
-    </div>
-
-@endsection
-
-
-@push('styles')
     <style>
-        /* ==============================
-                                           LIBRARY PAGE
-                                        ============================== */
-
-        .library-page {
-            --library-primary: #2563eb;
-            --library-primary-dark: #1d4ed8;
-            --library-text: #1e293b;
-            --library-muted: #64748b;
-            --library-border: #e2e8f0;
-
-            padding: 24px 12px;
+        .lib-wrapper {
+            background-color: #F8FAFC;
+            min-height: calc(100vh - 64px);
         }
 
-        .library-page a {
-            text-decoration: none;
-        }
-
-        /* ==============================
-                                           PAGE HEADER
-                                        ============================== */
-
-        .library-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 20px;
-            margin-bottom: 28px;
-        }
-
-        .library-eyebrow {
-            font-size: 11px;
+        .lib-eyebrow {
+            font-size: 0.68rem;
             font-weight: 700;
-            letter-spacing: 1.8px;
-            color: var(--library-primary);
-            margin-bottom: 7px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: #2563EB;
         }
 
-        .library-header h2 {
-            font-size: 28px;
-            font-weight: 700;
-            color: var(--library-text);
-            margin-bottom: 5px;
-        }
-
-        .library-header p {
-            color: var(--library-muted);
-            font-size: 14px;
-            margin: 0;
-        }
-
-        .btn-upload-book {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 9px;
-            padding: 11px 20px;
-            background: var(--library-primary);
-            color: white;
-            border-radius: 9px;
-            font-size: 14px;
-            font-weight: 600;
-            transition: .2s;
-        }
-
-        .btn-upload-book:hover {
-            color: white;
-            background: var(--library-primary-dark);
-        }
-
-        /* ==============================
-                                           SEARCH & FILTER
-                                        ============================== */
-
-        .library-filter {
-            display: flex;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 12px;
-            padding: 15px;
-            border: 1px solid var(--library-border);
-            background: white;
-            border-radius: 12px;
-            margin-bottom: 25px;
-        }
-
-        .search-wrapper {
-            flex: 2;
-            min-width: 220px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 11px 15px;
-            background: #f8fafc;
-            border: 1px solid var(--library-border);
-            border-radius: 8px;
-        }
-
-        .search-wrapper i {
-            color: #94a3b8;
-            font-size: 16px;
-        }
-
-        .search-wrapper input {
-            width: 100%;
-            border: none;
-            outline: none;
-            background: transparent;
-            font-size: 14px;
-            color: var(--library-text);
-        }
-
-        .filter-wrapper {
-            flex: 1;
-            min-width: 180px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 11px 15px;
-            background: #f8fafc;
-            border: 1px solid var(--library-border);
-            border-radius: 8px;
-        }
-
-        .filter-wrapper i {
-            color: var(--library-muted);
-        }
-
-        .filter-wrapper select {
-            width: 100%;
-            border: none;
-            outline: none;
-            background: transparent;
-            font-size: 14px;
-            color: var(--library-text);
+        .lib-folder-card {
+            border: 1px solid #E2E8F0;
+            border-radius: 1rem;
+            background: #FFFFFF;
+            transition: all 0.18s ease;
             cursor: pointer;
         }
 
-        .search-wrapper:focus-within,
-        .filter-wrapper:focus-within {
-            border-color: var(--library-primary);
+        .lib-folder-card:hover {
+            border-color: #93C5FD;
+            box-shadow: 0 4px 14px -2px rgba(15, 23, 42, 0.05);
         }
 
-        .btn-search {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            background: #1e293b;
-            color: white;
-            border: none;
-            padding: 12px 25px;
-            font-size: 14px;
-            border-radius: 8px;
-            transition: .2s;
+        .lib-folder-card.active {
+            background-color: rgba(239, 246, 255, 0.85);
+            border-color: #3B82F6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
         }
 
-        .btn-search:hover {
-            background: #334155;
-        }
-
-        .btn-reset {
-            display: flex;
-            justify-content: center;
-            align-items: center;
+        .lib-folder-icon {
             width: 44px;
             height: 44px;
-            border: 1px solid var(--library-border);
-            border-radius: 8px;
-            color: var(--library-muted);
-        }
-
-        /* ==============================
-                                           COLLECTION INFORMATION
-                                        ============================== */
-
-        .collection-info {
+            border-radius: 0.75rem;
             display: flex;
-            justify-content: space-between;
             align-items: center;
-            color: var(--library-muted);
-            margin-bottom: 15px;
-            font-size: 13px;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: transform 0.18s ease;
         }
 
-        /* ==============================
-                                           BOOK LIST
-                                        ============================== */
-
-        .book-list {
-            display: flex;
-            flex-direction: column;
-            gap: 18px;
+        .lib-folder-card:hover .lib-folder-icon {
+            transform: scale(1.05);
         }
 
-        .book-item {
-            display: flex;
-            align-items: stretch;
-            gap: 25px;
-            background: #ffffff;
-            border: 1px solid var(--library-border);
-            border-radius: 14px;
-            padding: 22px;
-            transition: border-color .2s, box-shadow .2s;
-        }
-
-        .book-item:hover {
-            border-color: #bfdbfe;
-            box-shadow: 0 7px 25px rgba(37, 99, 235, .06);
-        }
-
-        /* ==============================
-                                           BOOK COVER
-                                        ============================== */
-
-        .book-cover {
-            flex: 0 0 135px;
-            width: 135px;
-            height: 190px;
+        .lib-book-card {
+            border: 1px solid #E2E8F0;
+            border-radius: 1rem;
+            background: #FFFFFF;
+            transition: all 0.2s ease;
             overflow: hidden;
-            background: #f1f5f9;
-            border-radius: 8px;
-            border: 1px solid var(--library-border);
+        }
+
+        .lib-book-card:hover {
+            border-color: #93C5FD;
+            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08);
+            transform: translateY(-2px);
+        }
+
+        .lib-cover-stage {
+            height: 205px;
+            background: linear-gradient(180deg, #F1F5F9 0%, #E2E8F0 100%);
+            position: relative;
             display: flex;
             align-items: center;
             justify-content: center;
+            overflow: hidden;
+            border-bottom: 1px solid #F1F5F9;
         }
 
-        .book-cover img {
-            display: block;
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
+        .lib-book-mockup {
+            width: 126px;
+            height: 164px;
+            border-radius: 3px 10px 10px 3px;
+            box-shadow: 6px 8px 18px -4px rgba(15, 23, 42, 0.24), inset 3px 0 6px rgba(255, 255, 255, 0.25);
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.25s ease;
         }
 
-        .book-cover-empty {
+        .lib-book-card:hover .lib-book-mockup {
+            transform: translateY(-4px) scale(1.03);
+        }
+
+        .book-spine-effect {
+            background: linear-gradient(90deg,
+                    rgba(255, 255, 255, 0.32) 0%,
+                    rgba(0, 0, 0, 0.20) 6%,
+                    rgba(255, 255, 255, 0.14) 10%,
+                    rgba(0, 0, 0, 0) 20%);
+        }
+
+        .pdf-fallback-title {
+            transition: opacity 0.25s ease;
+        }
+
+        .lib-cover-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to top, rgba(15, 23, 42, 0.55) 0%, rgba(15, 23, 42, 0.1) 50%, transparent 100%);
+            opacity: 0;
+            transition: opacity 0.2s ease;
             display: flex;
-            flex-direction: column;
-            align-items: center;
+            align-items: flex-end;
             justify-content: center;
-            gap: 10px;
+            padding-bottom: 14px;
+            z-index: 4;
         }
 
-        .book-cover-empty i {
-            font-size: 45px;
-            color: #ef4444;
+        .lib-book-card:hover .lib-cover-overlay {
+            opacity: 1;
         }
 
-        .book-cover-empty span {
-            font-size: 11px;
-            font-weight: 700;
-            color: #94a3b8;
-            letter-spacing: 2px;
+        .lib-view-toggle {
+            background-color: #F1F5F9;
+            padding: 4px;
+            border-radius: 0.75rem;
+            border: 1px solid #E2E8F0;
         }
 
-        /* ==============================
-                                           BOOK CONTENT
-                                        ============================== */
-
-        .book-content {
-            flex: 1;
-            min-width: 0;
-            display: flex;
-            flex-direction: column;
-        }
-
-        .book-top {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 10px;
-            margin-bottom: 13px;
-        }
-
-        .book-badges {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-        }
-
-        .folder-badge,
-        .protected-badge,
-        .visibility-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 5px 9px;
-            border-radius: 6px;
-            font-size: 11px;
-            font-weight: 600;
-        }
-
-        .folder-badge {
-            background: #eff6ff;
-            color: #2563eb;
-        }
-
-        .protected-badge {
-            background: #fff7df;
-            color: #a16207;
-        }
-
-        .visibility-badge {
-            background: #f1f5f9;
-            color: #64748b;
-        }
-
-        .book-title {
-            font-size: 20px;
-            font-weight: 700;
-            line-height: 1.5;
-            color: var(--library-text);
-            overflow-wrap: anywhere;
-            margin: 0 0 5px;
-        }
-
-        .book-description {
-            font-size: 14px;
-            color: var(--library-muted);
-            overflow-wrap: anywhere;
-            margin-bottom: 15px;
-        }
-
-        .book-metadata {
-            display: flex;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 18px;
-            color: var(--library-muted);
-            font-size: 13px;
-            margin-bottom: 20px;
-        }
-
-        .book-metadata span {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-        }
-
-        .book-metadata i {
-            color: #94a3b8;
-            font-size: 15px;
-        }
-
-        /* ==============================
-                                           BOOK ACTIONS
-                                        ============================== */
-
-        .book-actions {
-            display: flex;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 18px;
-            margin-top: auto;
-            padding-top: 15px;
-            border-top: 1px solid #edf2f7;
-        }
-
-        .action-open {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            padding: 9px 17px;
-            background: var(--library-primary);
-            color: white;
-            border-radius: 8px;
-            font-size: 13px;
-            font-weight: 600;
-            transition: .2s;
-        }
-
-        .action-open:hover {
-            background: var(--library-primary-dark);
-            color: white;
-        }
-
-        .action-link {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            color: var(--library-muted);
-            font-size: 13px;
-            font-weight: 600;
-            transition: .2s;
-        }
-
-        .action-link:hover {
-            color: var(--library-primary);
-        }
-
-        .action-spacer {
-            flex: 1;
-        }
-
-        .delete-form {
-            margin: 0;
-        }
-
-        .action-delete {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            border: none;
+        .lib-view-btn {
+            border: 0;
             background: transparent;
-            color: #dc2626;
-            font-size: 13px;
-            padding: 8px;
-            border-radius: 6px;
-            transition: .2s;
+            color: #64748B;
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 6px 12px;
+            border-radius: 0.55rem;
+            transition: all 0.15s ease;
         }
 
-        .action-delete:hover {
-            background: #fef2f2;
+        .lib-view-btn.active {
+            background: #FFFFFF;
+            color: #0F172A;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
         }
 
-        /* ==============================
-                                           EMPTY STATE
-                                        ============================== */
-
-        .library-empty {
-            text-align: center;
-            padding: 65px 20px;
-            border: 1px dashed #cbd5e1;
-            border-radius: 14px;
-            background: white;
+        .lib-dropzone {
+            border: 2px dashed #CBD5E1;
+            border-radius: 0.85rem;
+            background-color: #F8FAFC;
+            cursor: pointer;
+            transition: all 0.18s ease;
         }
 
-        .empty-icon {
-            width: 80px;
-            height: 80px;
-            margin: 0 auto 20px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: #eff6ff;
-            color: var(--library-primary);
-            border-radius: 50%;
-            font-size: 32px;
+        .lib-dropzone:hover,
+        .lib-dropzone.dragover {
+            border-color: #2563EB;
+            background-color: #EFF6FF;
         }
 
-        .library-empty h5 {
-            font-weight: 700;
-            color: var(--library-text);
-        }
-
-        .library-empty p {
-            color: var(--library-muted);
-            font-size: 14px;
-            margin-bottom: 22px;
-        }
-
-        .library-pagination {
-            margin-top: 25px;
-        }
-
-        /* ==============================
-                                           RESPONSIVE
-                                        ============================== */
-
-        @media (max-width: 768px) {
-
-            .library-page {
-                padding: 15px 0;
-            }
-
-            .library-header h2 {
-                font-size: 24px;
-            }
-
-            .library-filter {
-                flex-direction: column;
-                align-items: stretch;
-            }
-
-            .search-wrapper,
-            .filter-wrapper {
-                min-width: 0;
-                width: 100%;
-            }
-
-            .book-item {
-                gap: 15px;
-                padding: 15px;
-            }
-
-            .book-cover {
-                flex: 0 0 100px;
-                width: 100px;
-                height: 145px;
-            }
-
-            .book-title {
-                font-size: 17px;
-            }
-
-            .book-description {
-                font-size: 12px;
-            }
-
-            .book-metadata {
-                gap: 10px;
-                font-size: 11px;
-            }
-
-            .book-actions {
-                gap: 12px;
-            }
-
-            .action-spacer {
-                display: none;
-            }
-
-        }
-
-        @media (max-width: 480px) {
-
-            .book-item {
-                flex-direction: column;
-            }
-
-            .book-cover {
-                width: 100%;
-                height: 200px;
-                flex: none;
-            }
-
-            .book-actions {
-                justify-content: flex-start;
-            }
-
-            .action-open {
-                width: 100%;
-            }
-
+        .lib-wrapper .btn-primary,
+        .lib-wrapper .btn-primary:hover,
+        .lib-wrapper .btn-primary:focus,
+        .lib-wrapper table a.btn-primary {
+            color: #FFFFFF !important;
         }
     </style>
-@endpush
+
+    <div class="lib-wrapper py-4 px-2 px-md-3">
+        <div class="container-fluid" style="max-width: 1440px;">
+
+            @if (session('success'))
+                <div class="alert alert-success alert-dismissible fade show rounded-3 shadow-sm mb-4" role="alert">
+                    <i class="bi bi-check-circle-fill me-2"></i>{{ session('success') }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            @endif
+
+            @if ($errors->any())
+                <div class="alert alert-danger alert-dismissible fade show rounded-3 shadow-sm mb-4" role="alert">
+                    @foreach ($errors->all() as $error)
+                        <div><i class="bi bi-exclamation-triangle-fill me-2"></i>{{ $error }}</div>
+                    @endforeach
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            @endif
+
+            {{-- 1. PAGE HEADER --}}
+            <div class="d-flex flex-column flex-sm-row align-items-sm-end justify-content-between gap-3 mb-4 pb-1">
+                <div>
+                    <div class="lib-eyebrow d-inline-flex align-items-center gap-2 mb-1">
+                        <span class="rounded-circle bg-primary d-inline-block" style="width: 6px; height: 6px;"></span>
+                        <span>COLLECTION</span>
+                    </div>
+                    <h1 class="h2 fw-bold text-dark mb-1" style="letter-spacing: -0.02em;">Library</h1>
+                    <p class="text-muted small mb-0">Kelola dan atur semua flipbook milikmu.</p>
+                </div>
+
+                <div class="d-flex align-items-center gap-2 align-self-start align-self-sm-auto">
+                    <button type="button"
+                        class="btn btn-white bg-white border rounded-3 px-3 py-2 fw-semibold small text-dark shadow-sm"
+                        data-bs-toggle="modal" data-bs-target="#newFolderModal">
+                        <i class="bi bi-folder-plus text-secondary me-1"></i> + New Folder
+                    </button>
+                    <button type="button" class="btn btn-primary rounded-3 px-3 py-2 fw-semibold small shadow-sm"
+                        data-bs-toggle="modal" data-bs-target="#uploadBookModal">
+                        <i class="bi bi-cloud-arrow-up me-1"></i> + Upload Book
+                    </button>
+                </div>
+            </div>
+
+            {{-- 2. SEKSI FOLDERS --}}
+            <section class="mb-5">
+                <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <span
+                            class="rounded-3 bg-white border d-inline-flex align-items-center justify-content-center text-secondary"
+                            style="width: 28px; height: 28px;">
+                            <i class="bi bi-folder2"></i>
+                        </span>
+                        <h2 class="h6 fw-bold text-dark mb-0">Folders</h2>
+                        <span id="folderCountBadge" class="badge rounded-pill bg-white text-secondary border fw-semibold">
+                            {{ count($foldersPayload) }} folder
+                        </span>
+                    </div>
+
+                    <button type="button"
+                        class="btn btn-sm bg-primary-subtle text-primary border border-primary-subtle fw-semibold rounded-3 px-3"
+                        data-bs-toggle="modal" data-bs-target="#newFolderModal">
+                        <i class="bi bi-plus-lg me-1"></i> New Folder
+                    </button>
+                </div>
+
+                <div id="foldersGrid" class="row g-3"></div>
+            </section>
+
+            {{-- 3. SEKSI LIST BUKU --}}
+            <section>
+                <div class="d-flex align-items-center gap-2 mb-3">
+                    <h2 class="h6 fw-bold text-dark mb-0">List Buku</h2>
+                    <span id="activeFolderLabel"
+                        class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle d-none">
+                        Semua Buku
+                    </span>
+                </div>
+
+                <div class="card border shadow-sm rounded-4 mb-4">
+                    <div class="card-body p-3">
+                        <div
+                            class="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center justify-content-between gap-3">
+                            <div
+                                class="d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center gap-2 flex-grow-1">
+                                <div class="position-relative flex-grow-1" style="min-width: 220px;">
+                                    <i
+                                        class="bi bi-search text-muted position-absolute top-50 start-0 translate-middle-y ms-3"></i>
+                                    <input type="text" id="searchBookInput" value="{{ $searchParam }}"
+                                        placeholder="Cari judul buku..."
+                                        class="form-control bg-light border rounded-3 ps-5 pe-4">
+                                    <button type="button" id="clearSearchBtn"
+                                        class="btn btn-link btn-sm text-muted position-absolute top-50 end-0 translate-middle-y me-1 text-decoration-none {{ empty($searchParam) ? 'd-none' : '' }}"
+                                        title="Hapus pencarian">
+                                        <i class="bi bi-x-lg"></i>
+                                    </button>
+                                </div>
+
+                                <div style="min-width: 190px;">
+                                    <select id="folderSelectFilter"
+                                        class="form-select bg-light border rounded-3 fw-medium text-dark">
+                                        @foreach ($foldersPayload as $f)
+                                            <option value="{{ $f['id'] }}" @selected((string) $selectedFolderParam === (string) $f['id'])>
+                                                {{ $f['id'] === 'all' ? 'Semua folder' : $f['name'] }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+
+                                <div style="min-width: 150px;">
+                                    <select id="sortSelect"
+                                        class="form-select bg-light border rounded-3 fw-medium text-dark">
+                                        <option value="newest">Terbaru</option>
+                                        <option value="az">Judul A-Z</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div
+                                class="d-flex align-items-center justify-content-between justify-content-sm-end gap-3 pt-2 pt-lg-0 border-top border-lg-0">
+                                <span class="small fw-semibold text-muted d-flex align-items-center gap-1">
+                                    <i class="bi bi-book"></i>
+                                    <span id="bookCounterText">{{ count($booksPayload) }} buku</span>
+                                </span>
+
+                                <div class="lib-view-toggle d-inline-flex align-items-center gap-1" role="group"
+                                    aria-label="Tampilan Koleksi">
+                                    <button type="button" id="gridViewBtn"
+                                        class="lib-view-btn active d-inline-flex align-items-center gap-1">
+                                        <i class="bi bi-grid-fill text-primary"></i>
+                                        <span>Grid View</span>
+                                    </button>
+                                    <button type="button" id="listViewBtn"
+                                        class="lib-view-btn d-inline-flex align-items-center gap-1">
+                                        <i class="bi bi-list-ul"></i>
+                                        <span>List View</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="booksContainer"></div>
+
+                @if (isset($books) && $books instanceof \Illuminate\Pagination\AbstractPaginator && $books->hasPages())
+                    <div class="mt-4">
+                        {{ $books->withQueryString()->links('pagination::bootstrap-5') }}
+                    </div>
+                @endif
+            </section>
+
+        </div>
+    </div>
+
+    {{-- MODAL 1: + UPLOAD BOOK --}}
+    <div class="modal fade" id="uploadBookModal" tabindex="-1" aria-labelledby="uploadBookModalLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+                <div class="modal-header border-bottom px-4 py-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <span
+                            class="rounded-3 bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center"
+                            style="width: 36px; height: 36px;">
+                            <i class="bi bi-cloud-arrow-up fs-5"></i>
+                        </span>
+                        <div>
+                            <h5 class="modal-title fw-bold fs-6 mb-0" id="uploadBookModalLabel">Upload Book</h5>
+                            <small class="text-muted">Unggah file PDF untuk dikonversi menjadi flipbook</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <form action="{{ $routeBookStore }}" method="POST" enctype="multipart/form-data">
+                    @csrf
+                    <div class="modal-body p-4">
+                        <div id="pdfDropzone" class="lib-dropzone p-4 text-center mb-3">
+                            <input type="file" id="pdfFileInput" name="pdf_file" accept=".pdf,application/pdf"
+                                class="d-none" required>
+                            <div class="rounded-3 bg-white border shadow-sm d-inline-flex align-items-center justify-content-center text-primary mb-2"
+                                style="width: 44px; height: 44px;">
+                                <i class="bi bi-file-earmark-arrow-up fs-4"></i>
+                            </div>
+                            <p id="pdfFileNameLabel" class="fw-semibold text-dark small mb-1">
+                                Klik untuk memilih file PDF atau seret ke area ini
+                            </p>
+                            <p class="text-muted mb-0" style="font-size: 0.75rem;">Mendukung format .PDF</p>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="bookTitleInput" class="form-label small fw-semibold">Judul Flipbook <span
+                                    class="text-danger">*</span></label>
+                            <input type="text" id="bookTitleInput" name="title" class="form-control rounded-3"
+                                placeholder="Masukkan judul buku..." required>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-12 col-sm-6">
+                                <label for="bookFolderSelect" class="form-label small fw-semibold">Simpan ke
+                                    Folder</label>
+                                <select id="bookFolderSelect" name="folder_id" class="form-select rounded-3">
+                                    <option value="">Tanpa Folder</option>
+                                    @foreach ($folderItems as $f)
+                                        <option value="{{ $f->id }}">{{ $f->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-12 col-sm-6">
+                                <label for="bookPasswordInput" class="form-label small fw-semibold">Password Buku
+                                    (Opsional)</label>
+                                <input type="text" id="bookPasswordInput" name="password"
+                                    class="form-control rounded-3" placeholder="Kosongkan jika tanpa password">
+                            </div>
+                        </div>
+
+                        <div class="mb-0">
+                            <label for="bookDescInput" class="form-label small fw-semibold">Deskripsi (Opsional)</label>
+                            <textarea id="bookDescInput" name="description" rows="2" class="form-control rounded-3"
+                                placeholder="Keterangan singkat materi buku..."></textarea>
+                        </div>
+                    </div>
+
+                    <div class="modal-footer border-top px-4 py-3">
+                        <button type="button" class="btn btn-light rounded-3 fw-semibold"
+                            data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary rounded-3 fw-semibold px-4">
+                            <i class="bi bi-check-lg me-1"></i> Upload &amp; Simpan
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    {{-- MODAL 2: + NEW FOLDER --}}
+    <div class="modal fade" id="newFolderModal" tabindex="-1" aria-labelledby="newFolderModalLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sm" style="max-width: 420px;">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+                <div class="modal-header border-bottom px-4 py-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <span
+                            class="rounded-3 bg-warning-subtle text-warning-emphasis d-inline-flex align-items-center justify-content-center"
+                            style="width: 36px; height: 36px;">
+                            <i class="bi bi-folder-plus fs-5"></i>
+                        </span>
+                        <div>
+                            <h5 class="modal-title fw-bold fs-6 mb-0" id="newFolderModalLabel">Buat Folder Baru</h5>
+                            <small class="text-muted">Kelompokkan koleksi flipbook</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <form action="{{ $routeFolderStore }}" method="POST">
+                    @csrf
+                    <div class="modal-body p-4">
+                        <label for="folderNameInput" class="form-label small fw-semibold">Nama Folder <span
+                                class="text-danger">*</span></label>
+                        <input type="text" id="folderNameInput" name="name" class="form-control rounded-3"
+                            placeholder="Contoh: Bahasa Mandarin HSK 1" required>
+                    </div>
+                    <div class="modal-footer border-top px-4 py-3">
+                        <button type="button" class="btn btn-light rounded-3 fw-semibold"
+                            data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary rounded-3 fw-semibold px-4">
+                            <i class="bi bi-folder-plus me-1"></i> Buat Folder
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <form id="deleteBookForm" method="POST" class="d-none">
+        @csrf
+        @method('DELETE')
+    </form>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script>
+        if (window.pdfjsLib) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc =
+                'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+
+        const pdfCoverCache = new Map();
+
+        async function renderPdfCovers() {
+            if (!window.pdfjsLib) return;
+
+            const canvases = document.querySelectorAll('canvas.pdf-cover-canvas');
+            for (const canvas of canvases) {
+                const url = canvas.dataset.pdfUrl;
+                if (!url) continue;
+
+                try {
+                    let dataUrl = pdfCoverCache.get(url);
+
+                    if (!dataUrl) {
+                        const loadingTask = pdfjsLib.getDocument({
+                            url,
+                            withCredentials: true
+                        });
+                        const pdf = await loadingTask.promise;
+                        const page = await pdf.getPage(1);
+
+                        const unscaledViewport = page.getViewport({
+                            scale: 1
+                        });
+                        const scale = 260 / unscaledViewport.width;
+                        const viewport = page.getViewport({
+                            scale
+                        });
+
+                        const offscreen = document.createElement('canvas');
+                        offscreen.width = viewport.width;
+                        offscreen.height = viewport.height;
+
+                        await page.render({
+                            canvasContext: offscreen.getContext('2d'),
+                            viewport: viewport
+                        }).promise;
+
+                        dataUrl = offscreen.toDataURL('image/jpeg', 0.85);
+                        pdfCoverCache.set(url, dataUrl);
+                    }
+
+                    const img = new Image();
+                    img.onload = () => {
+                        canvas.width = img.width;
+                        canvas.height = img.height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0);
+
+                        const fallbackTitle = canvas.parentElement?.querySelector('.pdf-fallback-title');
+                        if (fallbackTitle) {
+                            fallbackTitle.style.opacity = '0';
+                        }
+                    };
+                    img.src = dataUrl;
+                } catch (err) {
+                    console.warn('Gagal render cover PDF:', url, err);
+                }
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const foldersData = @json($foldersPayload);
+            const booksData = @json($booksPayload);
+
+            let activeFolderId = @json((string) $selectedFolderParam);
+            let searchKeyword = @json((string) $searchParam);
+            let sortBy = 'newest';
+            let viewMode = 'grid';
+
+            const folderThemes = {
+                amber: {
+                    bg: 'bg-warning-subtle border-warning-subtle',
+                    text: 'text-warning-emphasis'
+                },
+                emerald: {
+                    bg: 'bg-success-subtle border-success-subtle',
+                    text: 'text-success'
+                },
+                indigo: {
+                    bg: 'bg-primary-subtle border-primary-subtle',
+                    text: 'text-primary'
+                },
+                purple: {
+                    bg: 'bg-info-subtle border-info-subtle',
+                    text: 'text-info-emphasis'
+                },
+                rose: {
+                    bg: 'bg-danger-subtle border-danger-subtle',
+                    text: 'text-danger'
+                },
+            };
+
+            const coverGradients = [
+                'linear-gradient(135deg, #2563EB 0%, #1E1B4B 100%)',
+                'linear-gradient(135deg, #059669 0%, #064E3B 100%)',
+                'linear-gradient(135deg, #4F46E5 0%, #312E81 100%)',
+                'linear-gradient(135deg, #0284C7 0%, #0F172A 100%)',
+                'linear-gradient(135deg, #D97706 0%, #78350F 100%)',
+            ];
+
+            function escapeHtml(str) {
+                return String(str ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            }
+
+            function renderFolders() {
+                const grid = document.getElementById('foldersGrid');
+                const folderSelectFilter = document.getElementById('folderSelectFilter');
+                const activeLabel = document.getElementById('activeFolderLabel');
+
+                grid.innerHTML = foldersData.map((folder) => {
+                    const isSelected = String(activeFolderId) === String(folder.id);
+                    const count = folder.id === 'all' ?
+                        booksData.length :
+                        booksData.filter((b) => String(b.folderId) === String(folder.id)).length;
+
+                    const theme = folderThemes[folder.color] || folderThemes.amber;
+
+                    return `
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <div data-folder-id="${escapeHtml(folder.id)}" class="lib-folder-card ${isSelected ? 'active' : ''} p-3 d-flex align-items-center gap-3 h-100">
+                        <div class="lib-folder-icon border ${theme.bg} ${theme.text}">
+                            <i class="bi bi-folder-fill fs-5"></i>
+                        </div>
+                        <div class="min-w-0 flex-grow-1">
+                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                <p class="fw-bold small ${isSelected ? 'text-primary' : 'text-dark'} text-truncate mb-0">
+                                    ${escapeHtml(folder.name)}
+                                </p>
+                                ${isSelected ? '<span class="rounded-circle bg-primary flex-shrink-0" style="width: 7px; height: 7px;"></span>' : ''}
+                            </div>
+                            <p class="small ${isSelected ? 'text-primary' : 'text-muted'} mb-0 mt-1" style="font-size: 0.78rem;">
+                                ${count} flipbook
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            `;
+                }).join('');
+
+                grid.querySelectorAll('.lib-folder-card').forEach((card) => {
+                    card.addEventListener('click', () => {
+                        selectFolder(card.dataset.folderId);
+                    });
+                });
+
+                if (folderSelectFilter) {
+                    folderSelectFilter.value = activeFolderId;
+                }
+
+                const activeFolderObj = foldersData.find((f) => String(f.id) === String(activeFolderId));
+                if (activeFolderObj && activeFolderId !== 'all') {
+                    activeLabel.textContent = activeFolderObj.name;
+                    activeLabel.classList.remove('d-none');
+                } else {
+                    activeLabel.classList.add('d-none');
+                }
+            }
+
+            function renderBooks() {
+                const container = document.getElementById('booksContainer');
+
+                let filtered = booksData.filter((book) => {
+                    const matchFolder = activeFolderId === 'all' || String(book.folderId) === String(
+                        activeFolderId);
+                    const kw = searchKeyword.toLowerCase();
+                    const matchSearch = !kw ||
+                        book.title.toLowerCase().includes(kw) ||
+                        book.description.toLowerCase().includes(kw);
+                    return matchFolder && matchSearch;
+                });
+
+                if (sortBy === 'az') {
+                    filtered.sort((a, b) => a.title.localeCompare(b.title));
+                } else {
+                    filtered.sort((a, b) => b.timestamp - a.timestamp);
+                }
+
+                document.getElementById('bookCounterText').textContent = `${filtered.length} buku`;
+
+                if (filtered.length === 0) {
+                    const isFiltered = booksData.length > 0 && (searchKeyword !== '' || activeFolderId !== 'all');
+                    container.innerHTML = `
+                <div class="bg-white rounded-4 border border-2 border-dashed py-5 px-4 text-center">
+                    <div class="rounded-4 bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center mb-3" style="width: 64px; height: 64px;">
+                        <i class="bi bi-book fs-2"></i>
+                    </div>
+                    <h3 class="h5 fw-bold text-dark">${isFiltered ? 'Tidak ada buku yang cocok' : 'Belum ada buku'}</h3>
+                    <p class="text-muted small mx-auto mb-4" style="max-width: 420px;">
+                        ${isFiltered
+                            ? 'Coba ubah kata kunci pencarian atau pilih folder lain untuk melihat koleksi buku.'
+                            : 'Upload PDF untuk mulai membuat koleksi flipbook milikmu.'}
+                    </p>
+                    <div class="d-flex flex-wrap justify-content-center gap-2">
+                        ${isFiltered
+                            ? '<button type="button" id="btnResetFilters" class="btn btn-light border rounded-3 fw-semibold px-3">Reset Filter</button>'
+                            : ''}
+                        <button type="button" class="btn btn-primary rounded-3 fw-semibold px-4" data-bs-toggle="modal" data-bs-target="#uploadBookModal">
+                            <i class="bi bi-plus-lg me-1"></i> Upload Book
+                        </button>
+                    </div>
+                </div>
+            `;
+
+                    document.getElementById('btnResetFilters')?.addEventListener('click', () => {
+                        activeFolderId = 'all';
+                        searchKeyword = '';
+                        document.getElementById('searchBookInput').value = '';
+                        document.getElementById('clearSearchBtn').classList.add('d-none');
+                        renderFolders();
+                        renderBooks();
+                    });
+                    return;
+                }
+
+                if (viewMode === 'grid') {
+                    container.innerHTML = `
+                <div class="row g-4">
+                    ${filtered.map((book, index) => {
+                        const folderObj = foldersData.find((f) => String(f.id) === String(book.folderId));
+                        const folderName = folderObj && folderObj.id !== 'all' ? folderObj.name : 'Umum';
+                        const gradient = coverGradients[index % coverGradients.length];
+
+                        return `
+                                <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
+                                    <div class="lib-book-card h-100 d-flex flex-column">
+                                        <div class="lib-cover-stage p-4">
+                                            <span class="badge bg-white text-dark border shadow-sm position-absolute top-0 start-0 m-3" style="z-index: 3; font-size: 0.7rem;">
+                                                <i class="bi bi-folder2 text-primary me-1"></i>${escapeHtml(folderName)}
+                                            </span>
+
+                                            <span class="badge bg-white text-secondary border position-absolute top-0 end-0 m-3" style="z-index: 3; font-size: 0.68rem;">
+                                                <i class="bi bi-lock-fill me-1"></i>${book.isPrivate ? 'Private' : 'Public'}
+                                            </span>
+
+                                            <div class="lib-book-mockup text-white d-flex flex-column justify-content-between" style="background: ${gradient};">
+                                                ${book.pdfUrl && !book.hasPassword
+                                                    ? `<canvas data-pdf-url="${escapeHtml(book.pdfUrl)}" class="pdf-cover-canvas position-absolute top-0 start-0 w-100 h-100" style="object-fit: cover; z-index: 0;"></canvas>`
+                                                    : ''}
+
+                                                <div class="position-absolute top-0 start-0 w-100 h-100" style="background: linear-gradient(180deg, rgba(15,23,42,0.48) 0%, rgba(15,23,42,0.04) 38%, rgba(15,23,42,0.04) 65%, rgba(15,23,42,0.58) 100%); z-index: 1; pointer-events: none;"></div>
+
+                                                <div class="book-spine-effect position-absolute top-0 start-0 w-100 h-100" style="z-index: 2; pointer-events: none;"></div>
+
+                                                <div class="position-relative d-flex align-items-center justify-content-between" style="z-index: 3; padding: 10px 11px;">
+                                                    <span class="badge bg-dark bg-opacity-50 text-white border border-white border-opacity-25" style="font-size: 0.58rem; backdrop-filter: blur(2px);">WRM</span>
+                                                    <span class="badge bg-dark bg-opacity-50 text-white" style="font-size: 0.6rem; backdrop-filter: blur(2px);">${book.pages} hal</span>
+                                                </div>
+
+                                                <div class="pdf-fallback-title position-relative my-auto" style="z-index: 3; padding: 0 11px;">
+                                                    <p class="fw-bold mb-0" style="font-size: 0.75rem; line-height: 1.3; text-shadow: 0 1px 3px rgba(0,0,0,0.6); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">
+                                                        ${escapeHtml(book.title)}
+                                                    </p>
+                                                </div>
+
+                                                <div class="position-relative d-flex justify-content-between text-uppercase fw-semibold" style="z-index: 3; padding: 7px 11px; font-size: 0.56rem; letter-spacing: 0.04em; opacity: 0.92;">
+                                                    <span>Flipbook</span>
+                                                    <span>PDF</span>
+                                                </div>
+                                            </div>
+
+                                            <div class="lib-cover-overlay">
+                                                <a href="${escapeHtml(book.openUrl)}" class="btn btn-primary btn-sm rounded-3 fw-semibold text-white">
+        <i class="bi bi-book me-1"></i> Open Book
+    </a>
+                                            </div>
+                                        </div>
+
+                                        <div class="p-3 d-flex flex-column justify-content-between flex-grow-1">
+                                            <div class="mb-3">
+                                                <a href="${escapeHtml(book.openUrl)}" class="text-decoration-none text-dark fw-bold d-block mb-1" style="font-size: 0.92rem; line-height: 1.35;">
+                                                    ${escapeHtml(book.title)}
+                                                </a>
+                                                <p class="text-muted small mb-0 text-truncate">${escapeHtml(book.description)}</p>
+                                            </div>
+
+                                            <div>
+                                                <div class="d-flex align-items-center justify-content-between text-muted border-top pt-2 mb-2" style="font-size: 0.75rem;">
+                                                    <span><i class="bi bi-file-earmark-text me-1"></i>${book.pages} halaman</span>
+                                                    <span><i class="bi bi-calendar3 me-1"></i>${escapeHtml(book.uploadedAt)}</span>
+                                                    <span>${escapeHtml(book.size)}</span>
+                                                </div>
+
+                                                <div class="d-flex align-items-center justify-content-between gap-2 pt-1">
+                                                    <a href="${escapeHtml(book.openUrl)}" class="btn btn-primary btn-sm rounded-3 fw-semibold flex-grow-1">
+                                                        <i class="bi bi-book me-1"></i> Open Book
+                                                    </a>
+                                                    ${book.deleteUrl
+                                                        ? `<button type="button" data-delete-url="${escapeHtml(book.deleteUrl)}" data-book-title="${escapeHtml(book.title)}" class="btn btn-outline-danger btn-sm rounded-3 btn-delete-book" title="Hapus buku">
+                                                           <i class="bi bi-trash"></i>
+                                                       </button>`
+                                                        : ''}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+                    }).join('')}
+                </div>
+            `;
+                } else {
+                    container.innerHTML = `
+                <div class="card border shadow-sm rounded-4 overflow-hidden">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light text-uppercase small text-muted">
+                                <tr>
+                                    <th class="ps-4 py-3">Judul Flipbook</th>
+                                    <th class="py-3">Folder</th>
+                                    <th class="py-3 text-end">Halaman</th>
+                                    <th class="py-3 text-end">Ukuran</th>
+                                    <th class="py-3">Diunggah</th>
+                                    <th class="pe-4 py-3 text-end">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${filtered.map((book, index) => {
+                                    const folderObj = foldersData.find((f) => String(f.id) === String(book.folderId));
+                                    const folderName = folderObj && folderObj.id !== 'all' ? folderObj.name : 'Umum';
+                                    const gradient = coverGradients[index % coverGradients.length];
+
+                                    return `
+                                            <tr>
+                                                <td class="ps-4 py-3">
+                                                    <div class="d-flex align-items-center gap-3">
+                                                        <div class="position-relative rounded-2 text-white fw-bold d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm overflow-hidden" style="width: 36px; height: 48px; font-size: 0.65rem; background: ${gradient};">
+                                                            ${book.pdfUrl && !book.hasPassword
+                                                                ? `<canvas data-pdf-url="${escapeHtml(book.pdfUrl)}" class="pdf-cover-canvas position-absolute top-0 start-0 w-100 h-100" style="object-fit: cover; z-index: 0;"></canvas>`
+                                                                : ''}
+                                                            <div class="book-spine-effect position-absolute top-0 start-0 w-100 h-100" style="z-index: 1; pointer-events: none;"></div>
+                                                            <span class="pdf-fallback-title position-relative" style="z-index: 2;">PDF</span>
+                                                        </div>
+                                                        <div>
+                                                            <a href="${escapeHtml(book.openUrl)}" class="fw-bold text-dark text-decoration-none d-block">
+                                                                ${escapeHtml(book.title)}
+                                                            </a>
+                                                            <small class="text-muted">${escapeHtml(book.description)}</small>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td class="py-3">
+                                                    <span class="badge bg-light text-dark border">
+                                                        <i class="bi bi-folder2 text-primary me-1"></i>${escapeHtml(folderName)}
+                                                    </span>
+                                                </td>
+                                                <td class="py-3 text-end fw-medium">${book.pages} hal</td>
+                                                <td class="py-3 text-end text-muted small">${escapeHtml(book.size)}</td>
+                                                <td class="py-3 text-muted small">${escapeHtml(book.uploadedAt)}</td>
+                                                <td class="pe-4 py-3 text-end">
+                                                    <div class="d-inline-flex align-items-center gap-2">
+                                                        <a href="${escapeHtml(book.openUrl)}" class="btn btn-primary btn-sm rounded-3 fw-semibold">
+                                                            <i class="bi bi-book me-1"></i> Open Book
+                                                        </a>
+                                                        ${book.deleteUrl
+                                                            ? `<button type="button" data-delete-url="${escapeHtml(book.deleteUrl)}" data-book-title="${escapeHtml(book.title)}" class="btn btn-outline-danger btn-sm rounded-3 btn-delete-book">
+                                                               <i class="bi bi-trash"></i>
+                                                           </button>`
+                                                            : ''}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+                }
+
+                container.querySelectorAll('.btn-delete-book').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        const title = btn.dataset.bookTitle;
+                        if (confirm(
+                                `Hapus buku "${title}" beserta seluruh halaman dan assignment terkait?`
+                                )) {
+                            const form = document.getElementById('deleteBookForm');
+                            form.action = btn.dataset.deleteUrl;
+                            form.submit();
+                        }
+                    });
+                });
+
+                renderPdfCovers();
+            }
+
+            function selectFolder(folderId) {
+                activeFolderId = folderId;
+                renderFolders();
+                renderBooks();
+            }
+
+            renderFolders();
+            renderBooks();
+
+            const searchInput = document.getElementById('searchBookInput');
+            const clearSearchBtn = document.getElementById('clearSearchBtn');
+            searchInput?.addEventListener('input', (e) => {
+                searchKeyword = e.target.value.trim();
+                if (searchKeyword.length > 0) {
+                    clearSearchBtn.classList.remove('d-none');
+                } else {
+                    clearSearchBtn.classList.add('d-none');
+                }
+                renderBooks();
+            });
+
+            clearSearchBtn?.addEventListener('click', () => {
+                searchKeyword = '';
+                searchInput.value = '';
+                clearSearchBtn.classList.add('d-none');
+                renderBooks();
+            });
+
+            document.getElementById('folderSelectFilter')?.addEventListener('change', (e) => {
+                selectFolder(e.target.value);
+            });
+
+            document.getElementById('sortSelect')?.addEventListener('change', (e) => {
+                sortBy = e.target.value;
+                renderBooks();
+            });
+
+            const gridViewBtn = document.getElementById('gridViewBtn');
+            const listViewBtn = document.getElementById('listViewBtn');
+            gridViewBtn?.addEventListener('click', () => {
+                viewMode = 'grid';
+                gridViewBtn.classList.add('active');
+                listViewBtn.classList.remove('active');
+                renderBooks();
+            });
+            listViewBtn?.addEventListener('click', () => {
+                viewMode = 'list';
+                listViewBtn.classList.add('active');
+                gridViewBtn.classList.remove('active');
+                renderBooks();
+            });
+
+            const dropzone = document.getElementById('pdfDropzone');
+            const pdfInput = document.getElementById('pdfFileInput');
+            const pdfLabel = document.getElementById('pdfFileNameLabel');
+            const titleInput = document.getElementById('bookTitleInput');
+
+            if (dropzone && pdfInput) {
+                dropzone.addEventListener('click', () => pdfInput.click());
+
+                pdfInput.addEventListener('change', (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    pdfLabel.innerHTML = `<span class="text-primary">${escapeHtml(file.name)}</span>`;
+                    if (!titleInput.value.trim()) {
+                        titleInput.value = file.name.replace(/\.pdf$/i, '').replace(/[-_]/g, ' ');
+                    }
+                });
+
+                ['dragenter', 'dragover'].forEach((evt) => {
+                    dropzone.addEventListener(evt, (e) => {
+                        e.preventDefault();
+                        dropzone.classList.add('dragover');
+                    });
+                });
+
+                ['dragleave', 'drop'].forEach((evt) => {
+                    dropzone.addEventListener(evt, (e) => {
+                        e.preventDefault();
+                        dropzone.classList.remove('dragover');
+                    });
+                });
+
+                dropzone.addEventListener('drop', (e) => {
+                    const files = e.dataTransfer?.files;
+                    if (files && files.length > 0) {
+                        pdfInput.files = files;
+                        pdfInput.dispatchEvent(new Event('change'));
+                    }
+                });
+            }
+        });
+    </script>
+@endsection
