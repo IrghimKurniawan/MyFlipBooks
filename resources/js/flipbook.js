@@ -11,6 +11,12 @@ document.addEventListener('DOMContentLoaded', async function () {
 
     const reader = document.getElementById('bookReader');
     if (!reader) return;
+    if (reader.dataset.workerUrl) {
+
+        pdfjsLib.GlobalWorkerOptions.workerSrc =
+            reader.dataset.workerUrl;
+
+    }
     const audioHotspots = createAudioHotspotManager(reader);
     const videoHotspots = createVideoHotspotManager(
         reader,
@@ -788,7 +794,15 @@ document.addEventListener('DOMContentLoaded', async function () {
 
 
     try {
-        const pdf = await pdfjsLib.getDocument(pdfUrl).promise;
+        const pdf = await pdfjsLib.getDocument({
+
+            url: pdfUrl,
+
+            isEvalSupported: false,
+
+            enableXfa: false
+
+        }).promise;
 
         totalPages.textContent = pdf.numPages + ' halaman';
 

@@ -10,25 +10,113 @@ use Illuminate\Support\Facades\Storage;
 
 class LearningBookController extends Controller
 {
-    public function __construct(private BookAssignmentAccess $access) {}
+    public function __construct(private BookAssignmentAccess $access)
+    {
+    }
 
     public function index(Request $request)
     {
         $data = $request->validate(['search' => 'nullable|string|max:255']);
         $books = $this->access->books($request->user())
-            ->when(!empty($data['search']), fn ($q) => $q->where('title', 'like', '%' . $data['search'] . '%'))
+            ->when(!empty($data['search']), fn($q) => $q->where('title', 'like', '%' . $data['search'] . '%'))
             ->latest()->paginate(12)->withQueryString();
         return view('learning-books.index', compact('books'));
     }
 
     public function show(Request $request, Book $book)
     {
-        $this->access->authorizeRead($request->user(), $book);
+        $user = $request->user();
+
+        // Validasi assignment dan masa akses buku
+        $this->access->authorizeRead($user, $book);
+
+        // Validasi password buku
         if (!$this->unlocked($request, $book)) {
-            return response()->view('learning-books.unlock', compact('book'), 200, $this->headers());
+
+            return response()->view(
+                'learning-books.unlock',
+                compact('book'),
+                200,
+                $this->headers()
+            );
+
         }
-        $book->load(['audioHotspots', 'videoHotspots']);
-        return response()->view('learning-books.reader', compact('book'), 200, $this->headers());
+
+        $book->load([
+            'audioHotspots',
+            'videoHotspots'
+        ]);
+
+        // ============================
+        // TEACHING MODE
+        // ============================
+
+        if ($user->role === 'pengajar') {
+
+            $audioData = $book->audioHotspots
+                ->map(function ($audio) use ($book) {
+
+                    return [
+                        'id' => $audio->id,
+                        'page' => $audio->page_number,
+                        'title' => $audio->title ?? 'Audio',
+                        'x' => $audio->position_x,
+                        'y' => $audio->position_y,
+                        'loop' => (bool) $audio->loop,
+
+                        'url' => route('learning.books.audio', [
+                            'book' => $book->id,
+                            'hotspot' => $audio->id,
+                        ], false),
+                    ];
+
+                })->values();
+
+            $videoData = $book->videoHotspots
+
+                ->filter(fn($video) => !empty($video->video_path))
+
+                ->map(function ($video) use ($book) {
+
+                    return [
+                        'id' => $video->id,
+                        'page' => $video->page_number,
+                        'title' => $video->title ?? 'Video',
+                        'x' => $video->position_x,
+                        'y' => $video->position_y,
+                        'size' => $video->size,
+
+                        'url' => route('learning.books.video', [
+                            'book' => $book->id,
+                            'hotspot' => $video->id,
+                        ], false),
+                    ];
+
+                })->values();
+
+            return response()->view(
+                'learning-books.teacher-reader',
+                compact(
+                    'book',
+                    'audioData',
+                    'videoData'
+                ),
+                200,
+                $this->headers()
+            );
+
+        }
+
+        // ============================
+        // READER BIASA
+        // ============================
+
+        return response()->view(
+            'learning-books.reader',
+            compact('book'),
+            200,
+            $this->headers()
+        );
     }
 
     public function unlock(Request $request, Book $book)
@@ -68,8 +156,11 @@ class LearningBookController extends Controller
     {
         $this->authorizeFile($request, $book);
         abort_unless($book->allow_download, 403, 'Download dinonaktifkan.');
-        return response()->download($this->localPath($book->original_file_path),
-            'book-' . $book->id . '.pdf', $this->headers() + ['Content-Type' => 'application/pdf']);
+        return response()->download(
+            $this->localPath($book->original_file_path),
+            'book-' . $book->id . '.pdf',
+            $this->headers() + ['Content-Type' => 'application/pdf']
+        );
     }
 
     private function key(Book $book): string
@@ -84,7 +175,8 @@ class LearningBookController extends Controller
 
     private function unlocked(Request $request, Book $book): bool
     {
-        if (!$book->password) return true;
+        if (!$book->password)
+            return true;
         $saved = $request->session()->get($this->key($book));
         return is_string($saved) && hash_equals($this->fingerprint($request, $book), $saved);
     }
@@ -115,7 +207,8 @@ class LearningBookController extends Controller
     private function inlineFile(?string $path, string $mime)
     {
         return response()->file($this->localPath($path), $this->headers() + [
-            'Content-Type' => $mime, 'Content-Disposition' => 'inline',
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'inline',
         ]);
     }
 }

@@ -1,0 +1,371 @@
+/* ============================
+   TEACHING READER
+============================ */
+
+.teacher-reader {
+    width: 100%;
+    min-width: 0;
+    color: #1e293b;
+}
+
+.teacher-reader [hidden] {
+    display: none !important;
+}
+
+
+/* HEADER */
+
+.tr-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.tr-header h3 {
+    font-size: 24px;
+    font-weight: 700;
+    margin: 8px 0 5px;
+}
+
+.tr-header p {
+    color: #64748b;
+    font-size: 14px;
+    margin: 0;
+}
+
+.tr-mode-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #4338ca;
+    background: #eef2ff;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+
+/* TOOLBAR */
+
+.tr-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px 12px 0 0;
+}
+
+.tr-tool-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding-right: 12px;
+    border-right: 1px solid #e2e8f0;
+}
+
+.tr-toolbar .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+
+/* DRAWING SETTINGS */
+
+.tr-settings {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 14px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-top: none;
+}
+
+.tr-setting {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+}
+
+.tr-setting label {
+    white-space: nowrap;
+    font-weight: 500;
+}
+
+.tr-setting .form-select {
+    width: 150px;
+}
+
+.tr-brush-size {
+    width: 100px;
+    margin: 0;
+}
+
+.tr-status {
+    padding: 6px 12px;
+    background: #eef2ff;
+    color: #4338ca;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+
+/* BOOK STAGE */
+
+.teacher-reader .reader-stage {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 500px;
+    padding: 24px;
+    overflow: hidden;
+    background: #dbe2ea;
+}
+
+.teacher-reader #bookContainer {
+    position: relative;
+    flex-shrink: 0;
+    z-index: 2;
+    max-width: 100%;
+    margin: auto;
+}
+
+.teacher-reader .flipbook-page {
+    overflow: hidden;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+}
+
+.teacher-reader .flipbook-page>canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+
+/* PAGE ANNOTATION */
+
+.teacher-reader .annotation-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 10;
+    pointer-events: none;
+}
+
+.teacher-reader .annotation-canvas.drawing-active {
+    pointer-events: auto;
+    touch-action: none;
+    cursor: crosshair;
+}
+
+
+/* OUTSIDE BOOK ANNOTATION */
+
+.teacher-reader .stage-annotation-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    pointer-events: none;
+}
+
+.teacher-reader .stage-annotation-canvas.drawing-active {
+    pointer-events: auto;
+    touch-action: none;
+    cursor: crosshair;
+}
+
+
+/* AUDIO HOTSPOT */
+
+.teacher-reader .audio-hotspot {
+    position: absolute;
+    z-index: 5;
+    transform: translate(-50%, -50%);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 38px;
+    height: 38px;
+    background: #2563eb;
+    color: #ffffff;
+    border: 2px solid #ffffff;
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 2px 8px #00000030;
+    touch-action: none;
+}
+
+.teacher-reader .audio-hotspot:hover {
+    background: #1d4ed8;
+}
+
+.teacher-reader .audio-is-playing {
+    background: #16a34a;
+}
+
+
+/* VIDEO HOTSPOT */
+
+.teacher-reader .video-hotspot {
+    position: absolute;
+    z-index: 5;
+    transform: translate(-50%, -50%);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: var(--video-size, 42px);
+    height: var(--video-size, 42px);
+    background: #dc2626;
+    color: #ffffff;
+    border: 2px solid #ffffff;
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 2px 8px #00000030;
+    touch-action: none;
+}
+
+.teacher-reader .video-hotspot:hover {
+    background: #b91c1c;
+}
+
+.teacher-reader .annotation-drawing .audio-hotspot,
+.teacher-reader .annotation-drawing .video-hotspot {
+    pointer-events: none;
+}
+
+
+/* LOADING */
+
+.tr-loading {
+    position: relative;
+    z-index: 3;
+    text-align: center;
+    padding: 45px 20px;
+}
+
+.teacher-reader #errorMessage {
+    position: relative;
+    z-index: 3;
+}
+
+
+/* PAGE NAVIGATION */
+
+.tr-navigation {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 24px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 0 0 12px 12px;
+    padding: 16px;
+}
+
+
+/* AUDIO PLAYER */
+
+.tr-audio-player {
+    margin-top: 15px;
+    padding: 16px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+
+/* VIDEO PLAYER */
+
+.tr-video-player {
+    background: #0f172a;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 12px;
+}
+
+.teacher-reader .book-video-player {
+    width: 100%;
+    max-height: 70vh;
+    object-fit: contain;
+}
+
+
+/* INFORMATION */
+
+.tr-information {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    margin-top: 16px;
+    border-radius: 8px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 13px;
+}
+
+
+/* FULLSCREEN */
+
+.teacher-reader:fullscreen {
+    background: #f8fafc;
+    padding: 16px;
+    overflow: auto;
+}
+
+.teacher-reader:fullscreen .reader-stage {
+    min-height: 65vh;
+}
+
+
+/* RESPONSIVE */
+
+@media (max-width: 768px) {
+
+    .tr-toolbar {
+        gap: 8px;
+    }
+
+    .tr-tool-group {
+        border-right: none;
+        padding-right: 0;
+    }
+
+    .tr-settings {
+        gap: 14px;
+    }
+
+    .teacher-reader .reader-stage {
+        min-height: 350px;
+        padding: 8px;
+    }
+
+    .tr-navigation {
+        gap: 12px;
+    }
+
+    .tr-header h3 {
+        font-size: 20px;
+    }
+
+}

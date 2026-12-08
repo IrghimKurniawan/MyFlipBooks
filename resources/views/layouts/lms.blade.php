@@ -527,23 +527,27 @@
 
                         </span>
 
-                        @if (in_array($role, ['wrm', 'aa', 'pengajar'], true))
+                        {{-- ASSIGN BUKU KHUSUS PENGAJAR --}}
+
+                        @if ($role === 'pengajar')
                             <a href="{{ route('book-assignments.index', [], false) }}"
                                 class="menu-link {{ request()->routeIs('book-assignments.*') ? 'active' : '' }}">
 
-                                <i class="bi bi-book-half"></i>
+                                <i class="bi bi-bookmark-plus"></i>
 
-                                Assign Buku
+                                <span>Assign Buku</span>
 
                             </a>
                         @endif
+                        {{-- BUKU PEMBELAJARAN --}}
+
                         @if (in_array($role, ['aa', 'pengajar', 'murid'], true))
                             <a href="{{ route('learning.books.index', [], false) }}"
                                 class="menu-link {{ request()->routeIs('learning.books.*') ? 'active' : '' }}">
 
-                                <i class="bi bi-book"></i>
+                                <i class="bi bi-book-half"></i>
 
-                                Buku Pembelajaran
+                                <span>Buku Pembelajaran</span>
 
                             </a>
                         @endif
