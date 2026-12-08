@@ -1,0 +1,79 @@
+/* TEACHER DASHBOARD CARD */
+
+.teacher-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    height: 100%;
+    padding: 24px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+    transition: all 0.2s ease;
+}
+
+.teacher-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06);
+}
+
+/* ICON */
+
+.teacher-card-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    background: #eef2ff;
+    color: #120d54;
+    border-radius: 12px;
+    font-size: 25px;
+    margin-bottom: 18px;
+}
+
+/* CONTENT */
+
+.teacher-card h5 {
+    font-size: 18px;
+    font-weight: 700;
+    color: #1e293b;
+    margin-bottom: 8px;
+}
+
+.teacher-card p {
+    font-size: 14px;
+    color: #64748b;
+    line-height: 1.6;
+    margin-bottom: 20px;
+}
+
+/* BUTTON */
+
+.teacher-card .teacher-card-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #120d54;
+    border: 1px solid #120d54;
+    color: #ffffff;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    margin-top: auto;
+    transition: all 0.2s ease;
+}
+
+.teacher-card .teacher-card-btn:hover,
+.teacher-card .teacher-card-btn:focus-visible {
+    background: #282075;
+    border-color: #282075;
+    color: #ffffff;
+}
+
+.teacher-card .teacher-card-btn:active {
+    background: #0b083b;
+    color: #ffffff;
+}
