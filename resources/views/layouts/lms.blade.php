@@ -532,7 +532,7 @@
          WRM, AA, PENGAJAR
     ============================ --}}
 
-                @if (in_array($role, ['wrm', 'aa', 'pengajar'], true))
+                @if (in_array($role, ['wrm', 'aa'], true))
 
                     <div class="menu-title">
 
