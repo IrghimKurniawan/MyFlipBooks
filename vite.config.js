@@ -4,7 +4,15 @@ import laravel from 'laravel-vite-plugin';
 export default defineConfig({
     plugins: [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/flipbook.js', 'resources/js/shared-reader.js', 'resources/js/quiz-editor.js', 'resources/js/assigned-book-reader.js',],
+            input: [
+                'resources/css/app.css',
+                'resources/js/app.js',
+                'resources/js/flipbook.js',
+                'resources/js/shared-reader.js',
+                'resources/js/quiz-editor.js',
+                'resources/js/assigned-book-reader.js',
+                'resources/js/teacher-dashboard.js',
+            ],
             refresh: true,
         }),
     ],
