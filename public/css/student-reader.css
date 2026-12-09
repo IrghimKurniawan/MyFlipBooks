@@ -580,3 +580,70 @@
 .sr-bottom {
     background: #e6ebf1 !important;
 }
+
+/* =====================================
+   RESPONSIVE READER - ALL RESOLUTIONS
+===================================== */
+
+.student-reader-body {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+
+    margin: 0;
+    overflow: hidden;
+}
+
+.sr-reader {
+    width: 100%;
+    height: 100%;
+
+    max-width: none !important;
+    max-height: none !important;
+
+    display: flex;
+    flex-direction: column;
+}
+
+.sr-workspace {
+    flex: 1;
+    position: relative;
+
+    min-width: 0;
+    min-height: 0;
+
+    overflow: hidden;
+}
+
+.sr-viewport {
+    position: absolute;
+    inset: 0;
+
+    max-width: none;
+    max-height: none;
+
+    scrollbar-width: none;
+}
+
+.sr-viewport::-webkit-scrollbar {
+    display: none;
+}
+
+.sr-stage {
+    max-width: none !important;
+    max-height: none !important;
+
+    padding: 0 !important;
+}
+
+#abFlipbook {
+    max-width: none !important;
+    max-height: none !important;
+
+    flex-shrink: 0;
+}
+
+.sr-toolbar,
+.sr-bottom {
+    flex-shrink: 0;
+}

@@ -1095,7 +1095,7 @@ document.addEventListener('DOMContentLoaded', async function () {
             let zoomLevel = 1;
 
             const minZoom = 0.5;
-            const maxZoom = 2;
+            const maxZoom = 3;
             const zoomStep = 0.25;
 
             // Rasio asli satu halaman
@@ -1116,55 +1116,49 @@ document.addEventListener('DOMContentLoaded', async function () {
 
             function getFitSize() {
 
-                // Gunakan ukuran viewport,
-                // bukan ukuran stage yang sudah dizoom.
+                // Ukuran area reader yang sebenarnya
+                const viewportWidth = viewport.clientWidth;
+                const viewportHeight = viewport.clientHeight;
 
-                const rect = viewport.getBoundingClientRect();
+                // Margin menyesuaikan ukuran layar
+                const horizontalGap = viewportWidth < 768
+                    ? 64
+                    : 100;
 
-                const gapX = rect.width < 768
-                    ? 80
-                    : horizontalGap;
+                const verticalGap = 16;
 
                 const availableWidth = Math.max(
-                    1,
-                    rect.width - gapX
+                    2,
+                    viewportWidth - horizontalGap
                 );
 
                 const availableHeight = Math.max(
                     1,
-                    rect.height - verticalGap
+                    viewportHeight - verticalGap
                 );
 
-
                 // Rasio dua halaman buku
-
                 const spreadRatio = pageRatio * 2;
 
+                // Gunakan ruang semaksimal mungkin
+                // tanpa mengubah rasio asli buku.
 
-                // Fit berdasarkan width
+                const height = Math.min(
+                    availableHeight,
+                    availableWidth / spreadRatio
+                );
 
-                let width = availableWidth;
-
-                let height = width / spreadRatio;
-
-
-                // Jika tinggi melebihi viewport,
-                // gunakan fit berdasarkan height.
-
-                if (height > availableHeight) {
-
-                    height = availableHeight;
-
-                    width = height * spreadRatio;
-
-                }
+                const width = height * spreadRatio;
 
                 return {
+                    width: Math.floor(width),
+                    height: Math.floor(height),
 
-                    width,
-                    height,
-                    gapX
+                    horizontalGap,
+                    verticalGap,
 
+                    // Kompatibilitas Teacher Reader
+                    gapX: horizontalGap
                 };
 
             }
