@@ -77,3 +77,157 @@
     background: #0b083b;
     color: #ffffff;
 }
+
+.td-wrapper {
+    background-color: #F6F7F9;
+    min-height: calc(100vh - 64px);
+    color: #0F172A;
+}
+
+.td-card {
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 1rem;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+}
+
+/* Primary & Hover Navy Buttons */
+.btn-navy {
+    background-color: #120D54 !important;
+    border-color: #120D54 !important;
+    color: #FFFFFF !important;
+    font-weight: 600;
+    transition: all 0.18s ease;
+}
+
+.btn-navy:hover,
+.btn-navy:focus {
+    background-color: #211B75 !important;
+    border-color: #211B75 !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 4px 12px rgba(18, 13, 84, 0.22);
+}
+
+/* Icon Box dengan Soft Blue #EEF0FA */
+.td-icon-box {
+    width: 40px;
+    height: 40px;
+    border-radius: 0.75rem;
+    background-color: #EEF0FA;
+    color: #120D54;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    flex-shrink: 0;
+}
+
+/* Mini Cover Buku dengan Primary Navy #120D54 */
+.td-mini-cover {
+    width: 38px;
+    height: 50px;
+    border-radius: 4px 8px 8px 4px;
+    background: linear-gradient(135deg, #120D54 0%, #211B75 100%);
+    color: #FFFFFF;
+    font-size: 0.56rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 2px 4px 10px rgba(18, 13, 84, 0.18);
+}
+
+.td-mini-cover::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg,
+            rgba(255, 255, 255, 0.28) 0%,
+            rgba(0, 0, 0, 0.25) 12%,
+            rgba(255, 255, 255, 0.1) 18%,
+            transparent 35%);
+}
+
+/* Kalender Jadwal Mengajar */
+.td-cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+    text-align: center;
+}
+
+.td-cal-day-header {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #64748B;
+    padding: 6px 0;
+}
+
+.td-cal-cell {
+    height: 44px;
+    border-radius: 0.65rem;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #1E293B;
+    font-size: 0.82rem;
+    font-weight: 600;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.td-cal-cell:hover:not(.empty) {
+    background-color: #EEF0FA;
+    color: #120D54;
+}
+
+.td-cal-cell.active {
+    background-color: #120D54 !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 4px 12px rgba(18, 13, 84, 0.25);
+}
+
+.td-cal-cell.empty {
+    cursor: default;
+}
+
+.td-cal-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background-color: #120D54;
+    margin-top: 3px;
+}
+
+.td-cal-cell.active .td-cal-dot {
+    background-color: #FFFFFF;
+}
+
+/* Kartu Sesi Jadwal Per Jam */
+.td-session-item {
+    background-color: #F6F7F9;
+    border: 1px solid #E2E8F0;
+    border-radius: 0.85rem;
+    padding: 12px 16px;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.td-session-item:hover {
+    background-color: #FFFFFF;
+    border-color: #120D54;
+}
+
+/* Tabel Riwayat Assign Tugas */
+.td-table th,
+.td-table td {
+    white-space: nowrap;
+    font-size: 0.8rem;
+}
