@@ -1,0 +1,547 @@
+/* =====================================
+   STUDENT DASHBOARD - MYFLIPBOOK LMS
+===================================== */
+
+.student-dashboard {
+    --student-primary: #120d54;
+    --student-primary-hover: #211b75;
+    --student-primary-soft: #eef0fa;
+    --student-blue: #2563eb;
+    --student-bg: #f6f7f9;
+    --student-white: #ffffff;
+    --student-border: #e5e7eb;
+    --student-text: #0f172a;
+    --student-muted: #64748b;
+
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 8px 0 24px;
+    color: var(--student-text);
+}
+
+
+/* =====================================
+   WELCOME HEADER
+===================================== */
+
+.student-welcome {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+
+    background: transparent;
+    color: var(--student-text);
+
+    padding: 8px 0 20px;
+    margin-bottom: 12px;
+}
+
+.student-welcome-label {
+    display: none;
+}
+
+.student-welcome h2 {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    margin: 0 0 8px;
+    color: var(--student-text);
+}
+
+.student-welcome p {
+    color: var(--student-muted);
+    font-size: 13px;
+    margin-bottom: 16px;
+}
+
+.student-welcome .student-welcome-btn {
+    background: var(--student-primary);
+    border: 1px solid var(--student-primary);
+    color: #ffffff !important;
+
+    font-size: 13px;
+    font-weight: 600;
+
+    padding: 10px 18px;
+    border-radius: 8px;
+
+    transition: all 0.2s ease;
+}
+
+.student-welcome .student-welcome-btn:hover {
+    background: var(--student-primary-hover);
+    border-color: var(--student-primary-hover);
+    color: #ffffff !important;
+}
+
+.student-welcome-icon {
+    display: none;
+}
+
+
+/* =====================================
+   STATISTIC CARDS
+===================================== */
+
+.student-stat-card {
+    position: relative;
+    height: 100%;
+    min-height: 130px;
+
+    padding: 20px;
+
+    background: var(--student-white);
+    border: 1px solid var(--student-border);
+    border-radius: 14px;
+
+    box-shadow: 0 2px 5px rgba(15, 23, 42, 0.03);
+
+    transition: all 0.2s ease;
+}
+
+.student-stat-card:hover {
+    border-color: #c7d2fe;
+    box-shadow: 0 4px 12px rgba(18, 13, 84, 0.06);
+}
+
+.student-stat-icon {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 42px;
+    height: 42px;
+
+    border-radius: 12px;
+    font-size: 21px;
+}
+
+/* Semua icon menggunakan aksen biru */
+
+.student-dashboard .student-stat-icon.blue,
+.student-dashboard .student-stat-icon.purple,
+.student-dashboard .student-stat-icon.orange,
+.student-dashboard .student-stat-icon.green {
+    background: var(--student-primary-soft);
+    color: var(--student-primary);
+}
+
+.student-stat-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--student-muted);
+
+    padding-right: 48px;
+    margin: 0 0 12px;
+}
+
+.student-stat-card h3 {
+    font-size: 30px;
+    font-weight: 700;
+    color: var(--student-text);
+    margin: 0;
+}
+
+
+/* =====================================
+   SECTION HEADER
+===================================== */
+
+.student-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.student-section-header h5 {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--student-text);
+
+    margin: 0 0 5px;
+}
+
+.student-section-header p {
+    font-size: 12px;
+    color: var(--student-muted);
+    margin: 0;
+}
+
+.student-section-link {
+    font-size: 12px;
+    font-weight: 600;
+
+    color: var(--student-primary) !important;
+    text-decoration: none;
+
+    white-space: nowrap;
+}
+
+.student-section-link:hover {
+    color: var(--student-blue) !important;
+}
+
+
+/* =====================================
+   BOOK CARD
+===================================== */
+
+.student-book-card {
+    height: 100%;
+
+    display: flex;
+    flex-direction: column;
+
+    background: var(--student-white);
+    border: 1px solid var(--student-border);
+    border-radius: 14px;
+
+    overflow: hidden;
+
+    box-shadow: 0 2px 5px rgba(15, 23, 42, 0.03);
+
+    transition: all 0.2s ease;
+}
+
+.student-book-card:hover {
+    transform: translateY(-3px);
+    border-color: #c7d2fe;
+
+    box-shadow: 0 6px 16px rgba(18, 13, 84, 0.08);
+}
+
+
+/* BOOK COVER */
+
+.student-book-cover {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    height: 210px;
+    padding: 20px;
+
+    background: #f0f2f6;
+
+    border-bottom: 1px solid var(--student-border);
+}
+
+.student-book-mockup {
+    width: 120px;
+    height: 164px;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    gap: 10px;
+    padding: 12px;
+
+    background: var(--student-primary);
+    color: #ffffff;
+
+    border-radius: 3px 8px 8px 3px;
+
+    box-shadow: 4px 6px 12px rgba(15, 23, 42, 0.18);
+
+    text-align: center;
+}
+
+.student-book-mockup i {
+    font-size: 30px;
+    color: #ffffff;
+}
+
+.student-book-mockup span {
+    font-size: 8px;
+    letter-spacing: 1px;
+    color: #c7d2fe;
+}
+
+.student-book-mockup strong {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+
+    overflow: hidden;
+    overflow-wrap: anywhere;
+
+    font-size: 12px;
+    color: #ffffff;
+}
+
+
+/* BOOK CONTENT */
+
+.student-book-content {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+
+    padding: 18px;
+}
+
+.student-book-content h6 {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.5;
+
+    color: var(--student-text);
+
+    overflow-wrap: anywhere;
+}
+
+.student-book-content p {
+    font-size: 12px;
+    color: var(--student-muted);
+
+    margin-bottom: 16px;
+}
+
+
+/* =====================================
+   PRIMARY BUTTON
+===================================== */
+
+.student-dashboard .student-primary-btn {
+    margin-top: auto;
+
+    background: var(--student-primary);
+    border: 1px solid var(--student-primary);
+    color: #ffffff !important;
+
+    font-size: 13px;
+    font-weight: 600;
+
+    padding: 9px 14px;
+    border-radius: 8px;
+
+    transition: all 0.2s ease;
+}
+
+.student-dashboard .student-primary-btn:hover,
+.student-dashboard .student-primary-btn:focus {
+    background: var(--student-primary-hover);
+    border-color: var(--student-primary-hover);
+    color: #ffffff !important;
+}
+
+
+/* =====================================
+   QUIZ & GRADES PANEL
+===================================== */
+
+.student-panel {
+    height: 100%;
+
+    padding: 20px;
+
+    background: var(--student-white);
+    border: 1px solid var(--student-border);
+    border-radius: 14px;
+
+    box-shadow: 0 2px 5px rgba(15, 23, 42, 0.03);
+}
+
+.student-list-item {
+    display: flex;
+    align-items: center;
+
+    gap: 12px;
+
+    padding: 15px 0;
+    border-bottom: 1px solid #eef0f3;
+}
+
+.student-list-item:last-child {
+    border-bottom: none;
+}
+
+.student-list-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 42px;
+    height: 42px;
+
+    border-radius: 10px;
+
+    font-size: 19px;
+    flex-shrink: 0;
+}
+
+.student-dashboard .student-list-icon.purple,
+.student-dashboard .student-list-icon.green {
+    background: var(--student-primary-soft);
+    color: var(--student-primary);
+}
+
+.student-list-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.student-list-content h6 {
+    font-size: 13px;
+    font-weight: 600;
+
+    color: var(--student-text);
+
+    margin-bottom: 5px;
+    overflow-wrap: anywhere;
+}
+
+.student-list-content small {
+    font-size: 11px;
+    color: var(--student-muted);
+}
+
+.student-score {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 52px;
+    padding: 7px 12px;
+
+    border-radius: 8px;
+
+    background: var(--student-primary-soft);
+    color: var(--student-primary);
+
+    font-size: 16px;
+    font-weight: 700;
+}
+
+
+/* =====================================
+   OUTLINE BUTTON
+===================================== */
+
+.student-dashboard .btn-outline-primary {
+    background: transparent;
+
+    border: 1px solid var(--student-primary);
+    color: var(--student-primary) !important;
+
+    font-size: 12px;
+    font-weight: 600;
+
+    border-radius: 7px;
+}
+
+.student-dashboard .btn-outline-primary:hover {
+    background: var(--student-primary);
+    border-color: var(--student-primary);
+    color: #ffffff !important;
+}
+
+
+/* =====================================
+   EMPTY STATE
+===================================== */
+
+.student-empty {
+    text-align: center;
+
+    padding: 35px 20px;
+
+    background: var(--student-white);
+    border-radius: 12px;
+}
+
+.student-empty>i {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 64px;
+    height: 64px;
+
+    background: var(--student-primary-soft);
+    color: var(--student-primary);
+
+    border-radius: 16px;
+    font-size: 30px;
+}
+
+.student-empty h6 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--student-text);
+
+    margin-top: 16px;
+}
+
+.student-empty p {
+    font-size: 12px;
+    color: var(--student-muted);
+    margin: 0;
+}
+
+
+/* =====================================
+   RESPONSIVE
+===================================== */
+
+@media (max-width: 768px) {
+
+    .student-dashboard {
+        padding: 4px 0 20px;
+    }
+
+    .student-welcome {
+        padding: 8px 0 16px;
+    }
+
+    .student-welcome h2 {
+        font-size: 22px;
+    }
+
+    .student-stat-card {
+        min-height: 120px;
+        padding: 15px;
+    }
+
+    .student-stat-icon {
+        top: 15px;
+        right: 15px;
+
+        width: 34px;
+        height: 34px;
+
+        font-size: 17px;
+    }
+
+    .student-stat-label {
+        font-size: 11px;
+        padding-right: 36px;
+    }
+
+    .student-stat-card h3 {
+        font-size: 25px;
+    }
+
+    .student-panel {
+        padding: 16px;
+    }
+
+    .student-section-header h5 {
+        font-size: 15px;
+    }
+
+    .student-book-cover {
+        height: 190px;
+    }
+
+}

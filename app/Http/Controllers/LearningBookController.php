@@ -6,6 +6,7 @@ use App\Models\Book;
 use App\Services\BookAssignmentAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class LearningBookController extends Controller
@@ -16,11 +17,110 @@ class LearningBookController extends Controller
 
     public function index(Request $request)
     {
-        $data = $request->validate(['search' => 'nullable|string|max:255']);
-        $books = $this->access->books($request->user())
-            ->when(!empty($data['search']), fn($q) => $q->where('title', 'like', '%' . $data['search'] . '%'))
-            ->latest()->paginate(12)->withQueryString();
-        return view('learning-books.index', compact('books'));
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'search' => [
+                'nullable',
+                'string',
+                'max:255',
+            ],
+
+            'folder_id' => [
+                'nullable',
+                'string',
+                'regex:/^(all|none|[1-9][0-9]*)$/',
+            ],
+
+            'sort' => [
+                'nullable',
+                'in:newest,az',
+            ],
+        ]);
+
+        $search = $validated['search'] ?? '';
+        $folderId = $validated['folder_id'] ?? 'all';
+        $sort = $validated['sort'] ?? 'newest';
+
+        // Hanya buku yang dapat diakses oleh user
+        $baseQuery = $this->access->books($user);
+
+        $totalBooks = (clone $baseQuery)->count();
+
+        // Hitung buku berdasarkan folder
+        $folderCounts = (clone $baseQuery)
+            ->reorder()
+            ->select('books.folder_id')
+            ->selectRaw('COUNT(*) as total')
+            ->groupBy('books.folder_id')
+            ->pluck('total', 'folder_id');
+
+        // Ambil folder yang memiliki buku accessible
+        $folders = DB::table('folders')
+            ->whereIn(
+                'id',
+                $folderCounts->keys()->filter(
+                    fn($id) => $id !== '' && $id !== null
+                )->values()
+            )
+            ->orderBy('name')
+            ->get()
+            ->map(function ($folder) use ($folderCounts) {
+                $folder->total = $folderCounts->get(
+                    $folder->id,
+                    0
+                );
+
+                return $folder;
+            });
+
+        $folderNames = $folders->pluck('name', 'id');
+
+        $unfiledCount = $folderCounts->get('', 0);
+
+        // FILTER BUKU
+
+        $query = clone $baseQuery;
+
+        if ($folderId === 'none') {
+            $query->whereNull('books.folder_id');
+        } elseif ($folderId !== 'all') {
+            $query->where('books.folder_id', $folderId);
+        }
+
+        if ($search !== '') {
+            $query->where(
+                'books.title',
+                'like',
+                '%' . $search . '%'
+            );
+        }
+
+        // SORTING
+
+        $query->reorder();
+
+        if ($sort === 'az') {
+            $query->orderBy('books.title', 'asc');
+        } else {
+            $query->latest('books.created_at');
+        }
+
+        $books = $query
+            ->orderBy('books.id', 'desc')
+            ->paginate(12)
+            ->withQueryString();
+
+        return view('learning-books.index', compact(
+            'books',
+            'folders',
+            'folderNames',
+            'totalBooks',
+            'unfiledCount',
+            'search',
+            'folderId',
+            'sort'
+        ));
     }
 
     public function show(Request $request, Book $book)
@@ -210,5 +310,31 @@ class LearningBookController extends Controller
             'Content-Type' => $mime,
             'Content-Disposition' => 'inline',
         ]);
+    }
+    public function thumbnail(Request $request, Book $book)
+    {
+        // Validasi assignment dan masa berlaku akses
+        $this->access->authorizeRead(
+            $request->user(),
+            $book
+        );
+
+        // Jangan tampilkan cover buku yang diproteksi
+        abort_if(!empty($book->password), 403);
+
+        abort_unless(
+            $book->thumbnail_path &&
+            Storage::disk('local')->exists($book->thumbnail_path),
+            404
+        );
+
+        return Storage::disk('local')->response(
+            $book->thumbnail_path,
+            null,
+            [
+                'Cache-Control' => 'private, no-store',
+                'X-Content-Type-Options' => 'nosniff',
+            ]
+        );
     }
 }
