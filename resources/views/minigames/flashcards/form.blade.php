@@ -11,7 +11,7 @@
         <div>
             <h4 class="mb-1 fw-bold text-dark">{{ $isEdit ? 'Edit Deck Flashcard' : 'Buat Deck Flashcard Baru' }}</h4>
             <p class="text-muted small mb-0">
-                Mendukung semua bahasa (Mandarin, Jepang, Korea, Arab, Rusia, Jerman, Prancis, dll.).
+                Mendukung semua bahasa serta gambar ilustrasi di sisi depan kartu (JPG/PNG/WEBP, maks 2MB).
             </p>
         </div>
 
@@ -30,7 +30,7 @@
         </div>
     @endif
 
-    <form method="POST"
+    <form method="POST" enctype="multipart/form-data"
         action="{{ $isEdit ? route('minigames.flashcards.update', $deck, false) : route('minigames.flashcards.store', [], false) }}">
         @csrf
         @if ($isEdit)
@@ -48,10 +48,10 @@
 
                 <div class="col-md-3">
                     <label class="form-label small fw-semibold">Bahasa <span class="text-danger">*</span></label>
-                    <select name="language" class="form-select" required>
+                    <select name="language" id="fcLanguageSelect" class="form-select" required>
                         <option value="">-- Pilih Bahasa --</option>
                         @foreach ($languages as $lang)
-                            <option value="{{ $lang }}" @selected(old('language', $deck->language) === $lang)>{{ $lang }}</option>
+                            <option value="{{ $lang }}" @selected(old('language', $deck->language) === $lang)>{{$lang }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -61,7 +61,7 @@
                     <select name="category" class="form-select" required>
                         <option value="">-- Pilih Kategori --</option>
                         @foreach ($categories as $key => $label)
-                            <option value="{{ $key }}" @selected(old('category', $deck->category) === $key)>{{ $label }}</option>
+                            <option value="{{ $key }}" @selected(old('category', $deck->category) === $key)>{{$label }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -74,11 +74,14 @@
             </div>
         </div>
 
+        {{-- KEYBOARD AKSARA LAYAR --}}
+        @include('partials.virtual-keyboard')
+
         <div class="card">
             <div class="d-flex align-items-center justify-content-between mb-3">
                 <div>
                     <h6 class="fw-bold mb-0">Daftar Kartu Flashcard</h6>
-                    <small class="text-muted">Isi sisi depan (soal/karakter) dan sisi belakang (jawaban/penjelasan).</small>
+                    <small class="text-muted">Isi sisi depan (soal/karakter/gambar) dan sisi belakang (jawaban/penjelasan).</small>
                 </div>
 
                 <button type="button" id="fcAddCardBtn" class="btn btn-outline-primary btn-sm">
@@ -88,6 +91,9 @@
 
             <div id="fcCardsContainer">
                 @foreach ($cards as $i => $card)
+                    @php
+                        $existingImg =$card['existing_image'] ?? '';
+                    @endphp
                     <div class="fc-repeater-item">
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <span class="badge bg-secondary fc-card-number">Kartu #{{ $i + 1 }}</span>
@@ -97,20 +103,40 @@
                         </div>
 
                         <div class="row g-2">
-                            <div class="col-md-6">
+                            <div class="col-md-4">
                                 <label class="form-label small fw-semibold">Depan - Teks Utama <span
                                         class="text-danger">*</span></label>
                                 <input type="text" name="cards[{{ $i }}][front_main]"
                                     value="{{ $card['front_main'] ?? '' }}" class="form-control"
-                                    placeholder="Contoh: 妈 vs 马  atau  人 vs 大  atau  一杯……" required>
+                                    placeholder="Contoh: 妈 vs 马  atau  桌子" required>
                             </div>
 
-                            <div class="col-md-6">
-                                <label class="form-label small fw-semibold">Depan - Pelafalan / Pinyin / Furigana
-                                    (Opsional)</label>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Depan - Pelafalan / Pinyin (Opsional)</label>
                                 <input type="text" name="cards[{{ $i }}][front_sub]"
                                     value="{{ $card['front_sub'] ?? '' }}" class="form-control"
-                                    placeholder="Contoh: mā vs mǎ  atau  rén vs dà  atau  yì bēi...">
+                                    placeholder="Contoh: mā vs mǎ  atau  zhuōzi">
+                            </div>
+
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Depan - Gambar Kartu (Opsional)</label>
+                                <input type="file" name="cards[{{ $i }}][image]"
+                                    accept="image/png,image/jpeg,image/webp" class="form-control form-control-sm">
+                                <input type="hidden" name="cards[{{ $i }}][existing_image]" value="{{ $existingImg }}">
+
+                                @if ($existingImg)
+                                    <div class="d-flex align-items-center gap-2 mt-2">
+                                        <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($existingImg) }}"
+                                            alt="Preview" class="fc-form-thumb">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" value="1"
+                                                name="cards[{{ $i }}][remove_image]" id="removeImg{{ $i }}">
+                                            <label class="form-check-label small text-danger" for="removeImg{{ $i }}">
+                                                Hapus gambar
+                                            </label>
+                                        </div>
+                                    </div>
+                                @endif
                             </div>
 
                             <div class="col-md-4">
@@ -118,21 +144,21 @@
                                         class="text-danger">*</span></label>
                                 <input type="text" name="cards[{{ $i }}][back_title]"
                                     value="{{ $card['back_title'] ?? '' }}" class="form-control"
-                                    placeholder="Contoh: Nada ke-1 vs Nada ke-3" required>
+                                    placeholder="Contoh: Meja / Nada ke-1 vs Nada ke-3" required>
                             </div>
 
                             <div class="col-md-4">
                                 <label class="form-label small fw-semibold">Belakang - Penjelasan / Perbedaan</label>
                                 <input type="text" name="cards[{{ $i }}][back_detail]"
                                     value="{{ $card['back_detail'] ?? '' }}" class="form-control"
-                                    placeholder="Contoh: 妈 (mā) = Ibu | 马 (mǎ) = Kuda">
+                                    placeholder="Contoh: Kata benda (klasifier: 张)">
                             </div>
 
                             <div class="col-md-4">
                                 <label class="form-label small fw-semibold">Belakang - Contoh Frasa / Kalimat</label>
                                 <input type="text" name="cards[{{ $i }}][back_example]"
                                     value="{{ $card['back_example'] ?? '' }}" class="form-control"
-                                    placeholder="Contoh: 妈妈 (māma), 骑马 (qímǎ)">
+                                    placeholder="Contoh: 一张桌子 (yì zhāng zhuōzi)">
                             </div>
                         </div>
                     </div>
@@ -158,35 +184,42 @@
             </div>
 
             <div class="row g-2">
-                <div class="col-md-6">
+                <div class="col-md-4">
                     <label class="form-label small fw-semibold">Depan - Teks Utama <span class="text-danger">*</span></label>
                     <input type="text" name="cards[__INDEX__][front_main]" class="form-control"
-                        placeholder="Contoh: 买 vs 卖  atau  日 vs 目" required>
+                        placeholder="Contoh: 椅子  atau  买 vs 卖" required>
                 </div>
 
-                <div class="col-md-6">
-                    <label class="form-label small fw-semibold">Depan - Pelafalan / Pinyin / Furigana (Opsional)</label>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Depan - Pelafalan / Pinyin (Opsional)</label>
                     <input type="text" name="cards[__INDEX__][front_sub]" class="form-control"
-                        placeholder="Contoh: mǎi vs mài  atau  rì vs mù">
+                        placeholder="Contoh: yǐzi  atau  mǎi vs mài">
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Depan - Gambar Kartu (Opsional)</label>
+                    <input type="file" name="cards[__INDEX__][image]" accept="image/png,image/jpeg,image/webp"
+                        class="form-control form-control-sm">
                 </div>
 
                 <div class="col-md-4">
                     <label class="form-label small fw-semibold">Belakang - Jawaban Inti <span
                             class="text-danger">*</span></label>
-                    <input type="text" name="cards[__INDEX__][back_title]" class="form-control"
-                        placeholder="Contoh: Nada ke-3 vs Nada ke-4" required>
+                    <input type="text" name="cards[__INDEX__][back_title
+" class="form-control"
+                        placeholder="Contoh: Kursi / Nada ke-3 vs Nada ke-4" required>
                 </div>
 
                 <div class="col-md-4">
                     <label class="form-label small fw-semibold">Belakang - Penjelasan / Perbedaan</label>
                     <input type="text" name="cards[__INDEX__][back_detail]" class="form-control"
-                        placeholder="Contoh: 买 (beli) vs 卖 (jual)">
+                        placeholder="Contoh: Kata benda (klasifier: 把)">
                 </div>
 
                 <div class="col-md-4">
                     <label class="form-label small fw-semibold">Belakang - Contoh Frasa / Kalimat</label>
                     <input type="text" name="cards[__INDEX__][back_example]" class="form-control"
-                        placeholder="Contoh: 买东西 (mǎi dōngxi)">
+                        placeholder="Contoh: 一把椅子 (yì bǎ yǐzi)">
                 </div>
             </div>
         </div>
