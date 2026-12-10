@@ -25,7 +25,7 @@ use App\Http\Controllers\QuizPlayController;
 use App\Http\Controllers\BookAssignmentController;
 use App\Http\Controllers\LearningBookController;
 
-
+use App\Http\Controllers\FlashcardController;
 /*
 |--------------------------------------------------------------------------
 | GUEST ROUTES
@@ -443,8 +443,55 @@ Route::middleware(['auth', 'active'])->group(function () {
                 ->name('video');
 
         });
+ /*
+    |--------------------------------------------------------------------------
+    | MINI GAMES - FLASHCARDS
+    |--------------------------------------------------------------------------
+    | Semua role bisa main; WRM, AA, Pengajar bisa kelola deck
+    |--------------------------------------------------------------------------
+    */
+        
+ Route::prefix('minigames/flashcards')
+        ->name('minigames.flashcards.')
+        ->group(function () {
 
+            // Daftar Deck (Semua Role)
+            Route::get('/', [FlashcardController::class, 'index'])
+                ->middleware('role:wrm,aa,pengajar,murid')
+                ->name('index');
 
+            // Create & Store (WRM, AA, Pengajar)
+            Route::get('/create', [FlashcardController::class, 'create'])
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('create');
+
+            Route::post('/', [FlashcardController::class, 'store'])
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('store');
+
+            // Play Mode (Semua Role)
+            Route::get('/{deck}/play', [FlashcardController::class, 'play'])
+                ->whereNumber('deck')
+                ->middleware('role:wrm,aa,pengajar,murid')
+                ->name('play');
+
+            // Edit, Update, Delete (WRM, AA, Pengajar)
+            Route::get('/{deck}/edit', [FlashcardController::class, 'edit'])
+                ->whereNumber('deck')
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('edit');
+
+            Route::put('/{deck}', [FlashcardController::class, 'update'])
+                ->whereNumber('deck')
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('update');
+
+            Route::delete('/{deck}', [FlashcardController::class, 'destroy'])
+                ->whereNumber('deck')
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('destroy');
+
+        });
     /*
     |--------------------------------------------------------------------------
     | LIBRARY MANAGEMENT / FLIPBOOK STUDIO
