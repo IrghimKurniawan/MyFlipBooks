@@ -416,7 +416,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 scale: 1
             });
 
-            // Resolusi HD tajam namun aman untuk RAM
             const scale = 2000 / Math.max(
                 originalViewport.width,
                 originalViewport.height
@@ -431,7 +430,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             canvas.width = Math.ceil(renderViewport.width);
             canvas.height = Math.ceil(renderViewport.height);
 
-            // Proteksi langsung pada elemen canvas agar tidak bisa di-klik kanan / drag
             canvas.style.pointerEvents = 'none';
             canvas.style.userSelect = 'none';
             canvas.style.webkitUserSelect = 'none';
@@ -516,26 +514,33 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 
     // ==================================
-    // LAZY RENDERING
+    // LAZY RENDERING (COVER AWARE)
     // ==================================
 
     async function renderNearbyPages(currentIndex) {
 
-        const firstIndex =
-            currentIndex - (currentIndex % 2);
+        // Dengan showCover: true, halaman 0 tampil tunggal (0),
+        // lalu spread genap (1-2, 3-4, dst.), dan halaman terakhir jika genap.
+        const spreadIndices = currentIndex === 0
+            ? [0]
+            : currentIndex % 2 === 1
+                ? [currentIndex, currentIndex + 1]
+                : [currentIndex - 1, currentIndex];
+
+        const base = spreadIndices[0];
 
         const offsets = [
-            0, 1,
-            2, 3,
+            0, 1, 2,
+            3, 4,
             -2, -1,
-            4, 5,
+            5, 6,
             -4, -3
         ];
 
         wantedPages = new Set(
 
             offsets
-                .map(offset => firstIndex + offset)
+                .map(offset => base + offset)
 
                 .filter(index =>
                     index >= 0 &&
@@ -655,8 +660,32 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 
     // ==================================
-    // UPDATE NAVIGATION
+    // UPDATE NAVIGATION (COVER AWARE)
     // ==================================
+
+    function getVisiblePageRange(currentIndex, count) {
+        if (count <= 0) return { firstPage: 1, lastPage: 1, isLastSpread: true };
+
+        // Halaman 0 adalah cover depan (1 halaman saja)
+        if (currentIndex === 0) {
+            return {
+                firstPage: 1,
+                lastPage: 1,
+                isLastSpread: count === 1
+            };
+        }
+
+        // Halaman setelah cover berpasangan mulai indeks ganjil (1-2, 3-4, dst.)
+        const spreadStartIndex = currentIndex % 2 === 1
+            ? currentIndex
+            : currentIndex - 1;
+
+        const firstPage = spreadStartIndex + 1;
+        const lastPage = Math.min(firstPage + 1, count);
+        const isLastSpread = lastPage >= count;
+
+        return { firstPage, lastPage, isLastSpread };
+    }
 
     function updateNavigation() {
 
@@ -667,12 +696,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         const currentIndex =
             pageFlip.getCurrentPageIndex();
 
-        const firstPage = currentIndex + 1;
-
-        const lastPage = Math.min(
-            firstPage + 1,
-            count
-        );
+        const { firstPage, lastPage, isLastSpread } =
+            getVisiblePageRange(currentIndex, count);
 
         counter.textContent =
 
@@ -687,13 +712,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const isFirst = currentIndex === 0;
 
-        const isLast = currentIndex + 2 >= count;
-
         prevButton.disabled = isFirst;
         sidePrev.disabled = isFirst;
 
-        nextButton.disabled = isLast;
-        sideNext.disabled = isLast;
+        nextButton.disabled = isLastSpread;
+        sideNext.disabled = isLastSpread;
 
         updateMedia(firstPage, lastPage);
 
@@ -846,15 +869,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         }
 
-        const initialPages = [renderPage(0)];
-
-        if (pdf.numPages > 1) {
-
-            initialPages.push(renderPage(1));
-
-        }
-
-        await Promise.all(initialPages);
+        // Render cover depan (halaman 1) saja di awal
+        await renderPage(0);
 
         bookContainer.hidden = false;
 
@@ -890,7 +906,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             autoSize: false,
 
-            showCover: false,
+            showCover: true,
 
             usePortrait: false,
 
