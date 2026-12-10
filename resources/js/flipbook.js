@@ -11,15 +11,16 @@ document.addEventListener('DOMContentLoaded', async function () {
 
     const reader = document.getElementById('bookReader');
     if (!reader) return;
+
     const isTeachingMode = Boolean(
         document.querySelector('.teaching-body')
     );
-    if (reader.dataset.workerUrl) {
 
+    if (reader.dataset.workerUrl) {
         pdfjsLib.GlobalWorkerOptions.workerSrc =
             reader.dataset.workerUrl;
-
     }
+
     const audioHotspots = createAudioHotspotManager(reader);
     const videoHotspots = createVideoHotspotManager(
         reader,
@@ -42,6 +43,43 @@ document.addEventListener('DOMContentLoaded', async function () {
         errorMessage.textContent = message;
         errorMessage.classList.remove('d-none');
     }
+
+    // =========================================================================
+    // PROTEKSI PDF / GAMBAR DARI KLIK KANAN, DRAG, SAVE, & PRINT
+    // =========================================================================
+    function applyAssetProtection(targetRoot) {
+        if (!targetRoot) return;
+
+        targetRoot.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+        });
+
+        targetRoot.addEventListener('dragstart', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+        });
+
+        targetRoot.addEventListener('selectstart', (e) => {
+            e.preventDefault();
+        });
+
+        targetRoot.style.userSelect = 'none';
+        targetRoot.style.webkitUserSelect = 'none';
+        targetRoot.style.webkitTouchCallout = 'none';
+    }
+
+    applyAssetProtection(reader);
+
+    document.addEventListener('keydown', (e) => {
+        if (!(e.ctrlKey || e.metaKey)) return;
+        const k = e.key.toLowerCase();
+        if (k === 's' || k === 'p') {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+    }, { capture: true });
+
     const requiredIds = [
         'annotationColor',
         'annotationShape',
@@ -50,8 +88,6 @@ document.addEventListener('DOMContentLoaded', async function () {
         'undoAnnotation',
         'redoAnnotation',
         'stageAnnotationCanvas',
-        'clearAnnotations',
-        'clearStageAnnotations',
         'readTool',
         'penTool',
         'eraserTool',
@@ -64,16 +100,15 @@ document.addEventListener('DOMContentLoaded', async function () {
 
     if (missingIds.length > 0) {
         console.error('Elemen tidak ditemukan:', missingIds);
-
         showError(
             'Elemen reader belum lengkap: ' + missingIds.join(', ')
         );
-
         return;
     }
 
     let annotationMode = 'read';
     let currentPageIndex = 0;
+
     // Pengaturan anotasi
     const colorInput = document.getElementById('annotationColor');
     const shapeInput = document.getElementById('annotationShape');
@@ -84,75 +119,95 @@ document.addEventListener('DOMContentLoaded', async function () {
     let annotationShape = shapeInput.value;
     let annotationSize = Number(sizeInput.value);
 
-    // Ubah warna
     colorInput.addEventListener('input', (event) => {
         annotationColor = event.target.value;
     });
 
-    // Ubah bentuk
     shapeInput.addEventListener('change', (event) => {
         annotationShape = event.target.value;
     });
 
-    // Ubah ukuran
     sizeInput.addEventListener('input', (event) => {
         annotationSize = Number(event.target.value);
-
         sizeValue.textContent = annotationSize;
     });
 
-    const annotationCanvases = [];
-
     const bookId = reader.dataset.bookId;
     const stage = document.querySelector('.reader-stage');
+    const stageCanvas = document.getElementById('stageAnnotationCanvas');
 
-    const stageCanvas = document.getElementById(
-        'stageAnnotationCanvas'
-    );
+    // Resolusi HD untuk 1 layer anotasi terpadu (buku + background menyatu)
+    const ANNOTATION_DPR = Math.max(window.devicePixelRatio || 1, 2.5);
 
-    // ============================
-    // ANNOTATION HISTORY
-    // ============================
-
+    // =========================================================================
+    // SINGLE-LAYER HD ANNOTATION HISTORY (MENYATU BUKU & BACKGROUND)
+    // =========================================================================
     const undoButton = document.getElementById('undoAnnotation');
     const redoButton = document.getElementById('redoAnnotation');
 
     const undoStack = [];
     const redoStack = [];
-
-    const MAX_HISTORY = 15;
-
+    const MAX_HISTORY = 20;
     let activeAnnotationStroke = false;
 
-    // Update kondisi tombol
     function updateHistoryButtons() {
         undoButton.disabled =
             activeAnnotationStroke || undoStack.length === 0;
-
         redoButton.disabled =
             activeAnnotationStroke || redoStack.length === 0;
     }
 
-    // Ambil kondisi canvas
-    function captureCanvas(canvas) {
-        return canvas.getContext('2d').getImageData(
+    function captureStageSnapshot() {
+        if (!stageCanvas.width || !stageCanvas.height) return null;
+        return stageCanvas.getContext('2d').getImageData(
             0,
             0,
-            canvas.width,
-            canvas.height
+            stageCanvas.width,
+            stageCanvas.height
         );
     }
 
-    // Simpan tindakan ke history
-    function recordAnnotationAction(pageIndex, before) {
+    function getUnifiedAnnotationKey(pageIndex = currentPageIndex) {
+        return `myflipbook_unified_annotation_${bookId}_p${pageIndex + 1}`;
+    }
 
-        const canvas = annotationCanvases[pageIndex];
+    function saveUnifiedAnnotation(pageIndex = currentPageIndex) {
+        if (!stageCanvas) return;
+        try {
+            localStorage.setItem(
+                getUnifiedAnnotationKey(pageIndex),
+                stageCanvas.toDataURL('image/png')
+            );
+        } catch (error) {
+            console.error('Gagal menyimpan anotasi:', error);
+        }
+    }
 
-        if (!canvas || !before) return;
+    function loadUnifiedAnnotation(pageIndex = currentPageIndex) {
+        const ctx = stageCanvas.getContext('2d');
+        ctx.clearRect(0, 0, stageCanvas.width, stageCanvas.height);
 
-        const after = captureCanvas(canvas);
+        const savedData =
+            localStorage.getItem(getUnifiedAnnotationKey(pageIndex)) ||
+            localStorage.getItem(`myflipbook_annotation_${bookId}_stage`);
 
-        // Jangan simpan jika canvas tidak berubah
+        if (!savedData) return;
+
+        const image = new Image();
+        image.onload = () => {
+            ctx.clearRect(0, 0, stageCanvas.width, stageCanvas.height);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(image, 0, 0, stageCanvas.width, stageCanvas.height);
+        };
+        image.src = savedData;
+    }
+
+    function recordAnnotationAction(before) {
+        if (!before) return;
+        const after = captureStageSnapshot();
+        if (!after) return;
+
         const changed = before.data.some(
             (value, index) => value !== after.data[index]
         );
@@ -163,88 +218,89 @@ document.addEventListener('DOMContentLoaded', async function () {
         }
 
         undoStack.push({
-            pageIndex: pageIndex,
-            before: before,
-            after: after
+            pageIndex: currentPageIndex,
+            before,
+            after
         });
 
-        // Batasi penggunaan memory
         if (undoStack.length > MAX_HISTORY) {
             undoStack.shift();
         }
 
-        // Tindakan baru membatalkan redo sebelumnya
         redoStack.length = 0;
-
-        saveAnnotation(pageIndex);
-
+        saveUnifiedAnnotation(currentPageIndex);
         updateHistoryButtons();
     }
 
-    // Kembalikan kondisi canvas
-    function restoreCanvas(pageIndex, imageData) {
-
-        const canvas = annotationCanvases[pageIndex];
-
-        if (!canvas) return;
-
-        const context = canvas.getContext('2d');
-
-        context.clearRect(
-            0,
-            0,
-            canvas.width,
-            canvas.height
-        );
-
-        context.putImageData(imageData, 0, 0);
-
-        saveAnnotation(pageIndex);
+    function restoreStageSnapshot(imageData) {
+        if (!imageData) return;
+        const ctx = stageCanvas.getContext('2d');
+        ctx.clearRect(0, 0, stageCanvas.width, stageCanvas.height);
+        ctx.putImageData(imageData, 0, 0);
+        saveUnifiedAnnotation(currentPageIndex);
     }
 
-    // UNDO
     function undoAnnotation() {
-
-        if (activeAnnotationStroke) return;
-        if (undoStack.length === 0) return;
-
+        if (activeAnnotationStroke || undoStack.length === 0) return;
         const action = undoStack.pop();
-
-        restoreCanvas(
-            action.pageIndex,
-            action.before
-        );
-
+        restoreStageSnapshot(action.before);
         redoStack.push(action);
-
         updateHistoryButtons();
     }
 
-    // REDO
     function redoAnnotation() {
-
-        if (activeAnnotationStroke) return;
-        if (redoStack.length === 0) return;
-
+        if (activeAnnotationStroke || redoStack.length === 0) return;
         const action = redoStack.pop();
-
-        restoreCanvas(
-            action.pageIndex,
-            action.after
-        );
-
+        restoreStageSnapshot(action.after);
         undoStack.push(action);
-
         updateHistoryButtons();
     }
 
-    // Event tombol
     undoButton.addEventListener('click', undoAnnotation);
     redoButton.addEventListener('click', redoAnnotation);
-
     updateHistoryButtons();
 
+    function syncUnifiedStageCanvasSize(preserveContent = true) {
+        const cssWidth = Math.max(1, stage.scrollWidth || stage.clientWidth);
+        const cssHeight = Math.max(1, stage.scrollHeight || stage.clientHeight);
+        const targetW = Math.round(cssWidth * ANNOTATION_DPR);
+        const targetH = Math.round(cssHeight * ANNOTATION_DPR);
 
+        stageCanvas.style.position = 'absolute';
+        stageCanvas.style.top = '0';
+        stageCanvas.style.left = '0';
+        stageCanvas.style.width = `${cssWidth}px`;
+        stageCanvas.style.height = `${cssHeight}px`;
+        stageCanvas.style.zIndex = '25';
+
+        if (stageCanvas.width === targetW && stageCanvas.height === targetH) {
+            return;
+        }
+
+        let prevDataUrl = null;
+        if (preserveContent && stageCanvas.width > 0 && stageCanvas.height > 0) {
+            try {
+                prevDataUrl = stageCanvas.toDataURL('image/png');
+            } catch (_) {
+                prevDataUrl = null;
+            }
+        }
+
+        stageCanvas.width = targetW;
+        stageCanvas.height = targetH;
+
+        const ctx = stageCanvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+
+        if (prevDataUrl) {
+            const img = new Image();
+            img.onload = () => {
+                ctx.drawImage(img, 0, 0, targetW, targetH);
+            };
+            img.src = prevDataUrl;
+        }
+    }
 
     function setAnnotationMode(mode) {
         annotationMode = mode;
@@ -264,39 +320,18 @@ document.addEventListener('DOMContentLoaded', async function () {
 
         const isDrawingMode = mode !== 'read';
 
-        // Canvas halaman PDF
-        annotationCanvases.forEach(canvas => {
-            canvas.classList.toggle(
-                'drawing-active',
-                isDrawingMode
-            );
-
-            canvas.style.cursor =
-                mode === 'eraser' ? 'cell' : 'crosshair';
-        });
-
-        // Canvas area luar buku
-        stageCanvas.classList.toggle(
-            'drawing-active',
-            isDrawingMode
-        );
-
-        stageCanvas.style.cursor =
-            mode === 'eraser' ? 'cell' : 'crosshair';
-
-        stage.classList.toggle(
-            'annotation-drawing',
-            isDrawingMode
-        );
+        stageCanvas.classList.toggle('drawing-active', isDrawingMode);
+        stageCanvas.style.pointerEvents = isDrawingMode ? 'auto' : 'none';
+        stageCanvas.style.cursor = mode === 'eraser' ? 'cell' : 'crosshair';
+        stage.classList.toggle('annotation-drawing', isDrawingMode);
 
         document.getElementById('annotationStatus').textContent =
             'Mode: ' + mode.charAt(0).toUpperCase() + mode.slice(1);
     }
 
-    document.getElementById('readTool')
-        .addEventListener('click', () => {
-            setAnnotationMode('read');
-        });
+    document.getElementById('readTool').addEventListener('click', () => {
+        setAnnotationMode('read');
+    });
 
     document.getElementById('penTool').addEventListener('click', () => {
         setAnnotationMode('pen');
@@ -306,207 +341,123 @@ document.addEventListener('DOMContentLoaded', async function () {
         setAnnotationMode('eraser');
     });
 
-
-    function clearAnnotationCanvas(pageIndex) {
-
+    function clearUnifiedAnnotations() {
         if (activeAnnotationStroke) return;
-
-        const canvas = annotationCanvases[pageIndex];
-
-        if (!canvas) return;
-
-        // Simpan sebelum dihapus
-        const before = captureCanvas(canvas);
-
-        const context = canvas.getContext('2d');
-
-        context.clearRect(
-            0,
-            0,
-            canvas.width,
-            canvas.height
-        );
-
-        // Masukkan penghapusan ke history
-        recordAnnotationAction(
-            pageIndex,
-            before
-        );
+        const before = captureStageSnapshot();
+        const context = stageCanvas.getContext('2d');
+        context.clearRect(0, 0, stageCanvas.width, stageCanvas.height);
+        recordAnnotationAction(before);
     }
 
-    // Clear Page
-    document.getElementById('clearAnnotations')
-        .addEventListener('click', () => {
+    // Dukung tombol Clear Canvas baik di Teaching Mode (#clearStageAnnotations) maupun Studio (#clearAnnotations)
+    const clearPageBtn = document.getElementById('clearAnnotations');
+    let clearStageBtn = document.getElementById('clearStageAnnotations');
 
-            clearAnnotationCanvas(currentPageIndex);
-
-        });
-
-    // Clear Area
-    document.getElementById('clearStageAnnotations')
-        .addEventListener('click', () => {
-
-            clearAnnotationCanvas('stage');
-
-        });
-
-
-    function getAnnotationKey(pageIndex) {
-
-        if (pageIndex === 'stage') {
-            return `myflipbook_annotation_${bookId}_stage`;
+    if (isTeachingMode) {
+        if (!clearStageBtn) {
+            const redoBtn = document.getElementById('redoAnnotation');
+            if (redoBtn && redoBtn.parentElement) {
+                const group = document.createElement('div');
+                group.className = 'tr-tool-group';
+                clearStageBtn = document.createElement('button');
+                clearStageBtn.type = 'button';
+                clearStageBtn.id = 'clearStageAnnotations';
+                clearStageBtn.className = 'btn btn-outline-danger btn-sm';
+                clearStageBtn.title = 'Hapus seluruh anotasi pada kanvas';
+                clearStageBtn.innerHTML = '<i class="bi bi-trash3"></i> Clear Canvas';
+                group.appendChild(clearStageBtn);
+                redoBtn.parentElement.after(group);
+            }
         }
-
-        return `myflipbook_annotation_${bookId}_${pageIndex + 1}`;
-    }
-
-
-    function saveAnnotation(pageIndex) {
-
-        const canvas = annotationCanvases[pageIndex];
-
-        if (!canvas) return;
-
-        const key = getAnnotationKey(pageIndex);
-
-        try {
-            localStorage.setItem(
-                key,
-                canvas.toDataURL('image/png')
-            );
-        } catch (error) {
-            console.error('Gagal menyimpan anotasi:', error);
+        if (clearStageBtn) {
+            clearStageBtn.hidden = false;
+            clearStageBtn.removeAttribute('hidden');
+            clearStageBtn.style.display = 'inline-flex';
+            clearStageBtn.className = 'btn btn-outline-danger btn-sm';
+            clearStageBtn.innerHTML = '<i class="bi bi-trash3"></i> Clear Canvas';
+            clearStageBtn.title = 'Hapus seluruh anotasi pada kanvas';
+            clearStageBtn.addEventListener('click', clearUnifiedAnnotations);
+        }
+        if (clearPageBtn) {
+            clearPageBtn.addEventListener('click', clearUnifiedAnnotations);
+        }
+    } else {
+        if (clearPageBtn) {
+            clearPageBtn.hidden = false;
+            clearPageBtn.removeAttribute('hidden');
+            clearPageBtn.innerHTML = '<i class="bi bi-trash me-1"></i> Clear Canvas';
+            clearPageBtn.title = 'Hapus seluruh anotasi pada kanvas';
+            clearPageBtn.addEventListener('click', clearUnifiedAnnotations);
+        }
+        if (clearStageBtn) {
+            clearStageBtn.remove();
         }
     }
-
-    function loadAnnotation(canvas, pageIndex) {
-
-        const key = getAnnotationKey(pageIndex);
-
-        const savedData = localStorage.getItem(key);
-
-        if (!savedData) return;
-
-        const image = new Image();
-
-        image.onload = () => {
-            canvas.getContext('2d').drawImage(
-                image,
-                0,
-                0,
-                canvas.width,
-                canvas.height
-            );
-        };
-
-        image.src = savedData;
-    }
-
 
     function drawShape(context, shape, startX, startY, endX, endY) {
-
         context.beginPath();
 
         switch (shape) {
-
-            // Garis lurus
             case 'line':
-
                 context.moveTo(startX, startY);
                 context.lineTo(endX, endY);
-
                 break;
 
-            // Kotak
             case 'rectangle':
-
-                context.rect(
-                    startX,
-                    startY,
-                    endX - startX,
-                    endY - startY
-                );
-
+                context.rect(startX, startY, endX - startX, endY - startY);
                 break;
 
-            // Lingkaran / Oval
-            case 'ellipse':
-
+            case 'ellipse': {
                 const centerX = (startX + endX) / 2;
                 const centerY = (startY + endY) / 2;
-
                 const radiusX = Math.abs(endX - startX) / 2;
                 const radiusY = Math.abs(endY - startY) / 2;
-
                 if (radiusX === 0 || radiusY === 0) return;
-
-                context.ellipse(
-                    centerX,
-                    centerY,
-                    radiusX,
-                    radiusY,
-                    0,
-                    0,
-                    Math.PI * 2
-                );
-
+                context.ellipse(centerX, centerY, radiusX, radiusY, 0, 0, Math.PI * 2);
                 break;
+            }
 
-            // Panah
-            case 'arrow':
-
+            case 'arrow': {
                 const dx = endX - startX;
                 const dy = endY - startY;
-
                 const distance = Math.hypot(dx, dy);
-
                 if (distance === 0) return;
 
                 const angle = Math.atan2(dy, dx);
-
                 const headLength = Math.min(
-                    Math.max(12, context.lineWidth * 4),
+                    Math.max(12 * ANNOTATION_DPR, context.lineWidth * 4),
                     distance * 0.45
                 );
 
                 context.moveTo(startX, startY);
                 context.lineTo(endX, endY);
-
                 context.moveTo(endX, endY);
-
                 context.lineTo(
                     endX - headLength * Math.cos(angle - Math.PI / 6),
                     endY - headLength * Math.sin(angle - Math.PI / 6)
                 );
-
                 context.moveTo(endX, endY);
-
                 context.lineTo(
                     endX - headLength * Math.cos(angle + Math.PI / 6),
                     endY - headLength * Math.sin(angle + Math.PI / 6)
                 );
-
                 break;
+            }
         }
 
         context.stroke();
         context.closePath();
     }
 
-
-    function initializeAnnotation(canvas, pageIndex) {
-
+    function initializeUnifiedAnnotation(canvas) {
         const context = canvas.getContext('2d');
 
         let isDrawing = false;
         let activePointer = null;
-
         let startX = 0;
         let startY = 0;
-
         let lastX = 0;
         let lastY = 0;
-
         let snapshot = null;
 
         let activeMode;
@@ -514,256 +465,136 @@ document.addEventListener('DOMContentLoaded', async function () {
         let activeColor;
         let activeSize;
 
-        // Mencegah konflik dengan StPageFlip
         const blockedEvents = [
-            'mousedown',
-            'mousemove',
-            'mouseup',
-            'click',
-            'dblclick',
-            'touchstart',
-            'touchmove',
-            'touchend',
-            'touchcancel'
+            'mousedown', 'mousemove', 'mouseup', 'click', 'dblclick',
+            'touchstart', 'touchmove', 'touchend', 'touchcancel'
         ];
 
         blockedEvents.forEach(eventName => {
-
             canvas.addEventListener(eventName, event => {
-
                 if (annotationMode !== 'read') {
                     event.stopPropagation();
                 }
-
             });
-
         });
 
-        // Ambil posisi mouse pada canvas
         function getPosition(event) {
-
             const rect = canvas.getBoundingClientRect();
-
             return {
-                x: (event.clientX - rect.left) *
-                    (canvas.width / rect.width),
-
-                y: (event.clientY - rect.top) *
-                    (canvas.height / rect.height)
+                x: (event.clientX - rect.left) * (canvas.width / rect.width),
+                y: (event.clientY - rect.top) * (canvas.height / rect.height)
             };
         }
 
-        // Pengaturan tinta
         function applyBrush() {
-
             context.globalCompositeOperation =
-                activeMode === 'eraser'
-                    ? 'destination-out'
-                    : 'source-over';
+                activeMode === 'eraser' ? 'destination-out' : 'source-over';
 
+            context.imageSmoothingEnabled = true;
+            context.imageSmoothingQuality = 'high';
             context.strokeStyle = activeColor;
             context.fillStyle = activeColor;
-            context.lineWidth = activeSize;
-
+            context.lineWidth = activeSize * ANNOTATION_DPR;
             context.lineCap = 'round';
             context.lineJoin = 'round';
         }
 
-        // MULAI MENGGAMBAR
         canvas.addEventListener('pointerdown', event => {
-
             if (annotationMode === 'read') return;
-
-            if (
-                isDrawing ||
-                activeAnnotationStroke ||
-                event.button !== 0
-            ) return;
+            if (isDrawing || activeAnnotationStroke || event.button !== 0) return;
 
             event.preventDefault();
             event.stopPropagation();
 
-            if (pageIndex !== 'stage') {
-                currentPageIndex = pageIndex;
-            }
-
             const position = getPosition(event);
-
             startX = position.x;
             startY = position.y;
-
             lastX = startX;
             lastY = startY;
 
-            // Simpan pengaturan untuk satu tarikan garis
             activeMode = annotationMode;
             activeShape = annotationShape;
             activeColor = annotationColor;
             activeSize = annotationSize;
 
-
-
-
-            // Simpan kondisi sebelum menggambar
-            snapshot = captureCanvas(canvas);
-
+            snapshot = captureStageSnapshot();
             isDrawing = true;
             activeAnnotationStroke = true;
             activePointer = event.pointerId;
 
             updateHistoryButtons();
-
             canvas.setPointerCapture(event.pointerId);
-
             applyBrush();
 
-            if (
-                activeMode === 'eraser' ||
-                activeShape === 'freehand'
-            ) {
+            if (activeMode === 'eraser' || activeShape === 'freehand') {
                 context.beginPath();
-
-                context.arc(
-                    startX,
-                    startY,
-                    activeSize / 2,
-                    0,
-                    Math.PI * 2
-                );
-
+                context.arc(startX, startY, context.lineWidth / 2, 0, Math.PI * 2);
                 context.fill();
                 context.closePath();
             }
-
         });
 
-
-        // Proses menggambar
         function drawTo(position) {
-
             applyBrush();
 
-            // Freehand atau Eraser
-            if (
-                activeMode === 'eraser' ||
-                activeShape === 'freehand'
-            ) {
-
+            if (activeMode === 'eraser' || activeShape === 'freehand') {
                 context.beginPath();
-
                 context.moveTo(lastX, lastY);
                 context.lineTo(position.x, position.y);
-
                 context.stroke();
                 context.closePath();
 
                 lastX = position.x;
                 lastY = position.y;
-
             } else {
-
-                // Kembalikan canvas sebelum preview bentuk
                 if (snapshot) {
                     context.putImageData(snapshot, 0, 0);
                 }
-
-                drawShape(
-                    context,
-                    activeShape,
-                    startX,
-                    startY,
-                    position.x,
-                    position.y
-                );
-
+                drawShape(context, activeShape, startX, startY, position.x, position.y);
             }
         }
 
-        // SAAT MOUSE BERGERAK
         canvas.addEventListener('pointermove', event => {
-
-            if (!isDrawing) return;
-            if (event.pointerId !== activePointer) return;
-
+            if (!isDrawing || event.pointerId !== activePointer) return;
             event.preventDefault();
             event.stopPropagation();
-
             drawTo(getPosition(event));
-
         });
 
-        // SELESAI MENGGAMBAR
-
         function finishDrawing(event) {
-
-            if (!isDrawing) return;
-
-            if (event.pointerId !== activePointer) return;
-
+            if (!isDrawing || event.pointerId !== activePointer) return;
             event.stopPropagation();
 
             const before = snapshot;
-
             const completed = event.type === 'pointerup';
 
             if (completed) {
-
-                // Selesaikan gambar
                 drawTo(getPosition(event));
-
             } else if (before) {
-
-                // Batalkan gambar jika interaksi terputus
                 context.putImageData(before, 0, 0);
             }
 
             isDrawing = false;
             activeAnnotationStroke = false;
             activePointer = null;
-
             snapshot = null;
 
             context.closePath();
-
             context.globalCompositeOperation = 'source-over';
 
-            // Simpan satu tindakan ke history
             if (completed && before) {
-
-                recordAnnotationAction(
-                    pageIndex,
-                    before
-                );
-
+                recordAnnotationAction(before);
             }
 
             updateHistoryButtons();
         }
 
-
-        canvas.addEventListener(
-            'pointerup',
-            finishDrawing
-        );
-
-        canvas.addEventListener(
-            'pointercancel',
-            finishDrawing
-        );
-
-        canvas.addEventListener(
-            'lostpointercapture',
-            finishDrawing
-        );
-
-        // Muat anotasi yang sudah tersimpan
-        loadAnnotation(canvas, pageIndex);
+        canvas.addEventListener('pointerup', finishDrawing);
+        canvas.addEventListener('pointercancel', finishDrawing);
+        canvas.addEventListener('lostpointercapture', finishDrawing);
     }
 
-    // Keyboard shortcuts
     document.addEventListener('keydown', event => {
-
-        // Jangan ganggu input form
         if (
             event.target.matches('input, textarea, select') ||
             event.target.isContentEditable
@@ -772,223 +603,146 @@ document.addEventListener('DOMContentLoaded', async function () {
         if (!event.ctrlKey && !event.metaKey) return;
 
         const key = event.key.toLowerCase();
-
-        // Ctrl + Z
         if (key === 'z' && !event.shiftKey) {
-
             event.preventDefault();
-
             undoAnnotation();
-        }
-
-        // Ctrl + Y atau Ctrl + Shift + Z
-        if (
-            key === 'y' ||
-            (key === 'z' && event.shiftKey)
-        ) {
-
+        } else if (key === 'y' || (key === 'z' && event.shiftKey)) {
             event.preventDefault();
-
             redoAnnotation();
         }
     });
 
-
-
-
     try {
         const pdf = await pdfjsLib.getDocument({
-
             url: pdfUrl,
-
             isEvalSupported: false,
-
             enableXfa: false
-
         }).promise;
 
         totalPages.textContent = pdf.numPages + ' halaman';
 
         const firstPage = await pdf.getPage(1);
-        const viewport = firstPage.getViewport({ scale: 1 });
+        const baseViewport = firstPage.getViewport({ scale: 1 });
 
-        const availableWidth = stage.clientWidth - 32;
+        const stageRect = stage.getBoundingClientRect();
+        const availableWidth = Math.max(320, (stageRect.width || stage.clientWidth || 960) - 48);
+        const availableHeight = Math.max(560, (stageRect.height || window.innerHeight - 130) - 36);
 
-        const maxWidth = Math.max(
-            1,
-            Math.min(500, Math.floor(availableWidth / 2))
+        const maxDisplayWidth = isTeachingMode
+            ? Math.floor(availableWidth / 2)
+            : Math.min(680, Math.floor(availableWidth / 2));
+
+        const maxDisplayHeight = isTeachingMode
+            ? availableHeight
+            : Math.min(880, availableHeight);
+
+        const displayScale = Math.min(
+            maxDisplayWidth / baseViewport.width,
+            maxDisplayHeight / baseViewport.height
         );
 
-        const maxHeight = window.innerHeight < 800
-            ? 500
-            : 650;
+        const pageWidth = Math.max(280, Math.floor(baseViewport.width * displayScale));
+        const pageHeight = Math.max(380, Math.floor(baseViewport.height * displayScale));
 
-        const scale = Math.min(
-            maxWidth / viewport.width,
-            maxHeight / viewport.height
-        );
+        // Resolusi render HD PDF
+        const dpr = Math.max(window.devicePixelRatio || 1, 2);
+        const hdRenderScale = Math.max(displayScale * dpr * 1.35, 2.6);
 
-        const pageWidth = Math.floor(viewport.width * scale);
-        const pageHeight = Math.floor(viewport.height * scale);
         const pageElements = [];
 
         for (let i = 1; i <= pdf.numPages; i++) {
             const page = i === 1 ? firstPage : await pdf.getPage(i);
-            const viewport = page.getViewport({ scale });
+            const hdViewport = page.getViewport({ scale: hdRenderScale });
 
             const canvas = document.createElement('canvas');
-            const context = canvas.getContext('2d');
+            const context = canvas.getContext('2d', { alpha: false });
 
-            canvas.width = Math.floor(viewport.width);
-            canvas.height = Math.floor(viewport.height);
+            canvas.width = Math.floor(hdViewport.width);
+            canvas.height = Math.floor(hdViewport.height);
+            canvas.style.width = '100%';
+            canvas.style.height = '100%';
+            canvas.style.pointerEvents = 'none';
+            canvas.style.userSelect = 'none';
+            canvas.draggable = false;
+
+            context.imageSmoothingEnabled = true;
+            context.imageSmoothingQuality = 'high';
 
             await page.render({
                 canvasContext: context,
-                viewport: viewport
+                viewport: hdViewport,
+                intent: 'display'
             }).promise;
 
             // Generate thumbnail dari halaman pertama
-            if (
-                i === 1 &&
-                reader.dataset.needsMetadata === '1'
-            ) {
+            if (i === 1 && reader.dataset.needsMetadata === '1') {
                 try {
                     const response = await fetch(
                         reader.dataset.pagesUrl,
                         {
                             method: 'PATCH',
-
                             headers: {
                                 'Content-Type': 'application/json',
                                 'Accept': 'application/json',
                                 'X-CSRF-TOKEN': reader.dataset.csrfToken
                             },
-
                             body: JSON.stringify({
                                 total_pages: pdf.numPages,
-
                                 thumbnail: canvas.toDataURL('image/png')
                             })
                         }
                     );
 
                     if (!response.ok) {
-                        throw new Error(
-                            'Metadata gagal disimpan: ' + response.status
-                        );
+                        throw new Error('Metadata gagal disimpan: ' + response.status);
                     }
 
-                    const data = await response.json();
-
-                    console.log('Metadata berhasil disimpan:', data);
-
                     reader.dataset.needsMetadata = '0';
-
                 } catch (error) {
                     console.error('Metadata error:', error);
                 }
             }
 
-
             const pageElement = document.createElement('div');
             pageElement.className = 'flipbook-page';
-
             pageElement.appendChild(canvas);
 
-            // Buat lapisan anotasi
-            // ==============================
-            // PAGE ANNOTATION
-            // KHUSUS STUDIO WRM
-            // ==============================
-
-            if (!isTeachingMode) {
-
-                const annotationCanvas =
-                    document.createElement('canvas');
-
-                annotationCanvas.className =
-                    'annotation-canvas';
-
-                annotationCanvas.width = canvas.width;
-
-                annotationCanvas.height = canvas.height;
-
-                pageElement.appendChild(annotationCanvas);
-
-                const pageIndex = i - 1;
-
-                annotationCanvases[pageIndex] =
-                    annotationCanvas;
-
-                initializeAnnotation(
-                    annotationCanvas,
-                    pageIndex
-                );
-
-            }
             audioHotspots.mount(pageElement, i);
-            videoHotspots.mount(
-                pageElement,
-                i
-            );
+            videoHotspots.mount(pageElement, i);
 
             pageElements.push(pageElement);
-
-            console.log('Halaman berhasil dirender:', i);
         }
 
         loadingMessage.style.display = 'none';
         bookContainer.style.display = 'block';
         reader.style.display = 'block';
-        // Pastikan container bersih
         bookContainer.innerHTML = '';
 
-        // Masukkan kembali seluruh halaman yang sudah dirender
         pageElements.forEach((page) => {
             bookContainer.appendChild(page);
         });
 
-        console.log(
-            'Jumlah halaman HTML:',
-            bookContainer.querySelectorAll('.flipbook-page').length
-        );
-
-        // Atur ukuran container
         bookContainer.style.width = `${pageWidth * 2}px`;
         bookContainer.style.height = `${pageHeight}px`;
         bookContainer.style.margin = '0 auto';
 
         const pageFlip = new PageFlip(bookContainer, {
-
             width: pageWidth,
             height: pageHeight,
-
-            size: isTeachingMode ? 'stretch' : 'fixed',
-
-            minWidth: isTeachingMode ? 1 : 250,
-            maxWidth: isTeachingMode ? 10000 : 550,
-
-            minHeight: isTeachingMode ? 1 : 350,
-            maxHeight: isTeachingMode ? 10000 : 750,
-
-            autoSize: !isTeachingMode,
-
+            size: 'stretch',
+            minWidth: 1,
+            maxWidth: 10000,
+            minHeight: 1,
+            maxHeight: 10000,
+            autoSize: false,
             showCover: !isTeachingMode,
-
             usePortrait: !isTeachingMode,
-
             drawShadow: true,
-
-            maxShadowOpacity: isTeachingMode ? 0.15 : 0.5,
-
+            maxShadowOpacity: isTeachingMode ? 0.15 : 0.4,
             showPageCorners: !isTeachingMode,
-
             mobileScrollSupport: isTeachingMode,
-
             flippingTime: 700
-
         });
-
 
         pageFlip.loadFromHTML(
             bookContainer.querySelectorAll('.flipbook-page')
@@ -996,643 +750,327 @@ document.addEventListener('DOMContentLoaded', async function () {
         audioHotspots.connectPageFlip(pageFlip);
         videoHotspots.connectPageFlip(pageFlip);
 
-        // Atur ukuran canvas area luar buku
-        stageCanvas.width = stage.clientWidth;
-        stageCanvas.height = stage.clientHeight;
-
-        // Daftarkan canvas area luar
-        annotationCanvases['stage'] = stageCanvas;
-
-        // Gunakan kembali fungsi anotasi yang sudah ada
-        initializeAnnotation(stageCanvas, 'stage');
-
-        // Mode awal
+        // Inisialisasi 1 layer anotasi HD (buku + background menyatu)
+        stage.style.position = 'relative';
+        syncUnifiedStageCanvasSize(false);
+        initializeUnifiedAnnotation(stageCanvas);
+        loadUnifiedAnnotation(0);
         setAnnotationMode('read');
 
-
-        console.log('Jumlah halaman Flipbook:', pageFlip.getPageCount());
-
         function updateCounter(page = 0) {
-
             const count = pageFlip.getPageCount();
-
             const firstPage = page + 1;
-
-            const lastPage = Math.min(
-                firstPage + 1,
-                count
-            );
+            const lastPage = Math.min(firstPage + 1, count);
 
             if (isTeachingMode) {
-
                 pageCounter.textContent =
                     firstPage === lastPage
                         ? `${firstPage}`
                         : `${firstPage}–${lastPage}`;
-
             } else {
-
-                pageCounter.textContent =
-                    `${firstPage} / ${count}`;
-
+                pageCounter.textContent = `${firstPage} / ${count}`;
             }
-
         }
 
-        pageFlip.on('flip', event => updateCounter(event.data));
         pageFlip.on('flip', event => {
+            updateCounter(event.data);
             currentPageIndex = event.data;
+            undoStack.length = 0;
+            redoStack.length = 0;
+            updateHistoryButtons();
+            loadUnifiedAnnotation(currentPageIndex);
         });
 
         updateCounter();
 
         prevButton.disabled = false;
         nextButton.disabled = false;
-
         prevButton.onclick = () => pageFlip.flipPrev();
         nextButton.onclick = () => pageFlip.flipNext();
 
         // ============================
         // TEACHING MODE ZOOM
         // ============================
-
-
-        // ======================================
-        // TEACHING MODE - ZOOM & FIT FIX
-        // ======================================
-
         if (isTeachingMode) {
-
-            const viewport = document.getElementById(
-                'teacherViewport'
-            );
-
-            const zoomInButton = document.getElementById(
-                'zoomIn'
-            );
-
-            const zoomOutButton = document.getElementById(
-                'zoomOut'
-            );
-
-            const zoomResetButton = document.getElementById(
-                'zoomReset'
-            );
-
-            const zoomValue = document.getElementById(
-                'zoomValue'
-            );
-
-            const sidePrev = document.getElementById(
-                'sidePrev'
-            );
-
-            const sideNext = document.getElementById(
-                'sideNext'
-            );
-
+            const viewport = document.getElementById('teacherViewport');
+            const zoomInButton = document.getElementById('zoomIn');
+            const zoomOutButton = document.getElementById('zoomOut');
+            const zoomResetButton = document.getElementById('zoomReset');
+            const zoomValue = document.getElementById('zoomValue');
+            const sidePrev = document.getElementById('sidePrev');
+            const sideNext = document.getElementById('sideNext');
 
             let zoomLevel = 1;
-
             const minZoom = 0.5;
             const maxZoom = 3;
             const zoomStep = 0.25;
-
-            // Rasio asli satu halaman
             const pageRatio = pageWidth / pageHeight;
-
-            // Ruang kosong kiri dan kanan untuk navigasi
-            const horizontalGap = 120;
-
-            // Ruang kosong atas dan bawah
             const verticalGap = 32;
-
             let resizeFrame = null;
 
-
-            // ==================================
-            // CALCULATE FIT SIZE
-            // ==================================
-
             function getFitSize() {
-
-                // Ukuran area reader yang sebenarnya
                 const viewportWidth = viewport.clientWidth;
                 const viewportHeight = viewport.clientHeight;
+                const horizontalGap = viewportWidth < 768 ? 64 : 100;
+                const vGap = 16;
 
-                // Margin menyesuaikan ukuran layar
-                const horizontalGap = viewportWidth < 768
-                    ? 64
-                    : 100;
-
-                const verticalGap = 16;
-
-                const availableWidth = Math.max(
-                    2,
-                    viewportWidth - horizontalGap
-                );
-
-                const availableHeight = Math.max(
-                    1,
-                    viewportHeight - verticalGap
-                );
-
-                // Rasio dua halaman buku
+                const availableWidth = Math.max(2, viewportWidth - horizontalGap);
+                const availableHeight = Math.max(1, viewportHeight - vGap);
                 const spreadRatio = pageRatio * 2;
 
-                // Gunakan ruang semaksimal mungkin
-                // tanpa mengubah rasio asli buku.
-
-                const height = Math.min(
-                    availableHeight,
-                    availableWidth / spreadRatio
-                );
-
+                const height = Math.min(availableHeight, availableWidth / spreadRatio);
                 const width = height * spreadRatio;
 
                 return {
                     width: Math.floor(width),
                     height: Math.floor(height),
-
                     horizontalGap,
-                    verticalGap,
-
-                    // Kompatibilitas Teacher Reader
+                    verticalGap: vGap,
                     gapX: horizontalGap
                 };
-
             }
 
-
-            // ==================================
-            // APPLY ZOOM
-            // ==================================
-
             function applyZoom(resetScroll = false) {
-
-                if (
-                    !viewport.clientWidth ||
-                    !viewport.clientHeight ||
-                    activeAnnotationStroke
-                ) {
+                if (!viewport.clientWidth || !viewport.clientHeight || activeAnnotationStroke) {
                     return;
                 }
 
-
                 const fit = getFitSize();
-
-                const width = Math.max(
-                    2,
-                    Math.floor(fit.width * zoomLevel)
-                );
-
-                const height = Math.max(
-                    1,
-                    Math.floor(fit.height * zoomLevel)
-                );
-
-
-                // Simpan halaman aktif
-
-                const currentPage =
-                    pageFlip.getCurrentPageIndex();
-
-
-                // ==================================
-                // RESET AREA SIZE
-                // ==================================
+                const width = Math.max(2, Math.floor(fit.width * zoomLevel));
+                const height = Math.max(1, Math.floor(fit.height * zoomLevel));
+                const currentPage = pageFlip.getCurrentPageIndex();
 
                 if (zoomLevel <= 1) {
-
                     stage.style.width = '100%';
                     stage.style.height = '100%';
-
                 } else {
-
-                    // Jika zoom lebih dari 100%,
-                    // sediakan area scroll yang cukup.
-
-                    stage.style.width =
-                        `max(100%, ${width + fit.gapX}px)`;
-
-                    stage.style.height =
-                        `max(100%, ${height + verticalGap}px)`;
-
+                    stage.style.width = `max(100%, ${width + fit.gapX}px)`;
+                    stage.style.height = `max(100%, ${height + verticalGap}px)`;
                 }
-
-
-                // ==================================
-                // RESIZE BOOK
-                // ==================================
 
                 bookContainer.style.width = `${width}px`;
-
                 bookContainer.style.height = `${height}px`;
-
                 bookContainer.style.minWidth = '0';
-
                 bookContainer.style.minHeight = '0';
-
                 bookContainer.style.maxWidth = 'none';
-
                 bookContainer.style.maxHeight = 'none';
 
-
-                // Sesuaikan wrapper internal PageFlip
-
-                const wrapper = bookContainer.querySelector(
-                    '.stf__wrapper'
-                );
-
-                const block = bookContainer.querySelector(
-                    '.stf__block'
-                );
-
+                const wrapper = bookContainer.querySelector('.stf__wrapper');
+                const block = bookContainer.querySelector('.stf__block');
                 [wrapper, block].forEach(element => {
-
                     if (!element) return;
-
                     element.style.width = '100%';
-
                     element.style.height = '100%';
-
                     element.style.paddingBottom = '0';
-
                 });
-
-
-                // ==================================
-                // UPDATE RENDER
-                // ==================================
-
-                // Baca ukuran terbaru sebelum PageFlip update
-                // agar perubahan layout sudah diterapkan.
 
                 bookContainer.getBoundingClientRect();
-
                 pageFlip.update();
+                syncUnifiedStageCanvasSize(true);
 
-
-                // Pertahankan halaman yang sedang dibuka.
-
-                if (
-                    pageFlip.getCurrentPageIndex()
-                    !== currentPage
-                ) {
-
+                if (pageFlip.getCurrentPageIndex() !== currentPage) {
                     pageFlip.turnToPage(currentPage);
-
                 }
 
-
-                // ==================================
-                // UPDATE BUTTONS
-                // ==================================
-
-                zoomValue.textContent =
-                    `${Math.round(zoomLevel * 100)}%`;
-
-                zoomOutButton.disabled =
-                    zoomLevel <= minZoom;
-
-                zoomInButton.disabled =
-                    zoomLevel >= maxZoom;
-
+                zoomValue.textContent = `${Math.round(zoomLevel * 100)}%`;
+                zoomOutButton.disabled = zoomLevel <= minZoom;
+                zoomInButton.disabled = zoomLevel >= maxZoom;
                 zoomResetButton.disabled = false;
 
-
-                // ==================================
-                // SCROLL POSITION
-                // ==================================
-
                 if (resetScroll || zoomLevel <= 1) {
-
                     viewport.scrollLeft = 0;
-
                     viewport.scrollTop = 0;
-
                 } else {
-
-                    viewport.scrollLeft = Math.max(
-
-                        0,
-
-                        (viewport.scrollWidth -
-                            viewport.clientWidth) / 2
-
-                    );
-
-                    viewport.scrollTop = Math.max(
-
-                        0,
-
-                        (viewport.scrollHeight -
-                            viewport.clientHeight) / 2
-
-                    );
-
+                    viewport.scrollLeft = Math.max(0, (viewport.scrollWidth - viewport.clientWidth) / 2);
+                    viewport.scrollTop = Math.max(0, (viewport.scrollHeight - viewport.clientHeight) / 2);
                 }
-
             }
 
-
-            // ==================================
-            // ZOOM IN
-            // ==================================
-
             zoomInButton.addEventListener('click', () => {
-
                 if (activeAnnotationStroke) return;
-
-                zoomLevel = Math.min(
-                    maxZoom,
-                    zoomLevel + zoomStep
-                );
-
+                zoomLevel = Math.min(maxZoom, zoomLevel + zoomStep);
                 applyZoom();
-
             });
-
-
-            // ==================================
-            // ZOOM OUT
-            // ==================================
 
             zoomOutButton.addEventListener('click', () => {
-
                 if (activeAnnotationStroke) return;
-
-                zoomLevel = Math.max(
-                    minZoom,
-                    zoomLevel - zoomStep
-                );
-
+                zoomLevel = Math.max(minZoom, zoomLevel - zoomStep);
                 applyZoom();
-
             });
-
-
-            // ==================================
-            // FIT TO SCREEN
-            // ==================================
 
             zoomResetButton.addEventListener('click', () => {
-
                 if (activeAnnotationStroke) return;
-
                 zoomLevel = 1;
-
-                // Reset ukuran stage sebelum menghitung Fit.
-
                 stage.style.width = '100%';
-
                 stage.style.height = '100%';
-
                 viewport.scrollLeft = 0;
-
                 viewport.scrollTop = 0;
-
                 cancelAnimationFrame(resizeFrame);
-
-                resizeFrame = requestAnimationFrame(() => {
-
-                    applyZoom(true);
-
-                });
-
+                resizeFrame = requestAnimationFrame(() => applyZoom(true));
             });
 
-
-            // ==================================
-            // SIDE NAVIGATION
-            // ==================================
-
             sidePrev?.addEventListener('click', () => {
-
-                if (!activeAnnotationStroke) {
-
-                    pageFlip.flipPrev();
-
-                }
-
+                if (!activeAnnotationStroke) pageFlip.flipPrev();
             });
 
             sideNext?.addEventListener('click', () => {
-
-                if (!activeAnnotationStroke) {
-
-                    pageFlip.flipNext();
-
-                }
-
+                if (!activeAnnotationStroke) pageFlip.flipNext();
             });
 
             function updateSideNavigation() {
-
-                const current =
-                    pageFlip.getCurrentPageIndex();
-
-                const count =
-                    pageFlip.getPageCount();
-
-                if (sidePrev) {
-
-                    sidePrev.disabled = current === 0;
-
-                }
-
-                if (sideNext) {
-
-                    sideNext.disabled = current + 2 >= count;
-
-                }
-
+                const current = pageFlip.getCurrentPageIndex();
+                const count = pageFlip.getPageCount();
+                if (sidePrev) sidePrev.disabled = current === 0;
+                if (sideNext) sideNext.disabled = current + 2 >= count;
             }
 
             pageFlip.on('flip', updateSideNavigation);
-
             updateSideNavigation();
 
-
-            // ==================================
-            // RESPONSIVE & FULLSCREEN RESIZE
-            // ==================================
-
             function scheduleResize() {
-
                 cancelAnimationFrame(resizeFrame);
-
-                resizeFrame = requestAnimationFrame(() => {
-
-                    applyZoom(zoomLevel <= 1);
-
-                });
-
+                resizeFrame = requestAnimationFrame(() => applyZoom(zoomLevel <= 1));
             }
 
-            const resizeObserver = new ResizeObserver(
-                scheduleResize
-            );
-
-            resizeObserver.observe(viewport, {
-                box: 'border-box'
-            });
-
-            window.addEventListener(
-                'resize',
-                scheduleResize
-            );
-
-            document.addEventListener(
-                'fullscreenchange',
-                scheduleResize
-            );
-
-
-            // ==================================
-            // INITIAL FIT
-            // ==================================
-
+            const resizeObserver = new ResizeObserver(scheduleResize);
+            resizeObserver.observe(viewport, { box: 'border-box' });
+            window.addEventListener('resize', scheduleResize);
+            document.addEventListener('fullscreenchange', scheduleResize);
             scheduleResize();
 
-        }
+        } else {
+            // ============================
+            // STUDIO EDITOR ZOOM IN / OUT / FIT
+            // ============================
+            let studioZoom = 1;
+            const minStudioZoom = 0.6;
+            const maxStudioZoom = 2.6;
+            const studioZoomStep = 0.2;
+            const baseSpreadWidth = pageWidth * 2;
+            const baseSpreadHeight = pageHeight;
 
+            const statusBadge = document.getElementById('annotationStatus');
+            const toolbarParent = statusBadge?.parentElement || reader.querySelector('.d-flex');
 
+            const zoomControlsWrap = document.createElement('div');
+            zoomControlsWrap.className = 'd-inline-flex align-items-center gap-1 bg-white border rounded-3 px-2 py-1 ms-2';
+            zoomControlsWrap.innerHTML = `
+                <button type="button" id="studioZoomOut" class="btn btn-outline-secondary btn-sm py-0 px-2" title="Zoom Out (-)">
+                    <i class="bi bi-zoom-out"></i>
+                </button>
+                <span id="studioZoomValue" class="small fw-bold text-dark px-1" style="min-width: 44px; text-align: center;">100%</span>
+                <button type="button" id="studioZoomIn" class="btn btn-outline-secondary btn-sm py-0 px-2" title="Zoom In (+)">
+                    <i class="bi bi-zoom-in"></i>
+                </button>
+                <button type="button" id="studioZoomReset" class="btn btn-outline-secondary btn-sm py-0 px-2" title="Reset Zoom (100%)">
+                    Fit
+                </button>
+            `;
 
-        //     // ZOOM IN
-
-        //     zoomInButton.addEventListener('click', () => {
-
-        //         if (activeAnnotationStroke) return;
-
-        //         zoomLevel = Math.min(
-
-        //             maxZoom,
-
-        //             zoomLevel + zoomStep
-
-        //         );
-
-        //         applyZoom();
-
-        //     });
-
-
-        //     // ZOOM OUT
-
-        //     zoomOutButton.addEventListener('click', () => {
-
-        //         if (activeAnnotationStroke) return;
-
-        //         zoomLevel = Math.max(
-
-        //             minZoom,
-
-        //             zoomLevel - zoomStep
-
-        //         );
-
-        //         applyZoom();
-
-        //     });
-
-
-        //     // FIT TO SCREEN
-
-        //     zoomResetButton.addEventListener('click', () => {
-
-        //         if (activeAnnotationStroke) return;
-
-        //         zoomLevel = 1;
-
-        //         applyZoom();
-
-        //         viewport.scrollTop = 0;
-
-        //     });
-
-
-        //     // RESIZE WINDOW / FULLSCREEN
-
-        //     let resizeFrame;
-
-        //     const resizeObserver = new ResizeObserver(() => {
-
-        //         cancelAnimationFrame(resizeFrame);
-
-        //         resizeFrame = requestAnimationFrame(() => {
-
-        //             if (!activeAnnotationStroke) {
-
-        //                 applyZoom();
-
-        //             }
-
-        //         });
-
-        //     });
-
-        //     resizeObserver.observe(viewport);
-
-
-        //     // ZOOM AWAL
-
-        //     applyZoom();
-
-        // }
-
-
-        const fullscreenButton = document.getElementById(
-            'fullscreenBtn'
-        );
-
-        const fullscreenWrapper = document.querySelector(
-            '.reader-wrapper'
-        );
-
-
-        // FULLSCREEN TOGGLE
-
-        fullscreenButton.onclick = async () => {
-
-            try {
-
-                if (!document.fullscreenElement) {
-
-                    await fullscreenWrapper.requestFullscreen();
-
-                } else {
-
-                    await document.exitFullscreen();
-
-                }
-
-            } catch (error) {
-
-                console.error('Fullscreen error:', error);
-
-                alert('Fullscreen tidak tersedia pada browser ini.');
-
+            if (toolbarParent) {
+                toolbarParent.appendChild(zoomControlsWrap);
             }
 
-        };
+            const studioZoomOutBtn = document.getElementById('studioZoomOut');
+            const studioZoomInBtn = document.getElementById('studioZoomIn');
+            const studioZoomResetBtn = document.getElementById('studioZoomReset');
+            const studioZoomValueEl = document.getElementById('studioZoomValue');
 
+            stage.style.overflow = 'auto';
 
-        // UPDATE FULLSCREEN BUTTON
+            function applyStudioZoom(resetScroll = false) {
+                if (activeAnnotationStroke) return;
 
-        document.addEventListener('fullscreenchange', () => {
+                const newWidth = Math.round(baseSpreadWidth * studioZoom);
+                const newHeight = Math.round(baseSpreadHeight * studioZoom);
+                const currentPage = pageFlip.getCurrentPageIndex();
 
-            const isFullscreen = Boolean(
-                document.fullscreenElement
-            );
+                bookContainer.style.width = `${newWidth}px`;
+                bookContainer.style.height = `${newHeight}px`;
 
-            fullscreenButton.innerHTML = isFullscreen
+                const wrapper = bookContainer.querySelector('.stf__wrapper');
+                const block = bookContainer.querySelector('.stf__block');
+                [wrapper, block].forEach(el => {
+                    if (!el) return;
+                    el.style.width = '100%';
+                    el.style.height = '100%';
+                    el.style.paddingBottom = '0';
+                });
 
-                ? '<i class="bi bi-fullscreen-exit"></i> Exit Fullscreen'
+                bookContainer.getBoundingClientRect();
+                pageFlip.update();
+                syncUnifiedStageCanvasSize(true);
 
-                : '<i class="bi bi-arrows-fullscreen"></i> Fullscreen';
+                if (pageFlip.getCurrentPageIndex() !== currentPage) {
+                    pageFlip.turnToPage(currentPage);
+                }
 
-        });
+                if (studioZoomValueEl) {
+                    studioZoomValueEl.textContent = `${Math.round(studioZoom * 100)}%`;
+                }
+                if (studioZoomOutBtn) studioZoomOutBtn.disabled = studioZoom <= minStudioZoom;
+                if (studioZoomInBtn) studioZoomInBtn.disabled = studioZoom >= maxStudioZoom;
+
+                if (resetScroll || studioZoom <= 1) {
+                    stage.scrollLeft = 0;
+                    stage.scrollTop = 0;
+                }
+            }
+
+            studioZoomInBtn?.addEventListener('click', () => {
+                studioZoom = Math.min(maxStudioZoom, Number((studioZoom + studioZoomStep).toFixed(2)));
+                applyStudioZoom();
+            });
+
+            studioZoomOutBtn?.addEventListener('click', () => {
+                studioZoom = Math.max(minStudioZoom, Number((studioZoom - studioZoomStep).toFixed(2)));
+                applyStudioZoom();
+            });
+
+            studioZoomResetBtn?.addEventListener('click', () => {
+                studioZoom = 1;
+                applyStudioZoom(true);
+            });
+
+            stage.addEventListener('wheel', (event) => {
+                if (!event.ctrlKey) return;
+                event.preventDefault();
+                const delta = event.deltaY < 0 ? studioZoomStep : -studioZoomStep;
+                studioZoom = Math.min(
+                    maxStudioZoom,
+                    Math.max(minStudioZoom, Number((studioZoom + delta).toFixed(2)))
+                );
+                applyStudioZoom();
+            }, { passive: false });
+
+            window.addEventListener('resize', () => syncUnifiedStageCanvasSize(true));
+        }
+
+        const fullscreenButton = document.getElementById('fullscreenBtn');
+        const fullscreenWrapper = document.querySelector('.reader-wrapper');
+
+        if (fullscreenButton && fullscreenWrapper) {
+            fullscreenButton.onclick = async () => {
+                try {
+                    if (!document.fullscreenElement) {
+                        await fullscreenWrapper.requestFullscreen();
+                    } else {
+                        await document.exitFullscreen();
+                    }
+                } catch (error) {
+                    console.error('Fullscreen error:', error);
+                    alert('Fullscreen tidak tersedia pada browser ini.');
+                }
+            };
+
+            document.addEventListener('fullscreenchange', () => {
+                const isFullscreen = Boolean(document.fullscreenElement);
+                fullscreenButton.innerHTML = isFullscreen
+                    ? '<i class="bi bi-fullscreen-exit"></i> Exit Fullscreen'
+                    : '<i class="bi bi-arrows-fullscreen"></i> Fullscreen';
+                syncUnifiedStageCanvasSize(true);
+            });
+        }
 
     } catch (error) {
         console.error('Flipbook error:', error);

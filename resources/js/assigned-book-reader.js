@@ -1,4 +1,3 @@
-
 import * as pdfjsLib from 'pdfjs-dist';
 import { PageFlip } from 'page-flip';
 
@@ -7,6 +6,44 @@ document.addEventListener('DOMContentLoaded', async () => {
     const reader = document.getElementById('assignedBookReader');
 
     if (!reader) return;
+
+
+    // ==================================
+    // ASSET PROTECTION (ANTI KLIK KANAN, DRAG, SAVE, & PRINT)
+    // ==================================
+
+    function applyStudentAssetProtection(rootEl) {
+        if (!rootEl) return;
+
+        rootEl.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+        }, { capture: true });
+
+        rootEl.addEventListener('dragstart', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+        }, { capture: true });
+
+        rootEl.addEventListener('selectstart', (e) => {
+            e.preventDefault();
+        }, { capture: true });
+
+        rootEl.style.userSelect = 'none';
+        rootEl.style.webkitUserSelect = 'none';
+        rootEl.style.webkitTouchCallout = 'none';
+    }
+
+    applyStudentAssetProtection(reader);
+
+    document.addEventListener('keydown', (e) => {
+        if (!(e.ctrlKey || e.metaKey)) return;
+        const k = e.key.toLowerCase();
+        if (k === 's' || k === 'p') {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+    }, { capture: true });
 
 
     // ==================================
@@ -96,11 +133,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     function getFitSize() {
 
-        // Ukuran area reader yang sebenarnya
         const viewportWidth = viewport.clientWidth;
         const viewportHeight = viewport.clientHeight;
 
-        // Margin menyesuaikan ukuran layar
         const horizontalGap = viewportWidth < 768
             ? 64
             : 100;
@@ -117,11 +152,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             viewportHeight - verticalGap
         );
 
-        // Rasio dua halaman buku
         const spreadRatio = pageRatio * 2;
-
-        // Gunakan ruang semaksimal mungkin
-        // tanpa mengubah rasio asli buku.
 
         const height = Math.min(
             availableHeight,
@@ -133,11 +164,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         return {
             width: Math.floor(width),
             height: Math.floor(height),
-
             horizontalGap,
             verticalGap,
-
-            // Kompatibilitas Teacher Reader
             gapX: horizontalGap
         };
 
@@ -150,7 +178,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     function applyZoom(resetScroll = false) {
 
-        // Aktifkan scroll hanya saat zoom
         viewport.classList.toggle(
             'is-zoomed',
             zoomLevel > 1
@@ -177,8 +204,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             ? pageFlip.getCurrentPageIndex()
             : 0;
 
-        // Gunakan ukuran pixel yang stabil
-
         const stageWidth = zoomLevel > 1
             ? Math.max(
                 viewportWidth,
@@ -195,8 +220,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         stage.style.width = `${stageWidth}px`;
         stage.style.height = `${stageHeight}px`;
-
-        // Cek apakah ukuran buku berubah
 
         const sizeChanged =
             bookContainer.style.width !== `${width}px` ||
@@ -228,8 +251,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         });
 
-        // Update hanya jika ukuran benar-benar berubah
-
         if (pageFlip && sizeChanged) {
 
             pageFlip.update();
@@ -251,8 +272,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             !pageFlip || zoomLevel >= MAX_ZOOM;
 
         fitButton.disabled = !pageFlip;
-
-        // Reset posisi hanya saat Fit
 
         if (resetScroll || zoomLevel === 1) {
 
@@ -374,7 +393,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 
     // ==================================
-    // RENDER SINGLE PDF PAGE
+    // RENDER SINGLE PDF PAGE (HD + PROTECTED)
     // ==================================
 
     async function renderPage(index) {
@@ -397,11 +416,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 scale: 1
             });
 
-
-            // Resolusi halaman dibatasi agar RAM
-            // tidak terlalu besar.
-
-            const scale = 1600 / Math.max(
+            // Resolusi HD tajam namun aman untuk RAM
+            const scale = 2000 / Math.max(
                 originalViewport.width,
                 originalViewport.height
             );
@@ -413,23 +429,25 @@ document.addEventListener('DOMContentLoaded', async () => {
             const canvas = document.createElement('canvas');
 
             canvas.width = Math.ceil(renderViewport.width);
-
             canvas.height = Math.ceil(renderViewport.height);
+
+            // Proteksi langsung pada elemen canvas agar tidak bisa di-klik kanan / drag
+            canvas.style.pointerEvents = 'none';
+            canvas.style.userSelect = 'none';
+            canvas.style.webkitUserSelect = 'none';
+            canvas.draggable = false;
 
             const context = canvas.getContext('2d', {
                 alpha: false
             });
 
+            context.imageSmoothingEnabled = true;
+            context.imageSmoothingQuality = 'high';
+
             await page.render({
-
                 canvasContext: context,
-
                 viewport: renderViewport
-
             }).promise;
-
-
-            // Masukkan hasil rendering ke halaman
 
             const element = pageElements[index];
 
@@ -505,9 +523,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const firstIndex =
             currentIndex - (currentIndex % 2);
-
-        // Prioritaskan halaman aktif, lalu halaman
-        // berikutnya dan sebelumnya.
 
         const offsets = [
             0, 1,
@@ -670,9 +685,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         totalPages.textContent =
             `${count} halaman`;
 
-
-        // Previous / Next
-
         const isFirst = currentIndex === 0;
 
         const isLast = currentIndex + 2 >= count;
@@ -683,13 +695,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         nextButton.disabled = isLast;
         sideNext.disabled = isLast;
 
-
-        // Update media sesuai halaman
-
         updateMedia(firstPage, lastPage);
-
-
-        // Render halaman sekitar
 
         renderNearbyPages(currentIndex);
 
@@ -778,8 +784,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             if (!width || !height) return;
 
-            // Jangan resize jika ukuran masih sama
-
             if (
                 width === lastViewportWidth &&
                 height === lastViewportHeight
@@ -813,9 +817,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         }).promise;
 
-
-        // Ambil rasio halaman pertama
-
         const firstPage = await pdf.getPage(1);
 
         const firstViewport = firstPage.getViewport({
@@ -824,9 +825,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         pageRatio =
             firstViewport.width / firstViewport.height;
-
-
-        // Buat placeholder semua halaman
 
         for (let i = 0; i < pdf.numPages; i++) {
 
@@ -848,9 +846,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         }
 
-
-        // Render dua halaman pertama saja
-
         const initialPages = [renderPage(0)];
 
         if (pdf.numPages > 1) {
@@ -861,13 +856,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         await Promise.all(initialPages);
 
-
-        // Tampilkan buku
-
         bookContainer.hidden = false;
-
-
-        // Hitung ukuran awal
 
         applyZoom(true);
 
@@ -882,9 +871,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             1,
             Math.floor(fit.height)
         );
-
-
-        // StPageFlip configuration
 
         pageFlip = new PageFlip(bookContainer, {
 
@@ -920,13 +906,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         });
 
-
-        // Load halaman
-
         pageFlip.loadFromHTML(pageElements);
-
-
-        // Event pindah halaman
 
         pageFlip.on('flip', () => {
 
@@ -934,22 +914,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         });
 
-
-        // Sembunyikan loading
-
         status.hidden = true;
-
-
-        // Aktifkan navigasi
 
         updateNavigation();
 
         zoomInButton.disabled = false;
 
         fitButton.disabled = false;
-
-
-        // Responsive resize
 
         const resizeObserver = new ResizeObserver(
             scheduleResize
@@ -963,9 +934,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             'resize',
             scheduleResize
         );
-
-
-        // Initial fit
 
         scheduleResize();
 
