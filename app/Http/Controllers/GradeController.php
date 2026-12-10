@@ -4,9 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Grade;
 use App\Models\User;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Barryvdh\DomPDF\Facade\Pdf;
 
 class GradeController extends Controller
 {
@@ -25,7 +25,7 @@ class GradeController extends Controller
 
         $query = Grade::with([
             'student',
-            'teacher'
+            'teacher',
         ]);
 
         // Pembatasan berdasarkan role
@@ -64,18 +64,18 @@ class GradeController extends Controller
                 $q->where(
                     'title',
                     'like',
-                    '%' . $search . '%'
+                    '%'.$search.'%'
                 )->orWhereHas(
-                        'student',
-                        function ($student) use ($search) {
+                    'student',
+                    function ($student) use ($search) {
 
-                            $student->where(
-                                'name',
-                                'like',
-                                '%' . $search . '%'
-                            );
-                        }
-                    );
+                        $student->where(
+                            'name',
+                            'like',
+                            '%'.$search.'%'
+                        );
+                    }
+                );
             });
         }
 
@@ -127,7 +127,6 @@ class GradeController extends Controller
             'teachers'
         ));
     }
-
 
     // ==========================
     // TAMBAH DATA PENILAIAN
@@ -184,7 +183,6 @@ class GradeController extends Controller
                 'Data penilaian berhasil ditambahkan.'
             );
     }
-
 
     // ==========================
     // UPDATE NILAI
@@ -246,87 +244,83 @@ class GradeController extends Controller
         $request->validate([
             'search' => 'nullable|string|max:255',
             'type' => 'nullable|in:quiz,tugas',
+            'student_id' => 'nullable|integer',
+            'cabang' => 'nullable|string|max:100',
+            'tanggal_lahir' => 'nullable|string|max:100',
+            'program_bahasa' => 'nullable|string|max:100',
+            'buku' => 'nullable|string|max:150',
+            'level' => 'nullable|string|max:100',
+            'periode_rekap' => 'nullable|string|max:100',
+            'pengajar' => 'nullable|string|max:100',
+            'score_listening' => 'nullable|numeric|min:0|max:100',
+            'score_reading' => 'nullable|numeric|min:0|max:100',
+            'score_writing' => 'nullable|numeric|min:0|max:100',
+            'score_speaking' => 'nullable|numeric|min:0|max:100',
+            'karakter_belajar' => 'nullable|string|max:2000',
+            'rekomendasi_pengajar' => 'nullable|string|max:2000',
+            'tanggal_terbit' => 'nullable|string|max:100',
+            'koordinator' => 'nullable|string|max:100',
         ]);
 
         $query = Grade::with([
             'student',
-            'teacher'
+            'teacher',
         ]);
 
         // ==========================
         // ROLE ACCESS
         // ==========================
-
         switch ($user->role) {
-
             case 'wrm':
             case 'aa':
-
                 // Bisa melihat seluruh nilai
                 break;
 
             case 'pengajar':
-
                 $query->where('teacher_id', $user->id);
                 break;
 
             case 'murid':
-
                 $query->where('student_id', $user->id)
                     ->whereNotNull('score');
                 break;
 
             default:
-
                 abort(403);
         }
 
+        // ==========================
+        // FILTER PER MURID (RAPORT INDIVIDUAL)
+        // ==========================
+        if ($request->filled('student_id') && $user->role !== 'murid') {
+            $query->where('student_id', $request->input('student_id'));
+        }
 
         // ==========================
         // SEARCH
         // ==========================
-
         if ($request->filled('search')) {
-
             $search = $request->input('search');
 
             $query->where(function ($q) use ($search) {
-
                 $q->where('title', 'like', "%{$search}%")
-
                     ->orWhereHas('student', function ($student) use ($search) {
-
-                        $student->where(
-                            'name',
-                            'like',
-                            "%{$search}%"
-                        );
-
+                        $student->where('name', 'like', "%{$search}%");
                     });
-
             });
         }
-
 
         // ==========================
         // FILTER TYPE
         // ==========================
-
         if ($request->filled('type')) {
-
-            $query->where(
-                'type',
-                $request->input('type')
-            );
-
+            $query->where('type', $request->input('type'));
         }
-
 
         // ==========================
         // GET DATA
         // ==========================
-
-        $grades = $query->latest()->get();
+        $grades = $query->oldest()->get();
 
         $totalGrades = $grades->count();
 
@@ -336,15 +330,13 @@ class GradeController extends Controller
 
         $averageScore = $grades->avg('score');
 
-
         // ==========================
         // PDF INFORMATION
         // ==========================
-
         $printedBy = $user->name;
 
         $printedAt = now('Asia/Jakarta')
-            ->format('d/m/Y H:i') . ' WIB';
+            ->format('d/m/Y H:i').' WIB';
 
         $filterType = match ($request->input('type')) {
             'quiz' => 'Quiz',
@@ -354,13 +346,10 @@ class GradeController extends Controller
 
         $searchKeyword = $request->input('search');
 
-
         // ==========================
-        // GENERATE PDF
+        // GENERATE PDF (A4 PORTRAIT RAPORT INDIVIDUAL)
         // ==========================
-
         $pdf = Pdf::loadView('grades.pdf', compact(
-
             'grades',
             'totalGrades',
             'gradedCount',
@@ -369,17 +358,20 @@ class GradeController extends Controller
             'printedAt',
             'filterType',
             'searchKeyword'
-
         ));
 
-        $pdf->setPaper('a4', 'landscape');
+        $pdf->setPaper('a4', 'portrait');
 
-        $filename = 'rekapitulasi-nilai-'
-            . now('Asia/Jakarta')->format('Y-m-d-His')
-            . '.pdf';
+        $studentSlug = $grades->isNotEmpty()
+            ? \Illuminate\Support\Str::slug($grades->first()->student->name ?? 'peserta', '_')
+            : 'rekapitulasi';
+
+        $filename = 'Raport_'
+            .$studentSlug.'_'
+            .now('Asia/Jakarta')->format('Y-m-d')
+            .'.pdf';
 
         return $pdf->download($filename)
             ->header('Cache-Control', 'private, no-store');
     }
-
 }

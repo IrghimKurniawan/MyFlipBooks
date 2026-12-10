@@ -1,62 +1,592 @@
 @extends('layouts.lms')
+
 @section('title', 'Buku Pembelajaran')
+
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/assigned-books.css') }}">
 @endpush
+
 @section('content')
+
     <div class="ab-page">
+
+        {{-- =================================
+             PAGE HEADER
+        ================================= --}}
+
         <div class="ab-heading">
+
             <div>
-                <h3>Buku Pembelajaran</h3>
-                <p>Daftar buku yang dapat kamu akses.</p>
+
+                <div class="ab-eyebrow">
+
+                    <span></span>
+
+                    LEARNING COLLECTION
+
+                </div>
+
+                <h2>Buku Pembelajaran</h2>
+
+                <p>
+                    Daftar buku yang tersedia untuk
+                    kegiatan pembelajaranmu.
+                </p>
+
             </div>
-            @if (auth()->user()->role !== 'murid')
-                <a href="{{ route('book-assignments.index', [], false) }}" class="btn btn-outline-primary">Assign Buku</a>
-            @endif
+
         </div>
-        <form class="d-flex gap-2 mb-4" method="GET" action="{{ route('learning.books.index', [], false) }}">
-            <input type="search" name="search" value="{{ request('search') }}" class="form-control"
-                placeholder="Cari judul buku..." maxlength="255">
-            <button type="submit" class="btn btn-dark">Cari</button>
-            <a href="{{ route('learning.books.index', [], false) }}" class="btn btn-outline-secondary">Reset</a>
-        </form>
-        <div class="ab-grid">
-            @forelse($books as $book)
-                <article class="ab-book">
-                    <div class="ab-cover"><i class="bi bi-book-half"></i></div>
-                    <div class="ab-book-body">
-                        <h5>{{ $book->title }}</h5>
-                        <p class="small text-muted">{{ \Illuminate\Support\Str::limit($book->description ?? '', 90) }}</p>
-                        <div class="d-flex gap-2 flex-wrap small text-muted mb-3"><span>{{ $book->total_pages ?? 0 }}
-                                halaman</span>
-                            @if ($book->password)
-                                <span><i class="bi bi-lock"></i> Terkunci</span>
-                            @endif
-                        </div>
-                        @if (auth()->user()->role === 'pengajar')
-                            <a href="{{ route('learning.books.show', $book, false) }}"
-                                class="btn btn-primary w-100 mt-auto">
 
-                                <i class="bi bi-person-video3 me-1"></i>
 
-                                Teaching Mode
+        {{-- =================================
+             FOLDERS
+        ================================= --}}
 
-                            </a>
-                        @else
-                            <a href="{{ route('learning.books.show', $book, false) }}"
-                                class="btn btn-primary w-100 mt-auto">
+        <section class="ab-folder-section">
 
-                                <i class="bi bi-book-half me-1"></i>
+            <div class="ab-section-heading">
 
-                                Baca Buku
+                <div class="d-flex align-items-center gap-2">
 
-                            </a>
-                        @endif
+                    <i class="bi bi-folder2"></i>
+
+                    <h6>Folders</h6>
+
+                    <span class="ab-count-badge">
+                        {{ $folders->count() }} folder
+                    </span>
+
+                </div>
+
+            </div>
+
+
+            <div class="ab-folder-grid">
+
+                {{-- SEMUA BUKU --}}
+
+                <a href="{{ route(
+                    'learning.books.index',
+                    [
+                        'folder_id' => 'all',
+                        'search' => $search,
+                        'sort' => $sort,
+                    ],
+                    false,
+                ) }}"
+                    class="ab-folder-card
+                   {{ $folderId === 'all' ? 'active' : '' }}">
+
+                    <div class="ab-folder-icon">
+
+                        <i class="bi bi-folder-fill"></i>
+
                     </div>
-                </article>
-            @empty<div class="ab-panel ab-empty text-muted">Belum ada buku yang tersedia untuk akun ini.</div>
-            @endforelse
+
+                    <div class="ab-folder-info">
+
+                        <strong>Semua Buku</strong>
+
+                        <small>
+                            {{ $totalBooks }} flipbook
+                        </small>
+
+                    </div>
+
+                    @if ($folderId === 'all')
+                        <span class="ab-active-dot"></span>
+                    @endif
+
+                </a>
+
+
+                {{-- FOLDER YANG DAPAT DIAKSES --}}
+
+                @foreach ($folders as $folder)
+                    <a href="{{ route(
+                        'learning.books.index',
+                        [
+                            'folder_id' => $folder->id,
+                            'search' => $search,
+                            'sort' => $sort,
+                        ],
+                        false,
+                    ) }}"
+                        class="ab-folder-card
+                       {{ (string) $folderId === (string) $folder->id ? 'active' : '' }}">
+
+                        <div class="ab-folder-icon">
+
+                            <i class="bi bi-folder-fill"></i>
+
+                        </div>
+
+                        <div class="ab-folder-info">
+
+                            <strong>{{ $folder->name }}</strong>
+
+                            <small>
+                                {{ $folder->total }} flipbook
+                            </small>
+
+                        </div>
+
+                        @if ((string) $folderId === (string) $folder->id)
+                            <span class="ab-active-dot"></span>
+                        @endif
+
+                    </a>
+                @endforeach
+
+
+                {{-- TANPA FOLDER --}}
+
+                @if ($unfiledCount > 0)
+
+                    <a href="{{ route(
+                        'learning.books.index',
+                        [
+                            'folder_id' => 'none',
+                            'search' => $search,
+                            'sort' => $sort,
+                        ],
+                        false,
+                    ) }}"
+                        class="ab-folder-card
+                       {{ $folderId === 'none' ? 'active' : '' }}">
+
+                        <div class="ab-folder-icon">
+
+                            <i class="bi bi-folder"></i>
+
+                        </div>
+
+                        <div class="ab-folder-info">
+
+                            <strong>Tanpa Folder</strong>
+
+                            <small>
+                                {{ $unfiledCount }} flipbook
+                            </small>
+
+                        </div>
+
+                        @if ($folderId === 'none')
+                            <span class="ab-active-dot"></span>
+                        @endif
+
+                    </a>
+
+                @endif
+
+            </div>
+
+        </section>
+
+
+        {{-- =================================
+             LIST BOOK HEADER
+        ================================= --}}
+
+        <div class="ab-section-heading">
+
+            <h6>List Buku</h6>
+
         </div>
-        <div class="mt-4">{{ $books->links('pagination::bootstrap-5') }}</div>
+
+
+        {{-- =================================
+             SEARCH & FILTER
+        ================================= --}}
+
+        <div class="ab-toolbar">
+
+            <form method="GET" action="{{ route('learning.books.index', [], false) }}" class="ab-filter-form">
+
+
+                {{-- SEARCH --}}
+
+                <div class="ab-search">
+
+                    <i class="bi bi-search"></i>
+
+                    <input type="search" name="search" value="{{ $search }}" class="form-control"
+                        placeholder="Cari judul buku..." maxlength="255">
+
+                </div>
+
+
+                {{-- FOLDER FILTER --}}
+
+                <select name="folder_id" class="form-select" onchange="this.form.submit()">
+
+                    <option value="all">
+                        Semua Folder
+                    </option>
+
+                    @foreach ($folders as $folder)
+                        <option value="{{ $folder->id }}" @selected((string) $folderId === (string) $folder->id)>
+
+                            {{ $folder->name }}
+
+                        </option>
+                    @endforeach
+
+                    @if ($unfiledCount > 0)
+                        <option value="none" @selected($folderId === 'none')>
+
+                            Tanpa Folder
+
+                        </option>
+                    @endif
+
+                </select>
+
+
+                {{-- SORTING --}}
+
+                <select name="sort" class="form-select" onchange="this.form.submit()">
+
+                    <option value="newest" @selected($sort === 'newest')>
+
+                        Terbaru
+
+                    </option>
+
+                    <option value="az" @selected($sort === 'az')>
+
+                        Judul A-Z
+
+                    </option>
+
+                </select>
+
+
+                <button type="submit" class="btn ab-primary-btn">
+
+                    Cari
+
+                </button>
+
+                @if ($search || $folderId !== 'all' || $sort !== 'newest')
+                    <a href="{{ route('learning.books.index', [], false) }}" class="btn btn-outline-secondary">
+
+                        Reset
+
+                    </a>
+                @endif
+
+            </form>
+
+
+            <div class="ab-view-controls">
+
+                <span class="ab-book-counter">
+
+                    <i class="bi bi-book"></i>
+
+                    {{ $books->total() }} buku
+
+                </span>
+
+
+                {{-- VIEW TOGGLE --}}
+
+                <div class="ab-view-toggle">
+
+                    <button type="button" id="abGridView" class="ab-view-btn active" aria-pressed="true">
+
+                        <i class="bi bi-grid-fill"></i>
+
+                        Grid View
+
+                    </button>
+
+                    <button type="button" id="abListView" class="ab-view-btn" aria-pressed="false">
+
+                        <i class="bi bi-list-ul"></i>
+
+                        List View
+
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        {{-- =================================
+             BOOK COLLECTION
+        ================================= --}}
+
+        <div id="abBooksContainer" class="ab-grid">
+
+            @forelse ($books as $book)
+                @php
+
+                    $bookFolder = $folderNames->get($book->folder_id, 'Umum');
+
+                    $fileSize = $book->file_size ? number_format($book->file_size / 1048576, 2, ',', '.') . ' MB' : '-';
+
+                @endphp
+
+                <article class="ab-book">
+
+
+                    {{-- BOOK COVER --}}
+
+                    <div class="ab-cover">
+
+                        <span class="ab-folder-badge">
+
+                            <i class="bi bi-folder2"></i>
+
+                            {{ $bookFolder }}
+
+                        </span>
+
+
+                        @if ($book->password)
+                            <span class="ab-lock-badge">
+
+                                <i class="bi bi-lock-fill"></i>
+
+                                Terkunci
+
+                            </span>
+                        @endif
+
+
+                        {{-- BOOK MOCKUP --}}
+
+                        <div class="ab-book-mockup">
+
+                            <div class="ab-cover-fallback">
+
+                                <span>LEARNING BOOK</span>
+
+                                <i class="bi bi-book-half"></i>
+
+                                <strong>
+                                    {{ $book->title }}
+                                </strong>
+
+                            </div>
+
+
+                            @if ($book->thumbnail_path && !$book->password)
+                                <img src="{{ route('learning.books.thumbnail', $book, false) }}" class="ab-cover-image"
+                                    alt="Cover {{ $book->title }}" loading="lazy" onerror="this.hidden = true">
+                            @endif
+
+
+                            <div class="ab-book-spine"></div>
+
+
+                            <div class="ab-cover-top">
+
+                                <span>PDF</span>
+
+                                <span>
+                                    {{ $book->total_pages ?? 0 }} hal
+                                </span>
+
+                            </div>
+
+
+                            <div class="ab-cover-bottom">
+
+                                <span>FLIPBOOK</span>
+
+                                <span>LMS</span>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+
+                    {{-- BOOK CONTENT --}}
+
+                    <div class="ab-book-body">
+
+                        <div class="ab-book-description">
+
+                            <h5>
+
+                                <a href="{{ route('learning.books.show', $book, false) }}">
+
+                                    {{ $book->title }}
+
+                                </a>
+
+                            </h5>
+
+                            <p>
+
+                                {{ \Illuminate\Support\Str::limit($book->description ?: 'Tidak ada deskripsi.', 90) }}
+
+                            </p>
+
+                        </div>
+
+
+                        <div class="ab-book-footer">
+
+                            {{-- METADATA --}}
+
+                            <div class="ab-book-meta">
+
+                                <span>
+
+                                    <i class="bi bi-file-earmark-text"></i>
+
+                                    {{ $book->total_pages ?? 0 }} halaman
+
+                                </span>
+
+                                <span>
+
+                                    <i class="bi bi-calendar3"></i>
+
+                                    {{ $book->created_at ? $book->created_at->format('d M Y') : '-' }}
+
+                                </span>
+
+                                <span>
+
+                                    {{ $fileSize }}
+
+                                </span>
+
+                            </div>
+
+
+                            {{-- READ BUTTON --}}
+
+                            <a href="{{ route('learning.books.show', $book, false) }}"
+                                class="btn ab-primary-btn ab-open-btn">
+
+                                @if (auth()->user()->role === 'pengajar')
+                                    <i class="bi bi-person-video3 me-1"></i>
+
+                                    Teaching Mode
+                                @else
+                                    <i class="bi bi-book-half me-1"></i>
+
+                                    Baca Buku
+                                @endif
+
+                            </a>
+
+                        </div>
+
+                    </div>
+
+                </article>
+
+            @empty
+
+                <div class="ab-empty">
+
+                    <div class="ab-empty-icon">
+
+                        <i class="bi bi-journal-bookmark"></i>
+
+                    </div>
+
+                    <h5>
+                        {{ $search ? 'Buku tidak ditemukan' : 'Belum ada buku pembelajaran' }}
+                    </h5>
+
+                    <p>
+                        Buku yang diberikan oleh administrator
+                        atau pengajar akan muncul di sini.
+                    </p>
+
+                    @if ($search || $folderId !== 'all')
+                        <a href="{{ route('learning.books.index', [], false) }}" class="btn ab-primary-btn">
+
+                            Lihat Semua Buku
+
+                        </a>
+                    @endif
+
+                </div>
+            @endforelse
+
+        </div>
+
+
+        {{-- PAGINATION --}}
+
+        @if ($books->hasPages())
+            <div class="ab-pagination">
+
+                {{ $books->links('pagination::bootstrap-5') }}
+
+            </div>
+        @endif
+
     </div>
+
+
+    {{-- =================================
+         GRID & LIST VIEW
+    ================================= --}}
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+
+            const container = document.getElementById('abBooksContainer');
+            const gridButton = document.getElementById('abGridView');
+            const listButton = document.getElementById('abListView');
+
+            if (!container || !gridButton || !listButton) return;
+
+            function setView(mode) {
+
+                const isList = mode === 'list';
+
+                container.classList.toggle('ab-list', isList);
+
+                gridButton.classList.toggle('active', !isList);
+                listButton.classList.toggle('active', isList);
+
+                gridButton.setAttribute('aria-pressed', String(!isList));
+                listButton.setAttribute('aria-pressed', String(isList));
+
+                try {
+                    localStorage.setItem('assignedBooksView', mode);
+                } catch (error) {
+                    console.warn(error);
+                }
+
+            }
+
+            let savedView = 'grid';
+
+            try {
+                savedView = localStorage.getItem('assignedBooksView') ||
+                    'grid';
+            } catch (error) {
+                console.warn(error);
+            }
+
+            setView(savedView);
+
+            gridButton.addEventListener('click', function() {
+                setView('grid');
+            });
+
+            listButton.addEventListener('click', function() {
+                setView('list');
+            });
+
+        });
+    </script>
+
 @endsection

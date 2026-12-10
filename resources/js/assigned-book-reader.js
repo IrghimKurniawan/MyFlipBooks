@@ -1,98 +1,986 @@
+
 import * as pdfjsLib from 'pdfjs-dist';
 import { PageFlip } from 'page-flip';
 
-async function initReader() {
-    const root = document.getElementById('assignedBookReader');
-    if (!root) return;
-    const stage = document.getElementById('abStage');
-    const container = document.getElementById('abFlipbook');
+document.addEventListener('DOMContentLoaded', async () => {
+
+    const reader = document.getElementById('assignedBookReader');
+
+    if (!reader) return;
+
+
+    // ==================================
+    // ELEMENTS
+    // ==================================
+
+    const viewport = document.getElementById('abStage');
+    const stage = document.getElementById('abSurface');
+    const bookContainer = document.getElementById('abFlipbook');
+
     const status = document.getElementById('abStatus');
     const counter = document.getElementById('abCounter');
-    const prev = document.getElementById('abPrev');
-    const next = document.getElementById('abNext');
-    const media = [...root.querySelectorAll('[data-media-page]')];
-    pdfjsLib.GlobalWorkerOptions.workerSrc = root.dataset.workerUrl;
-    try {
-        const pdf = await pdfjsLib.getDocument({url: root.dataset.pdfUrl, isEvalSupported: false, enableXfa: false}).promise;
-        const first = await pdf.getPage(1);
-        const base = first.getViewport({scale: 1});
-        const available = Math.max(160, stage.clientWidth - 24);
-        const width = Math.max(1, Math.floor(Math.min(base.width * 1.5, available < 580 ? available : available / 2, 500, 670 * base.width / base.height)));
-        const height = Math.max(1, Math.round(width * base.height / base.width));
-        const pages = Array.from({length: pdf.numPages}, (_, i) => {
-            const el = document.createElement('div');
-            el.className = 'ab-flip-page';
-            el.textContent = `Halaman ${i + 1}`;
-            container.appendChild(el);
-            return el;
-        });
-        const pending = new Map();
-        let desired = new Set();
-        async function render(index) {
-            if (!pages[index] || pages[index].querySelector('canvas')) return;
-            if (pending.has(index)) return pending.get(index);
-            const task = (async () => {
-                const page = await pdf.getPage(index + 1);
-                const size = page.getViewport({scale: 1});
-                const dpr = Math.min(window.devicePixelRatio || 1, 2);
-                const viewport = page.getViewport({scale: Math.min(width / size.width, height / size.height) * dpr});
-                const canvas = document.createElement('canvas');
-                canvas.width = Math.ceil(viewport.width);
-                canvas.height = Math.ceil(viewport.height);
-                canvas.setAttribute('aria-label', `Halaman ${index + 1}`);
-                try {
-                    await page.render({canvasContext: canvas.getContext('2d'), viewport}).promise;
-                    if (desired.has(index)) pages[index].replaceChildren(canvas);
-                } finally { page.cleanup(); }
-            })().catch(error => {
-                console.error(error);
-                pages[index].textContent = `Gagal memuat halaman ${index + 1}`;
-            }).finally(() => pending.delete(index));
-            pending.set(index, task);
-            return task;
-        }
-        function windowPages(index) {
-            desired = new Set();
-            for (let i = Math.max(0, index - 2); i <= Math.min(pdf.numPages - 1, index + 3); i++) desired.add(i);
-            pages.forEach((el, i) => { if (!desired.has(i) && el.querySelector('canvas')) el.textContent = `Halaman ${i + 1}`; });
-            return Promise.all([...desired].map(render));
-        }
-        await windowPages(0);
-        const flip = new PageFlip(container, {width, height, size: 'stretch', minWidth: Math.min(width, 160), maxWidth: width, minHeight: Math.min(height, 160), maxHeight: height, showCover: true, usePortrait: true, autoSize: true, mobileScrollSupport: false, maxShadowOpacity: .35});
-        function refresh() {
-            const index = flip.getCurrentPageIndex();
-            const landscape = flip.getOrientation() === 'landscape';
-            // Cover is a single page; following landscape spreads contain two pages.
-            const spreadStart = landscape && index > 0 ? index - ((index - 1) % 2) : index;
-            const end = Math.min(pdf.numPages - 1, landscape && spreadStart > 0 ? spreadStart + 1 : spreadStart);
-            counter.textContent = `${spreadStart + 1}${end > spreadStart ? '–' + (end + 1) : ''} / ${pdf.numPages}`;
-            prev.disabled = spreadStart === 0;
-            next.disabled = end === pdf.numPages - 1;
-            windowPages(spreadStart);
-            let visible = 0;
-            media.forEach(el => {
-                const page = Number(el.dataset.mediaPage) - 1;
-                const show = page >= spreadStart && page <= end;
-                if (!show) el.querySelector('audio,video')?.pause();
-                el.hidden = !show;
-                if (show) visible++;
-            });
-            const empty = document.getElementById('abNoMedia');
-            if (empty) empty.hidden = visible !== 0;
-        }
-        flip.loadFromHTML(pages);
-        flip.on('flip', refresh);
-        flip.on('changeOrientation', refresh);
-        prev.addEventListener('click', () => flip.flipPrev());
-        next.addEventListener('click', () => flip.flipNext());
-        status.hidden = true;
-        refresh();
-    } catch (error) {
-        console.error(error);
-        status.textContent = 'Buku gagal dimuat. Pastikan akses masih aktif, file PDF dan PDF.js worker tersedia.';
-        status.classList.add('text-danger');
-        counter.textContent = 'Gagal memuat';
+    const totalPages = document.getElementById('abTotalPages');
+
+    const prevButton = document.getElementById('abPrev');
+    const nextButton = document.getElementById('abNext');
+
+    const sidePrev = document.getElementById('abSidePrev');
+    const sideNext = document.getElementById('abSideNext');
+
+    const zoomInButton = document.getElementById('abZoomIn');
+    const fitButton = document.getElementById('abFit');
+    const zoomValue = document.getElementById('abZoomValue');
+
+    const fullscreenButton = document.getElementById('abFullscreen');
+
+    const mediaMenu = document.getElementById('abMediaMenu');
+    const noMedia = document.getElementById('abNoMedia');
+
+    const mediaItems = reader.querySelectorAll('[data-media-page]');
+
+
+    // ==================================
+    // PDF WORKER
+    // ==================================
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+        reader.dataset.workerUrl ||
+        '/vendor/pdfjs/pdf.worker.min.mjs';
+
+
+    // ==================================
+    // STATE
+    // ==================================
+
+    let pdf = null;
+    let pageFlip = null;
+
+    let pageRatio = 1;
+
+    let zoomLevel = 1;
+
+    const MAX_ZOOM = 3;
+    const ZOOM_STEP = 0.25;
+
+    let resizeFrame = null;
+
+    const pageElements = [];
+
+    const renderedPages = new Map();
+    const pendingPages = new Map();
+    const failedPages = new Set();
+
+    let wantedPages = new Set();
+
+    let renderingNearby = false;
+
+
+    // ==================================
+    // ERROR HANDLER
+    // ==================================
+
+    function showError(message) {
+
+        status.hidden = false;
+
+        status.classList.add('sr-error');
+
+        status.textContent = message;
+
     }
-}
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initReader, {once:true});
-else initReader();
+
+
+    // ==================================
+    // CALCULATE FIT SIZE
+    // ==================================
+
+    function getFitSize() {
+
+        // Ukuran area reader yang sebenarnya
+        const viewportWidth = viewport.clientWidth;
+        const viewportHeight = viewport.clientHeight;
+
+        // Margin menyesuaikan ukuran layar
+        const horizontalGap = viewportWidth < 768
+            ? 64
+            : 100;
+
+        const verticalGap = 16;
+
+        const availableWidth = Math.max(
+            2,
+            viewportWidth - horizontalGap
+        );
+
+        const availableHeight = Math.max(
+            1,
+            viewportHeight - verticalGap
+        );
+
+        // Rasio dua halaman buku
+        const spreadRatio = pageRatio * 2;
+
+        // Gunakan ruang semaksimal mungkin
+        // tanpa mengubah rasio asli buku.
+
+        const height = Math.min(
+            availableHeight,
+            availableWidth / spreadRatio
+        );
+
+        const width = height * spreadRatio;
+
+        return {
+            width: Math.floor(width),
+            height: Math.floor(height),
+
+            horizontalGap,
+            verticalGap,
+
+            // Kompatibilitas Teacher Reader
+            gapX: horizontalGap
+        };
+
+    }
+
+
+    // ==================================
+    // APPLY ZOOM & FIT
+    // ==================================
+
+    function applyZoom(resetScroll = false) {
+
+        // Aktifkan scroll hanya saat zoom
+        viewport.classList.toggle(
+            'is-zoomed',
+            zoomLevel > 1
+        );
+
+        const viewportWidth = viewport.clientWidth;
+        const viewportHeight = viewport.clientHeight;
+
+        if (!viewportWidth || !viewportHeight) return;
+
+        const fit = getFitSize();
+
+        const width = Math.max(
+            2,
+            Math.floor(fit.width * zoomLevel)
+        );
+
+        const height = Math.max(
+            1,
+            Math.floor(fit.height * zoomLevel)
+        );
+
+        const currentPage = pageFlip
+            ? pageFlip.getCurrentPageIndex()
+            : 0;
+
+        // Gunakan ukuran pixel yang stabil
+
+        const stageWidth = zoomLevel > 1
+            ? Math.max(
+                viewportWidth,
+                width + fit.horizontalGap
+            )
+            : viewportWidth;
+
+        const stageHeight = zoomLevel > 1
+            ? Math.max(
+                viewportHeight,
+                height + fit.verticalGap
+            )
+            : viewportHeight;
+
+        stage.style.width = `${stageWidth}px`;
+        stage.style.height = `${stageHeight}px`;
+
+        // Cek apakah ukuran buku berubah
+
+        const sizeChanged =
+            bookContainer.style.width !== `${width}px` ||
+            bookContainer.style.height !== `${height}px`;
+
+        bookContainer.style.width = `${width}px`;
+        bookContainer.style.height = `${height}px`;
+
+        bookContainer.style.minWidth = '0';
+        bookContainer.style.minHeight = '0';
+        bookContainer.style.maxWidth = 'none';
+        bookContainer.style.maxHeight = 'none';
+
+        const wrapper = bookContainer.querySelector(
+            '.stf__wrapper'
+        );
+
+        const block = bookContainer.querySelector(
+            '.stf__block'
+        );
+
+        [wrapper, block].forEach(element => {
+
+            if (!element) return;
+
+            element.style.width = '100%';
+            element.style.height = '100%';
+            element.style.paddingBottom = '0';
+
+        });
+
+        // Update hanya jika ukuran benar-benar berubah
+
+        if (pageFlip && sizeChanged) {
+
+            pageFlip.update();
+
+            if (
+                pageFlip.getCurrentPageIndex() !== currentPage
+            ) {
+
+                pageFlip.turnToPage(currentPage);
+
+            }
+
+        }
+
+        zoomValue.textContent =
+            `${Math.round(zoomLevel * 100)}%`;
+
+        zoomInButton.disabled =
+            !pageFlip || zoomLevel >= MAX_ZOOM;
+
+        fitButton.disabled = !pageFlip;
+
+        // Reset posisi hanya saat Fit
+
+        if (resetScroll || zoomLevel === 1) {
+
+            viewport.scrollLeft = 0;
+            viewport.scrollTop = 0;
+
+        } else if (sizeChanged) {
+
+            viewport.scrollLeft = Math.max(
+                0,
+                (viewport.scrollWidth -
+                    viewport.clientWidth) / 2
+            );
+
+            viewport.scrollTop = Math.max(
+                0,
+                (viewport.scrollHeight -
+                    viewport.clientHeight) / 2
+            );
+
+        }
+
+    }
+
+
+    // ==================================
+    // ZOOM IN
+    // ==================================
+
+    zoomInButton.addEventListener('click', () => {
+
+        if (!pageFlip) return;
+
+        zoomLevel = Math.min(
+            MAX_ZOOM,
+            zoomLevel + ZOOM_STEP
+        );
+
+        applyZoom();
+
+    });
+
+
+    // ==================================
+    // FIT TO SCREEN
+    // ==================================
+
+    fitButton.addEventListener('click', () => {
+
+        if (!pageFlip) return;
+
+        zoomLevel = 1;
+
+        stage.style.width = '100%';
+        stage.style.height = '100%';
+
+        viewport.scrollLeft = 0;
+        viewport.scrollTop = 0;
+
+        cancelAnimationFrame(resizeFrame);
+
+        resizeFrame = requestAnimationFrame(() => {
+
+            applyZoom(true);
+
+        });
+
+    });
+
+
+    // ==================================
+    // FULLSCREEN
+    // ==================================
+
+    if (!reader.requestFullscreen) {
+
+        fullscreenButton.disabled = true;
+
+    }
+
+    fullscreenButton.addEventListener('click', async () => {
+
+        try {
+
+            if (!document.fullscreenElement) {
+
+                await reader.requestFullscreen();
+
+            } else {
+
+                await document.exitFullscreen();
+
+            }
+
+        } catch (error) {
+
+            console.error('Fullscreen error:', error);
+
+            alert('Fullscreen tidak tersedia pada browser ini.');
+
+        }
+
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+
+        const isFullscreen =
+            document.fullscreenElement === reader;
+
+        fullscreenButton.innerHTML = isFullscreen
+
+            ? '<i class="bi bi-fullscreen-exit me-1"></i> Exit Fullscreen'
+
+            : '<i class="bi bi-arrows-fullscreen me-1"></i> Fullscreen';
+
+        scheduleResize();
+
+    });
+
+
+    // ==================================
+    // RENDER SINGLE PDF PAGE
+    // ==================================
+
+    async function renderPage(index) {
+
+        if (index < 0 || index >= pdf.numPages) return;
+
+        if (renderedPages.has(index)) return;
+
+        if (pendingPages.has(index)) {
+
+            return pendingPages.get(index);
+
+        }
+
+        const task = (async () => {
+
+            const page = await pdf.getPage(index + 1);
+
+            const originalViewport = page.getViewport({
+                scale: 1
+            });
+
+
+            // Resolusi halaman dibatasi agar RAM
+            // tidak terlalu besar.
+
+            const scale = 1600 / Math.max(
+                originalViewport.width,
+                originalViewport.height
+            );
+
+            const renderViewport = page.getViewport({
+                scale
+            });
+
+            const canvas = document.createElement('canvas');
+
+            canvas.width = Math.ceil(renderViewport.width);
+
+            canvas.height = Math.ceil(renderViewport.height);
+
+            const context = canvas.getContext('2d', {
+                alpha: false
+            });
+
+            await page.render({
+
+                canvasContext: context,
+
+                viewport: renderViewport
+
+            }).promise;
+
+
+            // Masukkan hasil rendering ke halaman
+
+            const element = pageElements[index];
+
+            const placeholder = element.querySelector(
+                '.sr-page-loading'
+            );
+
+            if (placeholder) {
+
+                placeholder.hidden = true;
+
+            }
+
+            element.appendChild(canvas);
+
+            renderedPages.set(index, canvas);
+
+            page.cleanup();
+
+        })();
+
+        pendingPages.set(index, task);
+
+        try {
+
+            await task;
+
+        } finally {
+
+            pendingPages.delete(index);
+
+        }
+
+    }
+
+
+    // ==================================
+    // REMOVE UNUSED CANVAS
+    // ==================================
+
+    function releaseUnusedPages() {
+
+        for (const [index, canvas] of renderedPages) {
+
+            if (wantedPages.has(index)) continue;
+
+            canvas.remove();
+
+            canvas.width = 0;
+            canvas.height = 0;
+
+            renderedPages.delete(index);
+
+            const placeholder = pageElements[index]
+                ?.querySelector('.sr-page-loading');
+
+            if (placeholder) {
+
+                placeholder.hidden = false;
+
+            }
+
+        }
+
+    }
+
+
+    // ==================================
+    // LAZY RENDERING
+    // ==================================
+
+    async function renderNearbyPages(currentIndex) {
+
+        const firstIndex =
+            currentIndex - (currentIndex % 2);
+
+        // Prioritaskan halaman aktif, lalu halaman
+        // berikutnya dan sebelumnya.
+
+        const offsets = [
+            0, 1,
+            2, 3,
+            -2, -1,
+            4, 5,
+            -4, -3
+        ];
+
+        wantedPages = new Set(
+
+            offsets
+                .map(offset => firstIndex + offset)
+
+                .filter(index =>
+                    index >= 0 &&
+                    index < pdf.numPages
+                )
+
+        );
+
+        if (renderingNearby) return;
+
+        renderingNearby = true;
+
+        try {
+
+            while (true) {
+
+                releaseUnusedPages();
+
+                const nextIndex = [...wantedPages].find(
+
+                    index =>
+                        !renderedPages.has(index) &&
+                        !failedPages.has(index)
+
+                );
+
+                if (nextIndex === undefined) break;
+
+                try {
+
+                    await renderPage(nextIndex);
+
+                } catch (error) {
+
+                    console.error(
+                        'Gagal render halaman:',
+                        nextIndex + 1,
+                        error
+                    );
+
+                    failedPages.add(nextIndex);
+
+                    const placeholder =
+                        pageElements[nextIndex]
+                            ?.querySelector('.sr-page-loading');
+
+                    if (placeholder) {
+
+                        placeholder.textContent =
+                            'Halaman gagal dimuat.';
+
+                    }
+
+                }
+
+            }
+
+        } finally {
+
+            renderingNearby = false;
+
+        }
+
+    }
+
+
+    // ==================================
+    // AUDIO & VIDEO
+    // ==================================
+
+    function updateMedia(firstPage, lastPage) {
+
+        let visibleMedia = 0;
+
+        mediaItems.forEach(item => {
+
+            const mediaPage = Number(item.dataset.mediaPage);
+
+            const isCurrentPage =
+
+                mediaPage >= firstPage &&
+                mediaPage <= lastPage;
+
+            item.hidden = !isCurrentPage;
+
+            if (isCurrentPage) {
+
+                visibleMedia++;
+
+            } else {
+
+                item.querySelectorAll('audio, video')
+                    .forEach(media => media.pause());
+
+            }
+
+        });
+
+        if (noMedia) {
+
+            noMedia.hidden = visibleMedia > 0;
+
+        }
+
+    }
+
+    mediaMenu?.addEventListener('toggle', () => {
+
+        if (!mediaMenu.open) {
+
+            mediaMenu.querySelectorAll('audio, video')
+                .forEach(media => media.pause());
+
+        }
+
+    });
+
+
+    // ==================================
+    // UPDATE NAVIGATION
+    // ==================================
+
+    function updateNavigation() {
+
+        if (!pageFlip) return;
+
+        const count = pageFlip.getPageCount();
+
+        const currentIndex =
+            pageFlip.getCurrentPageIndex();
+
+        const firstPage = currentIndex + 1;
+
+        const lastPage = Math.min(
+            firstPage + 1,
+            count
+        );
+
+        counter.textContent =
+
+            firstPage === lastPage
+
+                ? `${firstPage}`
+
+                : `${firstPage}–${lastPage}`;
+
+        totalPages.textContent =
+            `${count} halaman`;
+
+
+        // Previous / Next
+
+        const isFirst = currentIndex === 0;
+
+        const isLast = currentIndex + 2 >= count;
+
+        prevButton.disabled = isFirst;
+        sidePrev.disabled = isFirst;
+
+        nextButton.disabled = isLast;
+        sideNext.disabled = isLast;
+
+
+        // Update media sesuai halaman
+
+        updateMedia(firstPage, lastPage);
+
+
+        // Render halaman sekitar
+
+        renderNearbyPages(currentIndex);
+
+    }
+
+
+    // ==================================
+    // PAGE NAVIGATION
+    // ==================================
+
+    function previousPage() {
+
+        if (!pageFlip || prevButton.disabled) return;
+
+        pageFlip.flipPrev();
+
+    }
+
+    function nextPage() {
+
+        if (!pageFlip || nextButton.disabled) return;
+
+        pageFlip.flipNext();
+
+    }
+
+    prevButton.addEventListener('click', previousPage);
+
+    nextButton.addEventListener('click', nextPage);
+
+    sidePrev.addEventListener('click', previousPage);
+
+    sideNext.addEventListener('click', nextPage);
+
+
+    // ==================================
+    // KEYBOARD NAVIGATION
+    // ==================================
+
+    document.addEventListener('keydown', event => {
+
+        if (!pageFlip) return;
+
+        if (event.target.closest?.(
+
+            'input, textarea, select, button, a, audio, video, details, [contenteditable]'
+
+        )) return;
+
+        if (event.key === 'ArrowLeft') {
+
+            event.preventDefault();
+
+            previousPage();
+
+        }
+
+        if (event.key === 'ArrowRight') {
+
+            event.preventDefault();
+
+            nextPage();
+
+        }
+
+    });
+
+
+    // ==================================
+    // RESIZE HANDLER
+    // ==================================
+
+    let lastViewportWidth = 0;
+    let lastViewportHeight = 0;
+
+    function scheduleResize() {
+
+        if (!pageFlip) return;
+
+        cancelAnimationFrame(resizeFrame);
+
+        resizeFrame = requestAnimationFrame(() => {
+
+            const width = viewport.clientWidth;
+            const height = viewport.clientHeight;
+
+            if (!width || !height) return;
+
+            // Jangan resize jika ukuran masih sama
+
+            if (
+                width === lastViewportWidth &&
+                height === lastViewportHeight
+            ) {
+                return;
+            }
+
+            lastViewportWidth = width;
+            lastViewportHeight = height;
+
+            applyZoom(zoomLevel === 1);
+
+        });
+
+    }
+
+
+    // ==================================
+    // INITIALIZE FLIPBOOK
+    // ==================================
+
+    try {
+
+        pdf = await pdfjsLib.getDocument({
+
+            url: reader.dataset.pdfUrl,
+
+            isEvalSupported: false,
+
+            enableXfa: false
+
+        }).promise;
+
+
+        // Ambil rasio halaman pertama
+
+        const firstPage = await pdf.getPage(1);
+
+        const firstViewport = firstPage.getViewport({
+            scale: 1
+        });
+
+        pageRatio =
+            firstViewport.width / firstViewport.height;
+
+
+        // Buat placeholder semua halaman
+
+        for (let i = 0; i < pdf.numPages; i++) {
+
+            const element = document.createElement('div');
+
+            element.className = 'sr-pdf-page';
+
+            const placeholder = document.createElement('div');
+
+            placeholder.className = 'sr-page-loading';
+
+            placeholder.textContent = 'Memuat halaman...';
+
+            element.appendChild(placeholder);
+
+            bookContainer.appendChild(element);
+
+            pageElements.push(element);
+
+        }
+
+
+        // Render dua halaman pertama saja
+
+        const initialPages = [renderPage(0)];
+
+        if (pdf.numPages > 1) {
+
+            initialPages.push(renderPage(1));
+
+        }
+
+        await Promise.all(initialPages);
+
+
+        // Tampilkan buku
+
+        bookContainer.hidden = false;
+
+
+        // Hitung ukuran awal
+
+        applyZoom(true);
+
+        const fit = getFitSize();
+
+        const pageWidth = Math.max(
+            1,
+            Math.floor(fit.width / 2)
+        );
+
+        const pageHeight = Math.max(
+            1,
+            Math.floor(fit.height)
+        );
+
+
+        // StPageFlip configuration
+
+        pageFlip = new PageFlip(bookContainer, {
+
+            width: pageWidth,
+
+            height: pageHeight,
+
+            size: 'stretch',
+
+            minWidth: 1,
+
+            maxWidth: 10000,
+
+            minHeight: 1,
+
+            maxHeight: 10000,
+
+            autoSize: false,
+
+            showCover: false,
+
+            usePortrait: false,
+
+            drawShadow: false,
+
+            maxShadowOpacity: 0,
+
+            showPageCorners: false,
+
+            mobileScrollSupport: false,
+
+            flippingTime: 700
+
+        });
+
+
+        // Load halaman
+
+        pageFlip.loadFromHTML(pageElements);
+
+
+        // Event pindah halaman
+
+        pageFlip.on('flip', () => {
+
+            updateNavigation();
+
+        });
+
+
+        // Sembunyikan loading
+
+        status.hidden = true;
+
+
+        // Aktifkan navigasi
+
+        updateNavigation();
+
+        zoomInButton.disabled = false;
+
+        fitButton.disabled = false;
+
+
+        // Responsive resize
+
+        const resizeObserver = new ResizeObserver(
+            scheduleResize
+        );
+
+        resizeObserver.observe(viewport, {
+            box: 'border-box'
+        });
+
+        window.addEventListener(
+            'resize',
+            scheduleResize
+        );
+
+
+        // Initial fit
+
+        scheduleResize();
+
+    } catch (error) {
+
+        console.error('Student Reader error:', error);
+
+        bookContainer.hidden = true;
+
+        showError(
+
+            'Gagal membuka buku. Periksa koneksi dan izin akses buku.'
+
+        );
+
+    }
+
+});

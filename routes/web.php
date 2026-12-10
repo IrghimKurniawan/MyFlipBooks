@@ -24,8 +24,13 @@ use App\Http\Controllers\QuizPlayController;
 
 use App\Http\Controllers\BookAssignmentController;
 use App\Http\Controllers\LearningBookController;
+<<<<<<< HEAD
 
 use App\Http\Controllers\FlashcardController;
+=======
+use App\Http\Controllers\MuridDashboardController;
+
+>>>>>>> 8d98cc5fa1b97eeb0e3e3028ec2c8fdcca2a5a5f
 /*
 |--------------------------------------------------------------------------
 | GUEST ROUTES
@@ -190,8 +195,10 @@ Route::middleware(['auth', 'active'])->group(function () {
 
             // Dashboard
     
-            Route::view('/dashboard', 'dashboards.murid')
-                ->name('dashboard');
+            Route::get('/dashboard', [
+                MuridDashboardController::class,
+                'index'
+            ])->name('dashboard');
 
 
             // Daftar Quiz
@@ -441,6 +448,10 @@ Route::middleware(['auth', 'active'])->group(function () {
                 'video'
             ])->whereNumber(['book', 'hotspot'])
                 ->name('video');
+            Route::get('/{book}/thumbnail', [
+                LearningBookController::class,
+                'thumbnail'
+            ])->name('thumbnail');
 
         });
  /*

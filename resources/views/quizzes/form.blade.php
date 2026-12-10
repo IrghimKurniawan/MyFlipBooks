@@ -424,5 +424,5 @@
             {{ \Illuminate\Support\Js::from($initialQuestions) }};
     </script>
 
-    <script src="{{ asset('js/quiz-editor.js') }}"></script>
+    @vite('resources/js/quiz-editor.js')
 @endpush
