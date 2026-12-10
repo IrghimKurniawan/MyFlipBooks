@@ -59,7 +59,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     let zoomLevel = 1;
 
-    const MAX_ZOOM = 2;
+    const MAX_ZOOM = 3;
     const ZOOM_STEP = 0.25;
 
     let resizeFrame = null;
@@ -96,14 +96,16 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     function getFitSize() {
 
+        // Ukuran area reader yang sebenarnya
         const viewportWidth = viewport.clientWidth;
         const viewportHeight = viewport.clientHeight;
 
+        // Margin menyesuaikan ukuran layar
         const horizontalGap = viewportWidth < 768
-            ? 80
-            : 120;
+            ? 64
+            : 100;
 
-        const verticalGap = 32;
+        const verticalGap = 16;
 
         const availableWidth = Math.max(
             2,
@@ -115,7 +117,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             viewportHeight - verticalGap
         );
 
+        // Rasio dua halaman buku
         const spreadRatio = pageRatio * 2;
+
+        // Gunakan ruang semaksimal mungkin
+        // tanpa mengubah rasio asli buku.
 
         const height = Math.min(
             availableHeight,
@@ -127,8 +133,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         return {
             width: Math.floor(width),
             height: Math.floor(height),
+
             horizontalGap,
-            verticalGap
+            verticalGap,
+
+            // Kompatibilitas Teacher Reader
+            gapX: horizontalGap
         };
 
     }

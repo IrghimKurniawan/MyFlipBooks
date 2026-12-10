@@ -369,3 +369,183 @@
     }
 
 }
+
+/* =====================================
+   RESPONSIVE READER - ALL RESOLUTIONS
+===================================== */
+
+body.teaching-body {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    margin: 0;
+    overflow: hidden;
+}
+
+.teaching-body .teacher-reader,
+.teaching-body #bookReader {
+    display: flex !important;
+    flex-direction: column;
+
+    width: 100%;
+    height: 100%;
+
+    max-width: none !important;
+    max-height: none !important;
+
+    min-height: 0;
+    min-width: 0;
+
+    margin: 0;
+    overflow: hidden;
+}
+
+.teaching-body .tr-workspace {
+    flex: 1;
+    position: relative;
+
+    min-width: 0;
+    min-height: 0;
+
+    overflow: hidden;
+}
+
+.teaching-body .tr-viewport {
+    position: absolute;
+    inset: 0;
+
+    max-width: none;
+    max-height: none;
+
+    scrollbar-width: none;
+}
+
+.teaching-body .tr-viewport::-webkit-scrollbar {
+    display: none;
+}
+
+.teaching-body .reader-stage {
+    max-width: none !important;
+    max-height: none !important;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 0 !important;
+}
+
+.teaching-body #bookContainer {
+    max-width: none !important;
+    max-height: none !important;
+
+    flex-shrink: 0;
+}
+
+.teaching-body .tr-toolbar,
+.teaching-body .tr-navigation {
+    flex-shrink: 0;
+}
+
+/* =====================================
+   FIX BOTTOM NAVIGATION
+===================================== */
+
+.teaching-body .tr-navigation {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: nowrap !important;
+
+    gap: 16px;
+
+    width: fit-content !important;
+    max-width: calc(100% - 24px);
+
+    margin: 10px auto 18px !important;
+    padding: 12px 18px;
+
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.05);
+
+    flex-shrink: 0;
+}
+
+/* Navigasi halaman dan zoom */
+
+.teaching-body .tr-page-controls,
+.teaching-body .tr-zoom-controls {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: nowrap !important;
+
+    gap: 12px;
+
+    width: auto !important;
+    flex-shrink: 0;
+}
+
+/* Informasi halaman */
+
+.teaching-body .tr-page-info {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 85px;
+    gap: 3px;
+
+    white-space: nowrap;
+    text-align: center;
+}
+
+.teaching-body #pageCounter {
+    font-size: 16px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.teaching-body #totalPages {
+    font-size: 11px;
+    color: #64748b;
+}
+
+/* Pembatas zoom */
+
+.teaching-body .tr-zoom-controls {
+    border-left: 1px solid #e2e8f0;
+    padding-left: 16px;
+}
+
+/* Tombol */
+
+.teaching-body .tr-navigation .btn {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+
+    width: auto !important;
+    flex-shrink: 0;
+
+    gap: 5px;
+    padding: 6px 10px;
+
+    font-size: 12px;
+    border-radius: 6px;
+
+    white-space: nowrap;
+}
+
+.teaching-body #zoomValue {
+    min-width: 45px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+}
