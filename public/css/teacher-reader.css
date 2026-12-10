@@ -549,3 +549,31 @@ body.teaching-body {
     font-size: 12px;
     font-weight: 700;
 }
+
+/* =========================================
+   GLOBAL ANNOTATION LAYER
+========================================= */
+
+.teaching-body .reader-stage {
+    position: relative;
+    isolation: isolate;
+}
+
+.teaching-body .reader-stage .stf__parent {
+    position: relative;
+    z-index: 1 !important;
+}
+
+.teaching-body #stageAnnotationCanvas {
+    position: absolute !important;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 100 !important;
+    background: transparent !important;
+}
+
+/* Sembunyikan canvas anotasi per halaman */
+.teaching-body .annotation-canvas:not(#stageAnnotationCanvas) {
+    display: none !important;
+}
