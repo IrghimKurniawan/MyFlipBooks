@@ -382,6 +382,20 @@
                 gap: 8px;
             }
         }
+
+        .sidebar-brand {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px 16px;
+        }
+
+        .sidebar-brand img {
+            width: 200px;
+            max-width: 100%;
+            height: auto;
+            object-fit: contain;
+        }
     </style>
 
     @stack('styles')
@@ -425,7 +439,7 @@
             <div class="sidebar-brand">
 
 
-                <span>Kukchelanguages LMS</span>
+                <span><img src="{{ asset('images/header.png') }}"alt=""></span>
 
             </div>
 
@@ -523,27 +537,27 @@
                     @endif
 
 
-                                    {{-- REKAPITULASI NILAI --}}
+                    {{-- REKAPITULASI NILAI --}}
 
-                <a href="{{ route('grades.index', [], false) }}"
-                    class="menu-link {{ request()->routeIs('grades.*') ? 'active' : '' }}">
+                    <a href="{{ route('grades.index', [], false) }}"
+                        class="menu-link {{ request()->routeIs('grades.*') ? 'active' : '' }}">
 
-                    <i class="bi bi-bar-chart-line"></i>
+                        <i class="bi bi-bar-chart-line"></i>
 
-                    Rekapitulasi Nilai
+                        Rekapitulasi Nilai
 
-                </a>
+                    </a>
 
-                {{-- MINI GAMES --}}
+                    {{-- MINI GAMES --}}
 
-                <a href="{{ route('minigames.flashcards.index', [], false) }}"
-                    class="menu-link {{ request()->routeIs('minigames.*') ? 'active' : '' }}">
+                    <a href="{{ route('minigames.flashcards.index', [], false) }}"
+                        class="menu-link {{ request()->routeIs('minigames.*') ? 'active' : '' }}">
 
-                    <i class="bi bi-controller"></i>
+                        <i class="bi bi-controller"></i>
 
-                    Mini Games
+                        Mini Games
 
-                </a>
+                    </a>
 
 
                 </div>
