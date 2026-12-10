@@ -17,9 +17,9 @@
             <a href="{{ route('wrm.dashboard', [], false) }}" class="btn wrm-btn-light">
                 <i class="bi bi-arrow-clockwise"></i> Refresh Data
             </a>
-            <a href="{{ route('books.create', [], false) }}" class="btn wrm-btn-primary">
+            {{-- <a href="{{ route('books.create', [], false) }}" class="btn wrm-btn-primary">
                 <i class="bi bi-plus-lg"></i> Tambah Buku
-            </a>
+            </a> --}}
         </div>
     </div>
 

@@ -15,6 +15,8 @@ class QuizQuestion extends Model
         'points',
         'time_limit',
         'position',
+        'type',
+        'answer_guide',
     ];
 
     public function quiz()
@@ -28,5 +30,13 @@ class QuizQuestion extends Model
             QuizOption::class,
             'question_id'
         )->orderBy('position');
+    }
+    public function isEssay(): bool
+    {
+        return $this->type === 'essay';
+    }
+    public function isMultipleChoice(): bool
+    {
+        return $this->type === 'multiple_choice';
     }
 }

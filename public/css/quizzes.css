@@ -348,3 +348,245 @@
     }
 
 }
+
+/* =====================================
+   ESSAY GRADING - STUDENT AVATAR
+===================================== */
+
+.essay-student-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 56px;
+    height: 56px;
+
+    background: #eef2ff;
+    color: #120d54;
+
+    border-radius: 12px;
+    font-size: 26px;
+
+    flex-shrink: 0;
+}
+
+
+/* =====================================
+   ESSAY GRADING CARD
+===================================== */
+
+.essay-grading-card {
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+.essay-grading-card h5 {
+    color: #120d54;
+    font-weight: 600;
+}
+
+.essay-grading-card h6 {
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 12px;
+}
+
+
+/* =====================================
+   QUESTION
+===================================== */
+
+.essay-question-text {
+    color: #0f172a;
+
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.8;
+
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+
+/* =====================================
+   ANSWER GUIDE
+===================================== */
+
+.essay-guide-box {
+    padding: 18px;
+
+    background: #fffbeb;
+
+    border: 1px solid #fde68a;
+    border-left: 4px solid #d97706;
+    border-radius: 8px;
+}
+
+.essay-guide-box h6 {
+    color: #92400e;
+}
+
+.essay-guide-box .essay-text-content {
+    color: #78350f;
+}
+
+
+/* =====================================
+   STUDENT ANSWER
+===================================== */
+
+.essay-student-answer {
+    padding: 20px;
+
+    background: #f8fafc;
+
+    border: 1px solid #cbd5e1;
+    border-left: 4px solid #120d54;
+    border-radius: 8px;
+}
+
+.essay-student-answer h6 {
+    color: #120d54;
+}
+
+.essay-text-content {
+    font-size: 15px;
+    line-height: 1.9;
+
+    color: #1e293b;
+
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+
+/* =====================================
+   POINT INPUT
+===================================== */
+
+.essay-point-group {
+    width: 100%;
+    max-width: 220px;
+}
+
+.essay-point-input {
+    font-size: 18px;
+    font-weight: 600;
+    color: #120d54;
+    min-height: 46px;
+}
+
+.essay-point-group .input-group-text {
+    background: #f1f5f9;
+    color: #64748b;
+    font-weight: 600;
+}
+
+.essay-grading-card .form-control:focus {
+    border-color: #120d54;
+
+    box-shadow: 0 0 0 3px rgba(18, 13, 84, 0.08);
+}
+
+
+/* =====================================
+   FEEDBACK
+===================================== */
+
+.essay-grading-card textarea {
+    min-height: 110px;
+
+    font-size: 14px;
+    line-height: 1.7;
+
+    resize: vertical;
+}
+
+
+/* =====================================
+   SCORE SUMMARY
+===================================== */
+
+#essayTotalPoints,
+#finalEarnedPoints {
+    color: #120d54;
+    font-weight: 700;
+
+    font-variant-numeric: tabular-nums;
+}
+
+#finalScore {
+    color: #120d54 !important;
+    font-size: 32px;
+    font-weight: 700;
+
+    font-variant-numeric: tabular-nums;
+}
+
+
+/* =====================================
+   PUBLISH BUTTON
+===================================== */
+
+#publishGradeButton {
+    background: #120d54;
+    border-color: #120d54;
+
+    padding: 10px 20px;
+    border-radius: 8px;
+
+    font-weight: 600;
+
+    transition: background 0.2s;
+}
+
+#publishGradeButton:hover:not(:disabled) {
+    background: #211b75;
+    border-color: #211b75;
+}
+
+#publishGradeButton:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+
+/* =====================================
+   RESPONSIVE ESSAY GRADING
+===================================== */
+
+@media (max-width: 768px) {
+
+    .essay-student-avatar {
+        width: 48px;
+        height: 48px;
+        font-size: 22px;
+    }
+
+    .essay-guide-box,
+    .essay-student-answer {
+        padding: 14px;
+    }
+
+    .essay-question-text {
+        font-size: 15px;
+    }
+
+    .essay-text-content {
+        font-size: 14px;
+    }
+
+    .essay-point-group {
+        max-width: 100%;
+    }
+
+    #finalScore {
+        font-size: 28px;
+    }
+
+    #publishGradeButton {
+        width: 100%;
+        white-space: normal;
+    }
+
+}

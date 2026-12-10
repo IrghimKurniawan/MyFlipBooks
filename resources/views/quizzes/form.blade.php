@@ -22,15 +22,19 @@
                         return [
                             'question' => $question->question,
 
+                            'type' => $question->type ?? 'multiple_choice',
+
+                            'answer_guide' => $question->answer_guide,
+
                             'points' => $question->points,
 
                             'time_limit' => $question->time_limit,
 
                             'options' => $question->options->pluck('option_text')->values()->all(),
 
-                            'correct_option' => (int) $question->options
-                                ->values()
-                                ->search(fn($option) => $option->is_correct),
+                            'correct_option' => $question->isEssay()
+                                ? null
+                                : (int) $question->options->values()->search(fn($option) => $option->is_correct),
                         ];
                     })
                     ->values()
@@ -333,52 +337,110 @@
                     maxlength="5000" required></textarea>
 
             </div>
+            {{-- QUESTION TYPE --}}
 
-
-            {{-- OPTIONS --}}
-
-            <label class="form-label">
-                Pilihan Jawaban
-            </label>
-
-            @foreach (['A', 'B', 'C', 'D'] as $index => $letter)
-                <div class="quiz-option-input mb-2">
-
-                    <div class="quiz-option-letter">
-
-                        {{ $letter }}
-
-                    </div>
-
-                    <input type="text" data-option="{{ $index }}" class="form-control"
-                        placeholder="Pilihan {{ $letter }}" maxlength="1000" required>
-
-                </div>
-            @endforeach
-
-
-            {{-- CORRECT OPTION --}}
-
-            <div class="mt-3 mb-3">
+            <div class="mb-3">
 
                 <label class="form-label">
-
-                    <i class="bi bi-check-circle text-success"></i>
-                    Kunci Jawaban
-
+                    <i class="bi bi-ui-checks-grid me-1"></i>
+                    Tipe Soal
                 </label>
 
-                <select data-field="correct_option" class="form-select" required>
+                <select data-field="type" class="form-select question-type" required>
 
-                    <option value="0">Jawaban A</option>
+                    <option value="multiple_choice">
+                        Pilihan Ganda
+                    </option>
 
-                    <option value="1">Jawaban B</option>
-
-                    <option value="2">Jawaban C</option>
-
-                    <option value="3">Jawaban D</option>
+                    <option value="essay">
+                        Essay
+                    </option>
 
                 </select>
+
+            </div>
+
+
+            {{-- MULTIPLE CHOICE SECTION --}}
+
+            <div class="multiple-choice-section">
+
+                <label class="form-label">
+                    Pilihan Jawaban
+                </label>
+
+                @foreach (['A', 'B', 'C', 'D'] as $index => $letter)
+                    <div class="quiz-option-input mb-2">
+
+                        <div class="quiz-option-letter">
+                            {{ $letter }}
+                        </div>
+
+                        <input type="text" data-option="{{ $index }}" class="form-control"
+                            placeholder="Pilihan {{ $letter }}" maxlength="1000" required>
+
+                    </div>
+                @endforeach
+
+                {{-- CORRECT OPTION --}}
+
+                <div class="mt-3 mb-3">
+
+                    <label class="form-label">
+                        <i class="bi bi-check-circle text-success"></i>
+                        Kunci Jawaban
+                    </label>
+
+                    <select data-field="correct_option" class="form-select" required>
+
+                        <option value="0">Jawaban A</option>
+                        <option value="1">Jawaban B</option>
+                        <option value="2">Jawaban C</option>
+                        <option value="3">Jawaban D</option>
+
+                    </select>
+
+                </div>
+
+            </div>
+
+
+            {{-- ESSAY SECTION --}}
+
+            <div class="essay-section d-none">
+
+                <div class="mb-3">
+
+                    <label class="form-label">
+
+                        <i class="bi bi-pencil-square me-1"></i>
+
+                        Pedoman Jawaban
+
+                        <span class="text-muted">
+                            (Opsional)
+                        </span>
+
+                    </label>
+
+                    <textarea data-field="answer_guide" class="form-control" rows="4" maxlength="5000"
+                        placeholder="Masukkan contoh jawaban atau pedoman penilaian essay..." disabled></textarea>
+
+                    <small class="text-muted">
+                        Pedoman jawaban hanya digunakan oleh
+                        pengajar saat melakukan koreksi.
+                    </small>
+
+                </div>
+
+                <div class="alert alert-light border">
+
+                    <i class="bi bi-info-circle me-1"></i>
+
+                    Jawaban essay akan dinilai secara manual
+                    oleh pengajar setelah peserta menyelesaikan Quiz.
+
+                </div>
 
             </div>
 
@@ -390,7 +452,7 @@
                 <div class="col-md-6">
 
                     <label class="form-label">
-                        Poin Jawaban Benar
+                        Bobot Poin Maksimal
                     </label>
 
                     <input type="number" data-field="points" class="form-control" value="10" min="1"

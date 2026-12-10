@@ -550,16 +550,32 @@
 
                     {{-- MINI GAMES --}}
 
-                    <a href="{{ route('minigames.flashcards.index', [], false) }}"
-                        class="menu-link {{ request()->routeIs('minigames.*') ? 'active' : '' }}">
-
-                        <i class="bi bi-controller"></i>
-
-                        Mini Games
-
-                    </a>
 
 
+                </div>
+                <div class="menu-title">
+                    Games
+                </div>
+                <div class="submenu">
+                    @if (in_array($role, ['wrm', 'aa', 'pengajar'], true))
+                        <a href="{{ route('minigames.flashcards.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('minigames.*') ? 'active' : '' }}">
+
+                            <i class="bi bi-controller"></i>
+
+                            Mini Games
+
+                        </a>
+                    @elseif ($role === 'murid')
+                        <a href="{{ route('minigames.flashcards.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('minigames.*') ? 'active' : '' }}">
+
+                            <i class="bi bi-controller"></i>
+
+                            Mini Games
+
+                        </a
+                    @endif
                 </div>
 
 

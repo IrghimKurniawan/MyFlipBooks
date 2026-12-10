@@ -21,6 +21,7 @@ use App\Http\Controllers\QuizController;
 use App\Http\Controllers\QuizSessionController;
 use App\Http\Controllers\StudentQuizController;
 use App\Http\Controllers\QuizPlayController;
+use App\Http\Controllers\QuizEssayController;
 
 use App\Http\Controllers\BookAssignmentController;
 use App\Http\Controllers\LearningBookController;
@@ -299,6 +300,23 @@ Route::middleware(['auth', 'active'])->group(function () {
                 'start'
             ])->whereNumber('sessionId')
                 ->name('quiz-sessions.start');
+            Route::get(
+                '/quiz-sessions/{sessionId}/attempts/{attemptId}/essay',
+                [QuizEssayController::class, 'show']
+            )
+                ->whereNumber('sessionId')
+                ->whereNumber('attemptId')
+                ->name('quiz-sessions.essay.show');
+
+
+            // Simpan koreksi essay
+            Route::post(
+                '/quiz-sessions/{sessionId}/attempts/{attemptId}/essay',
+                [QuizEssayController::class, 'store']
+            )
+                ->whereNumber('sessionId')
+                ->whereNumber('attemptId')
+                ->name('quiz-sessions.essay.store');
 
         });
 
@@ -448,15 +466,15 @@ Route::middleware(['auth', 'active'])->group(function () {
             ])->name('thumbnail');
 
         });
- /*
-    |--------------------------------------------------------------------------
-    | MINI GAMES - FLASHCARDS
-    |--------------------------------------------------------------------------
-    | Semua role bisa main; WRM, AA, Pengajar bisa kelola deck
-    |--------------------------------------------------------------------------
-    */
-        
- Route::prefix('minigames/flashcards')
+    /*
+       |--------------------------------------------------------------------------
+       | MINI GAMES - FLASHCARDS
+       |--------------------------------------------------------------------------
+       | Semua role bisa main; WRM, AA, Pengajar bisa kelola deck
+       |--------------------------------------------------------------------------
+       */
+
+    Route::prefix('minigames/flashcards')
         ->name('minigames.flashcards.')
         ->group(function () {
 

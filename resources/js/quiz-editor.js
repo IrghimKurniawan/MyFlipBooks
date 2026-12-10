@@ -39,6 +39,13 @@ document.addEventListener('DOMContentLoaded', function () {
         const fragment = template.content.cloneNode(true);
 
         const card = fragment.querySelector('.question-card');
+        // INITIAL QUESTION TYPE
+
+        card.querySelector('[data-field="type"]').value =
+            data.type ?? 'multiple_choice';
+
+        card.querySelector('[data-field="answer_guide"]').value =
+            data.answer_guide ?? '';
 
         card.querySelector('[data-field="question"]').value =
             data.question ?? '';
@@ -58,6 +65,14 @@ document.addEventListener('DOMContentLoaded', function () {
             .forEach(function (input, index) {
 
                 input.value = options[index] ?? '';
+
+            });
+        // CHANGE QUESTION TYPE
+
+        card.querySelector('[data-field="type"]')
+            .addEventListener('change', function () {
+
+                updateQuestionType(card);
 
             });
 
@@ -102,9 +117,67 @@ document.addEventListener('DOMContentLoaded', function () {
 
         container.appendChild(fragment);
 
-        highlightCorrectOption(card);
+        updateQuestionType(card);
 
         reindexQuestions();
+    }
+    // ==========================
+    // QUESTION TYPE
+    // ==========================
+
+    function updateQuestionType(card) {
+
+        const type = card.querySelector(
+            '[data-field="type"]'
+        ).value;
+
+        const isEssay = type === 'essay';
+
+        const multipleChoiceSection = card.querySelector(
+            '.multiple-choice-section'
+        );
+
+        const essaySection = card.querySelector(
+            '.essay-section'
+        );
+
+        // Tampilkan section berdasarkan tipe soal
+        multipleChoiceSection.classList.toggle(
+            'd-none',
+            isEssay
+        );
+
+        essaySection.classList.toggle(
+            'd-none',
+            !isEssay
+        );
+
+        // Aktifkan atau nonaktifkan pilihan jawaban
+        multipleChoiceSection.querySelectorAll(
+            'input, select, textarea'
+        ).forEach(function (input) {
+
+            input.disabled = isEssay;
+
+            input.required = !isEssay;
+
+        });
+
+        // Aktifkan pedoman jawaban khusus Essay
+        const answerGuide = card.querySelector(
+            '[data-field="answer_guide"]'
+        );
+
+        answerGuide.disabled = !isEssay;
+
+        answerGuide.required = false;
+
+        // Highlight khusus pilihan ganda
+        if (!isEssay) {
+
+            highlightCorrectOption(card);
+
+        }
     }
 
 
