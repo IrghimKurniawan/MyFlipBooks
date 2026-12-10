@@ -526,16 +526,28 @@
                     @endif
 
 
-                    {{-- REKAPITULASI NILAI --}}
+                                    {{-- REKAPITULASI NILAI --}}
 
-                    <a href="{{ route('grades.index', [], false) }}"
-                        class="menu-link {{ request()->routeIs('grades.*') ? 'active' : '' }}">
+                <a href="{{ route('grades.index', [], false) }}"
+                    class="menu-link {{ request()->routeIs('grades.*') ? 'active' : '' }}">
 
-                        <i class="bi bi-bar-chart-line"></i>
+                    <i class="bi bi-bar-chart-line"></i>
 
-                        Rekapitulasi Nilai
+                    Rekapitulasi Nilai
 
-                    </a>
+                </a>
+
+                {{-- MINI GAMES --}}
+
+                <a href="{{ route('minigames.flashcards.index', [], false) }}"
+                    class="menu-link {{ request()->routeIs('minigames.*') ? 'active' : '' }}">
+
+                    <i class="bi bi-controller"></i>
+
+                    Mini Games
+
+                </a>
+
 
                 </div>
 
