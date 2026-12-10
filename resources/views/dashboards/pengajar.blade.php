@@ -61,33 +61,48 @@
     $totalStudentsCount = $studentAssignments->pluck('recipient_id')->unique()->count();
     $totalAssignedCount = $studentAssignments->count();
 
-    // 2. Jadwal Mengajar (Otomatis membaca tabel teaching_schedules jika sudah ada, atau fallback jadwal sesi hari ini)
+    // 2. Jadwal Mengajar (Membaca tabel teaching_schedules hasil import Excel/PDF oleh WRM & AA)
     $todayKey = now()->timezone('Asia/Jakarta')->format('Y-m-d');
     $schedulesPayload = [];
+    $weeklySchedules = [];
 
     if (Schema::hasTable('teaching_schedules')) {
-        $rows = DB::table('teaching_schedules')->where('teacher_id', $tId)->orderBy('start_time')->get();
+        $rows = DB::table('teaching_schedules')
+            ->where(function ($q) use ($tId, $teacher) {
+                $q->where('teacher_id', $tId)
+                  ->orWhere('teacher_name', 'like', '%' . $teacher->name . '%');
+            })
+            ->orderBy('start_time')
+            ->get();
 
         foreach ($rows as $r) {
-            $dKey = Carbon::parse($r->schedule_date)->format('Y-m-d');
-            $schedulesPayload[$dKey][] = [
-                'time' => substr($r->start_time, 0, 5) . ' - ' . substr($r->end_time, 0, 5),
-                'class_name' => $r->class_name ?? 'Kelas Pembelajaran',
-                'topic' => $r->topic ?? '-',
-                'book_title' => $r->book_title ?? '-',
+            $item = [
+                'time'          => substr($r->start_time, 0, 5) . ' - ' . substr($r->end_time, 0, 5),
+                'class_name'    => $r->class_name ?? 'Kelas Pembelajaran',
+                'topic'         => $r->topic ?? '-',
+                'book_title'    => $r->book_title ?? '-',
                 'student_count' => $r->student_count ?? 1,
+                'valid_until'   => $r->valid_until,
             ];
+
+            if (!empty($r->schedule_date)) {
+                $dKey = Carbon::parse($r->schedule_date)->format('Y-m-d');
+                $schedulesPayload[$dKey][] = $item;
+            } elseif ($r->day_of_week !== null) {
+                $weeklySchedules[(int) $r->day_of_week][] = $item;
+            }
         }
     } else {
-        // Fallback sampel jadwal realistis untuk tanggal aktif agar kalender langsung interaktif
+        // Fallback sampel jadwal realistis sebelum migrasi teaching_schedules dijalankan
         $sampleBook1 = $assignedBooksQuery->first()->title ?? 'Modul Pembelajaran 1';
         $schedulesPayload[$todayKey] = [
             [
-                'time' => '09:00 - 10:30',
-                'class_name' => 'Sesi Kelas Pagi — Batch A',
-                'topic' => 'Percakapan Dasar & Kosakata',
-                'book_title' => $sampleBook1,
+                'time'          => '09:00 - 10:30',
+                'class_name'    => 'Sesi Kelas Pagi — Batch A',
+                'topic'         => 'Percakapan Dasar & Kosakata',
+                'book_title'    => $sampleBook1,
                 'student_count' => max($totalStudentsCount, 1),
+                'valid_until'   => null,
             ],
         ];
     }
@@ -104,16 +119,10 @@
             <h1 class="h3 fw-bold text-dark mb-3" style="letter-spacing: -0.02em;">Dashboard Pengajar</h1>
 
             {{-- 1. WELCOME BANNER --}}
-            <div class="td-card p-4 mb-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
-                <div>
-                    <h2 class="h5 fw-bold text-dark mb-1">Selamat datang, {{ $teacher->name }}</h2>
-                    <p class="text-muted small mb-0">Kelola aktivitas pembelajaran peserta, pantau jadwal mengajar, dan
-                        riwayat penugasan.</p>
-                </div>
-                <a href="{{ $assignBukuUrl }}"
-                    class="btn btn-navy rounded-3 px-3 py-2 small align-self-start align-self-md-auto">
-                    <i class="bi bi-journal-plus me-1"></i> Assign Buku Baru
-                </a>
+            <div class="td-card p-4 mb-4">
+                <h2 class="h5 fw-bold text-dark mb-1">Selamat datang, {{ $teacher->name }}</h2>
+                <p class="text-muted small mb-0">Kelola aktivitas pembelajaran peserta, pantau jadwal mengajar, dan riwayat
+                    penugasan.</p>
             </div>
 
             {{-- 2. 3 KARTU STATISTIK ATAS --}}
@@ -300,7 +309,8 @@
                                                 {{ Carbon::parse($sa->created_at)->timezone('Asia/Jakarta')->format('d M Y') }}
                                             </td>
                                             <td class="py-2 text-muted">
-                                                {{ $saExp ? $saExp->timezone('Asia/Jakarta')->format('d M Y') : '-' }}</td>
+                                                {{ $saExp ? $saExp->timezone('Asia/Jakarta')->format('d M Y') : '-' }}
+                                            </td>
                                             <td class="py-2 text-end">
                                                 @if ($isDone)
                                                     <span
@@ -329,8 +339,10 @@
 
         </div>
     </div>
+
     <script>
         window.TD_SCHEDULES = @json($schedulesPayload);
+        window.TD_WEEKLY_SCHEDULES = @json($weeklySchedules);
     </script>
     @vite('resources/js/teacher-dashboard.js')
 @endsection

@@ -9,6 +9,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const sessionListContainer = document.getElementById('tdSessionListContainer');
 
     const scheduleMap = window.TD_SCHEDULES || {};
+    const weeklyMap = window.TD_WEEKLY_SCHEDULES || {};
 
     const monthNames = [
         'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -36,9 +37,42 @@ document.addEventListener('DOMContentLoaded', function () {
             .replace(/"/g, '&quot;');
     }
 
+    function getSessionsForDate(dateKey) {
+        const parts = dateKey.split('-');
+        const dObj = new Date(
+            parseInt(parts[0], 10),
+            parseInt(parts[1], 10) - 1,
+            parseInt(parts[2], 10)
+        );
+        const dayOfWeek = dObj.getDay();
+
+        // 1. Ambil jadwal dengan tanggal spesifik (jika ada)
+        const specificSessions = Array.isArray(scheduleMap[dateKey])
+            ? scheduleMap[dateKey]
+            : [];
+
+        // 2. Ambil jadwal rutin mingguan (Senin-Minggu) yang masih berlaku (dateKey <= valid_until)
+        const recurringRaw = Array.isArray(weeklyMap[dayOfWeek])
+            ? weeklyMap[dayOfWeek]
+            : [];
+        const recurringSessions = recurringRaw.filter(item => {
+            if (!item.valid_until) return true;
+            return dateKey <= String(item.valid_until).slice(0, 10);
+        });
+
+        // 3. Gabungkan dan urutkan berdasarkan jam mulai
+        return [...specificSessions, ...recurringSessions].sort((a, b) =>
+            String(a.time).localeCompare(String(b.time))
+        );
+    }
+
     function renderSessionDetail(dateStr) {
         const parts = dateStr.split('-');
-        const dObj = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+        const dObj = new Date(
+            parseInt(parts[0], 10),
+            parseInt(parts[1], 10) - 1,
+            parseInt(parts[2], 10)
+        );
         const dayName = dayNames[dObj.getDay()];
         const shortMonth = monthNames[dObj.getMonth()].slice(0, 3);
 
@@ -46,7 +80,7 @@ document.addEventListener('DOMContentLoaded', function () {
             detailDateLabel.textContent = `${dayName}, ${dObj.getDate()} ${shortMonth} ${dObj.getFullYear()}`;
         }
 
-        const sessions = scheduleMap[dateStr] || [];
+        const sessions = getSessionsForDate(dateStr);
         if (detailSessionBadge) {
             detailSessionBadge.textContent = `${sessions.length} Sesi`;
         }
@@ -105,7 +139,7 @@ document.addEventListener('DOMContentLoaded', function () {
         for (let day = 1; day <= daysInMonth; day++) {
             const dateKey = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
             const isSelected = dateKey === selectedDateStr;
-            const hasSession = Array.isArray(scheduleMap[dateKey]) && scheduleMap[dateKey].length > 0;
+            const hasSession = getSessionsForDate(dateKey).length > 0;
 
             html += `
                 <button type="button" class="td-cal-cell ${isSelected ? 'active' : ''}" data-date="${dateKey}">

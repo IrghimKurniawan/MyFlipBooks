@@ -12,6 +12,7 @@ export default defineConfig({
                 'resources/js/quiz-editor.js',
                 'resources/js/assigned-book-reader.js',
                 'resources/js/teacher-dashboard.js',
+                'resources/js/schedule-importer.js',
             ],
             refresh: true,
         }),
