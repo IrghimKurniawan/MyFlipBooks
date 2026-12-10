@@ -533,7 +533,13 @@
                     Mini Games
 
                 </a>
+                <a href="{{ route('minigames.match-up.index', [], false) }}"
+                    class="menu-link {{ request()->routeIs('minigames.match-up.*') ? 'active' : '' }}">
 
+                     <i class="bi bi-diagram-2"></i>
+                     
+                     Match Up
+                </a>    
 
                 </div>
 

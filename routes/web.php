@@ -28,6 +28,9 @@ use App\Http\Controllers\LearningBookController;
 use App\Http\Controllers\FlashcardController;
 use App\Http\Controllers\MuridDashboardController;
 use App\Http\Controllers\TeachingScheduleController;
+use App\Http\Controllers\Minigame\MatchUpController;
+use App\Http\Controllers\Minigame\MinigameController;
+
 
 /*
 |--------------------------------------------------------------------------
@@ -456,7 +459,12 @@ Route::middleware(['auth', 'active'])->group(function () {
     |--------------------------------------------------------------------------
     */
 
- Route::prefix('minigames/flashcards')
+    Route::get('/minigames', [MinigameController::class, 'index'])
+    ->middleware('role:wrm,aa,pengajar,murid')
+    ->name('minigames.index');
+
+
+    Route::prefix('minigames/flashcards')
         ->name('minigames.flashcards.')
         ->group(function () {
 
@@ -497,6 +505,57 @@ Route::middleware(['auth', 'active'])->group(function () {
                 ->name('destroy');
 
         });
+
+            /*
+    |--------------------------------------------------------------------------
+    | MINI GAMES - MATCH UP
+    |--------------------------------------------------------------------------
+    | Semua role bisa main; WRM, AA, Pengajar bisa kelola set
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('minigames/match-up')
+        ->name('minigames.match-up.')
+        ->group(function () {
+
+            // Daftar Set (Semua Role)
+            Route::get('/', [MatchUpController::class, 'index'])
+                ->middleware('role:wrm,aa,pengajar,murid')
+                ->name('index');
+
+            // Create & Store (WRM, AA, Pengajar)
+            Route::get('/create', [MatchUpController::class, 'create'])
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('create');
+
+            Route::post('/', [MatchUpController::class, 'store'])
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('store');
+
+            // Play Mode (Semua Role)
+            Route::get('/{matchUpSet}/play', [MatchUpController::class, 'play'])
+                ->whereNumber('matchUpSet')
+                ->middleware('role:wrm,aa,pengajar,murid')
+                ->name('play');
+
+            // Edit, Update, Delete (WRM, AA, Pengajar)
+            Route::get('/{matchUpSet}/edit', [MatchUpController::class, 'edit'])
+                ->whereNumber('matchUpSet')
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('edit');
+
+            Route::put('/{matchUpSet}', [MatchUpController::class, 'update'])
+                ->whereNumber('matchUpSet')
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('update');
+
+            Route::delete('/{matchUpSet}', [MatchUpController::class, 'destroy'])
+                ->whereNumber('matchUpSet')
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('destroy');
+
+        });
+
     /*
     |--------------------------------------------------------------------------
     | LIBRARY MANAGEMENT / FLIPBOOK STUDIO
