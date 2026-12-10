@@ -71,21 +71,44 @@ class QuizSessionController extends Controller
 
             // Salinan soal untuk menjaga riwayat Quiz
 
+            // ==========================
+// QUIZ SNAPSHOT
+// ==========================
+
             $snapshot = $quiz->questions->map(function ($question) {
 
+                $type = $question->type ?? 'multiple_choice';
+
                 return [
+
                     'question' => $question->question,
-                    'points' => $question->points,
-                    'time_limit' => $question->time_limit,
 
-                    'options' => $question->options->map(function ($option) {
+                    'type' => $type,
 
-                        return [
-                            'text' => $option->option_text,
-                            'is_correct' => $option->is_correct,
-                        ];
+                    'points' => (int) $question->points,
 
-                    })->values()->all(),
+                    'time_limit' => (int) $question->time_limit,
+
+                    // Pedoman penilaian khusus Essay
+                    'answer_guide' => $type === 'essay'
+                        ? $question->answer_guide
+                        : null,
+
+                    // Pilihan jawaban khusus Multiple Choice
+                    'options' => $type === 'multiple_choice'
+                        ? $question->options->map(function ($option) {
+
+                            return [
+
+                                'text' => $option->option_text,
+
+                                'is_correct' => (bool) $option->is_correct,
+
+                            ];
+
+                        })->values()->all()
+                        : [],
+
                 ];
 
             })->values()->all();
@@ -141,27 +164,84 @@ class QuizSessionController extends Controller
 
     public function show(Request $request, int $sessionId)
     {
-        $session = $this->getHostSession($request, $sessionId);
+        $session = $this->getHostSession(
+            $request,
+            $sessionId
+        );
 
         $participants = DB::table('quiz_session_participants as p')
+
             ->join('users as u', 'u.id', '=', 'p.student_id')
+
             ->leftJoin('quiz_attempts as a', function ($join) {
+
                 $join->on('a.session_id', '=', 'p.session_id')
+
                     ->on('a.student_id', '=', 'p.student_id');
+
             })
+
             ->where('p.session_id', $sessionId)
+
             ->select(
+
                 'u.name',
+
+                'p.student_id',
+
                 'p.joined_at',
+
+                'a.id as attempt_id',
+
+                'a.earned_points',
+
                 'a.score',
+
                 'a.submitted_at'
+
             )
+
             ->orderBy('u.name')
+
             ->get();
 
+
+        // ==========================
+        // PARTICIPANT STATISTICS
+        // ==========================
+
+        $pendingReviewCount = $participants->filter(
+            function ($participant) {
+
+                return $participant->submitted_at !== null
+
+                    && $participant->score === null;
+
+            }
+        )->count();
+
+
+        $gradedCount = $participants->filter(
+            function ($participant) {
+
+                return $participant->submitted_at !== null
+
+                    && $participant->score !== null;
+
+            }
+        )->count();
+
+
         return view('quizzes.host', compact(
+
             'session',
-            'participants'
+
+            'participants',
+
+            'pendingReviewCount',
+
+            'gradedCount'
+
         ));
     }
 

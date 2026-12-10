@@ -407,9 +407,18 @@ class QuizController extends Controller
 
         foreach (array_values($questions) as $index => $data) {
 
+            $type = $data['type'];
+
+            // Simpan pertanyaan
             $question = $quiz->questions()->create([
 
                 'question' => $data['question'],
+
+                'type' => $type,
+
+                'answer_guide' => $type === 'essay'
+                    ? ($data['answer_guide'] ?? null)
+                    : null,
 
                 'points' => $data['points'],
 
@@ -419,6 +428,12 @@ class QuizController extends Controller
 
             ]);
 
+            // Essay tidak membutuhkan pilihan jawaban
+            if ($type === 'essay') {
+                continue;
+            }
+
+            // Simpan opsi khusus pilihan ganda
             foreach (
                 array_values($data['options'])
                 as $optionIndex => $option
@@ -465,6 +480,21 @@ class QuizController extends Controller
 
     private function validateQuiz(Request $request): array
     {
+        // Kompatibilitas dengan Quiz Editor lama
+        $questions = $request->input('questions');
+
+        if (is_array($questions)) {
+            foreach ($questions as $index => $question) {
+                if (is_array($question) && !array_key_exists('type', $question)) {
+                    $questions[$index]['type'] = 'multiple_choice';
+                }
+            }
+
+            $request->merge([
+                'questions' => $questions,
+            ]);
+        }
+
         return $request->validate([
 
             'title' => 'required|string|max:255',
@@ -485,6 +515,12 @@ class QuizController extends Controller
 
             'questions' => 'required|array|min:1|max:100',
 
+            'questions.*' => 'required|array',
+
+            // Tipe soal
+            'questions.*.type' =>
+                'required|in:multiple_choice,essay',
+
             'questions.*.question' =>
                 'required|string|max:5000',
 
@@ -494,14 +530,37 @@ class QuizController extends Controller
             'questions.*.time_limit' =>
                 'required|integer|min:5|max:300',
 
-            'questions.*.options' =>
-                'required|array|size:4',
+            // KHUSUS PILIHAN GANDA
 
-            'questions.*.options.*' =>
-                'required|string|max:1000',
+            'questions.*.options' => [
+                'exclude_if:questions.*.type,essay',
+                'required_if:questions.*.type,multiple_choice',
+                'array:0,1,2,3',
+                'size:4',
+            ],
 
-            'questions.*.correct_option' =>
-                'required|integer|between:0,3',
+            'questions.*.options.*' => [
+                'exclude_if:questions.*.type,essay',
+                'required',
+                'string',
+                'max:1000',
+            ],
+
+            'questions.*.correct_option' => [
+                'exclude_if:questions.*.type,essay',
+                'required_if:questions.*.type,multiple_choice',
+                'integer',
+                'between:0,3',
+            ],
+
+            // KHUSUS ESSAY
+
+            'questions.*.answer_guide' => [
+                'exclude_unless:questions.*.type,essay',
+                'nullable',
+                'string',
+                'max:5000',
+            ],
 
         ], [
 
@@ -510,6 +569,27 @@ class QuizController extends Controller
 
             'language.in' =>
                 'Bahasa Quiz yang dipilih tidak valid.',
+
+            'questions.*.type.required' =>
+                'Silakan pilih tipe soal.',
+
+            'questions.*.type.in' =>
+                'Tipe soal tidak valid.',
+
+            'questions.*.question.required' =>
+                'Pertanyaan wajib diisi.',
+
+            'questions.*.options.required_if' =>
+                'Pilihan jawaban wajib diisi untuk soal pilihan ganda.',
+
+            'questions.*.options.size' =>
+                'Soal pilihan ganda wajib memiliki 4 pilihan jawaban.',
+
+            'questions.*.correct_option.required_if' =>
+                'Silakan pilih kunci jawaban yang benar.',
+
+            'questions.*.answer_guide.max' =>
+                'Pedoman jawaban maksimal 5000 karakter.',
 
         ]);
     }
