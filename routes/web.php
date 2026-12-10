@@ -24,13 +24,9 @@ use App\Http\Controllers\QuizPlayController;
 
 use App\Http\Controllers\BookAssignmentController;
 use App\Http\Controllers\LearningBookController;
-<<<<<<< HEAD
 
 use App\Http\Controllers\FlashcardController;
-=======
 use App\Http\Controllers\MuridDashboardController;
-
->>>>>>> 8d98cc5fa1b97eeb0e3e3028ec2c8fdcca2a5a5f
 /*
 |--------------------------------------------------------------------------
 | GUEST ROUTES
