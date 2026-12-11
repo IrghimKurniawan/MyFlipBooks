@@ -523,7 +523,34 @@
 
                 </a>
 
-                {{-- MINI GAMES --}}
+                    {{-- MINI GAMES --}}
+
+
+
+                </div>
+                <div class="menu-title">
+                    Games
+                </div>
+                <div class="submenu">
+                    @if (in_array($role, ['wrm', 'aa', 'pengajar'], true))
+                        <a href="{{ route('minigames.flashcards.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('minigames.*') ? 'active' : '' }}">
+
+                            <i class="bi bi-controller"></i>
+
+                            Mini Games
+
+                        </a>
+                    @elseif ($role === 'murid')
+                        <a href="{{ route('minigames.flashcards.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('minigames.*') ? 'active' : '' }}">
+
+                            <i class="bi bi-controller"></i>
+
+                            Mini Games
+
+                        </a @endif
+                </div>
 
  {{-- MINI GAMES --}}
 <a href="{{ route('minigames.index', [], false) }}"
@@ -550,22 +577,28 @@
                         {{-- KHUSUS WRM DAN AA --}}
 
                         @if (in_array($role, ['wrm', 'aa'], true))
-                            <span class="menu-link disabled" aria-disabled="true">
+                            {{-- ASSIGN PENGAJAR --}}
 
-                                <i class="bi bi-diagram-3"></i>
+                            <a href="{{ route('access-assignments.teachers', [], false) }}"
+                                class="menu-link {{ request()->routeIs('access-assignments.teachers') ? 'active' : '' }}">
+
+                                <i class="bi bi-person-workspace"></i>
 
                                 Assign Pengajar
 
-                            </span>
+                            </a>
 
 
-                            <span class="menu-link disabled" aria-disabled="true">
+                            {{-- ASSIGN MURID --}}
 
-                                <i class="bi bi-diagram-3"></i>
+                            <a href="{{ route('access-assignments.students', [], false) }}"
+                                class="menu-link {{ request()->routeIs('access-assignments.students') ? 'active' : '' }}">
 
-                                Assign Peserta
+                                <i class="bi bi-people"></i>
 
-                            </span>
+                                Assign Murid
+
+                            </a>
                         @endif
 
 

@@ -7,6 +7,13 @@
 @endpush
 
 @section('content')
+    @php
+        $student = auth()->user();
+
+        $languages = config('quiz.languages', []);
+
+        $assignedTeachers = $student->assignedTeachers()->where('users.role', 'pengajar')->orderBy('users.name')->get();
+    @endphp
 
     <div class="student-dashboard">
 
@@ -38,6 +45,123 @@
 
         </div>
 
+        {{-- INFORMASI PROGRAM DAN PENGAJAR --}}
+
+        <div class="row g-3 mb-4">
+
+            {{-- PROGRAM BAHASA --}}
+
+            <div class="col-lg-4">
+
+                <div class="student-panel h-100">
+
+                    <div class="student-section-header">
+
+                        <div>
+                            <h5>Program Bahasa</h5>
+                            <p>Program pembelajaran kamu.</p>
+                        </div>
+
+                        <i class="bi bi-translate fs-4"></i>
+
+                    </div>
+
+                    <div class="student-list-item">
+
+                        <div class="student-list-icon blue">
+                            <i class="bi bi-globe"></i>
+                        </div>
+
+                        <div class="student-list-content">
+
+                            <h6>
+                                {{ $languages[$student->language] ?? ($student->language ?? 'Belum ditentukan') }}
+                            </h6>
+
+                            <small class="text-muted">
+                                Program bahasa saya
+                            </small>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            {{-- PENGAJAR PEMBIMBING --}}
+
+            <div class="col-lg-8">
+
+                <div class="student-panel h-100">
+
+                    <div class="student-section-header">
+
+                        <div>
+                            <h5>Pengajar Pembimbing</h5>
+                            <p>Pengajar yang mendampingi pembelajaran kamu.</p>
+                        </div>
+
+                        <span class="badge bg-primary">
+                            {{ $assignedTeachers->count() }} Pengajar
+                        </span>
+
+                    </div>
+
+                    @forelse ($assignedTeachers as $teacher)
+                        <div class="student-list-item">
+
+                            <div class="student-list-icon purple">
+                                <i class="bi bi-person-workspace"></i>
+                            </div>
+
+                            <div class="student-list-content">
+
+                                <h6>{{ $teacher->name }}</h6>
+
+                                <small class="text-muted">
+
+                                    {{ $languages[$teacher->language] ?? ($teacher->language ?? 'Pengajar') }}
+
+                                </small>
+
+                            </div>
+
+                            @if ($teacher->hasActiveAccess())
+                                <span class="badge bg-success-subtle text-success">
+                                    Aktif
+                                </span>
+                            @else
+                                <span class="badge bg-secondary">
+                                    Nonaktif
+                                </span>
+                            @endif
+
+                        </div>
+
+                    @empty
+
+                        <div class="student-empty">
+
+                            <i class="bi bi-person-workspace"></i>
+
+                            <h6>Belum ada pengajar pembimbing</h6>
+
+                            <p>
+                                Pengajar akan muncul setelah
+                                ditentukan oleh WRM atau AA.
+                            </p>
+
+                        </div>
+                    @endforelse
+
+                </div>
+
+            </div>
+
+        </div>
 
         {{-- STATISTICS --}}
 

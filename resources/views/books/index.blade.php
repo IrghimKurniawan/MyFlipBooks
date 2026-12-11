@@ -346,11 +346,11 @@
                         </span>
                     </div>
 
-                    <button type="button"
+                    {{-- <button type="button"
                         class="btn btn-sm bg-primary-subtle text-primary border border-primary-subtle fw-semibold rounded-3 px-3"
                         data-bs-toggle="modal" data-bs-target="#newFolderModal">
                         <i class="bi bi-plus-lg me-1"></i> New Folder
-                    </button>
+                    </button> --}}
                 </div>
 
                 <div id="foldersGrid" class="row g-3"></div>

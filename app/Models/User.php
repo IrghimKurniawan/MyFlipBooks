@@ -18,7 +18,7 @@ class User extends Authenticatable
      *
      * @var array<int, string>
      */
-    protected $fillable = ['name', 'email', 'password'];
+    protected $fillable = ['name', 'email', 'password','language'];
 
     /**
      * The attributes that should be hidden for serialization.
@@ -105,5 +105,28 @@ class User extends Authenticatable
             Quiz::class,
             'created_by'
         );
+    }
+    public function assignedStudents()
+    {
+        return $this->belongsToMany(
+            User::class,
+            'teacher_students',
+            'teacher_id',
+            'student_id'
+        )
+            ->withPivot('assigned_by')
+            ->withTimestamps();
+    }
+
+    public function assignedTeachers()
+    {
+        return $this->belongsToMany(
+            User::class,
+            'teacher_students',
+            'student_id',
+            'teacher_id'
+        )
+            ->withPivot('assigned_by')
+            ->withTimestamps();
     }
 }
