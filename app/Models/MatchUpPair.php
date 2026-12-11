@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 namespace App\Models;
 
@@ -29,11 +29,11 @@ class MatchUpPair extends Model
 
     public function getLeftImageUrlAttribute(): ?string
     {
-        return $this->left_image ? Storage::disk('public')->url($this->left_image) : null;
+        return $this->left_image ? Storage::url($this->left_image) : null;
     }
 
     public function getRightImageUrlAttribute(): ?string
     {
-        return $this->right_image ? Storage::disk('public')->url($this->right_image) : null;
+        return $this->right_image ? Storage::url($this->right_image) : null;
     }
 }

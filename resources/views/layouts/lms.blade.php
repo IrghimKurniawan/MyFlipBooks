@@ -525,51 +525,12 @@
 
                 {{-- MINI GAMES --}}
 
-<<<<<<< HEAD
-                <a href="{{ route('minigames.flashcards.index', [], false) }}"
-                    class="menu-link {{ request()->routeIs('minigames.*') ? 'active' : '' }}">
-
-                    <i class="bi bi-controller"></i>
-
-                    Mini Games
-
-                </a>
-                <a href="{{ route('minigames.match-up.index', [], false) }}"
-                    class="menu-link {{ request()->routeIs('minigames.match-up.*') ? 'active' : '' }}">
-=======
->>>>>>> 8ee6b88cf7746cf71898d97f985120e33652d436
-
-                     <i class="bi bi-diagram-2"></i>
-                     
-                     Match Up
-                </a>    
-
-                </div>
-                <div class="menu-title">
-                    Games
-                </div>
-                <div class="submenu">
-                    @if (in_array($role, ['wrm', 'aa', 'pengajar'], true))
-                        <a href="{{ route('minigames.flashcards.index', [], false) }}"
-                            class="menu-link {{ request()->routeIs('minigames.*') ? 'active' : '' }}">
-
-                            <i class="bi bi-controller"></i>
-
-                            Mini Games
-
-                        </a>
-                    @elseif ($role === 'murid')
-                        <a href="{{ route('minigames.flashcards.index', [], false) }}"
-                            class="menu-link {{ request()->routeIs('minigames.*') ? 'active' : '' }}">
-
-                            <i class="bi bi-controller"></i>
-
-                            Mini Games
-
-                        </a
-                    @endif
-                </div>
-
+ {{-- MINI GAMES --}}
+<a href="{{ route('minigames.index', [], false) }}"
+    class="menu-link {{ request()->routeIs('minigames.*') ? 'active' : '' }}">
+    <i class="bi bi-controller"></i>
+    Mini Games
+</a>
 
                 {{-- ============================
          ASSIGN AKSES

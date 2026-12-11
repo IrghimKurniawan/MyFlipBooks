@@ -3,6 +3,7 @@
 @section('title', $deck->title . ' - Flashcards')
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/minigame-themes.css') }}">
     <link rel="stylesheet" href="{{ asset('css/flashcard-game.css') }}">
 @endpush
 
@@ -62,7 +63,7 @@
                 <div class="fc-card-inner">
                     <div class="fc-card-face fc-card-front">
                         <span class="fc-face-label">Depan</span>
-                        <div class="fc-front-main" id="fcFrontMain"></div>
+                                                <div class="fc-front-main" id="fcFrontMain"></div>
                         <div class="fc-front-sub" id="fcFrontSub"></div>
                         <span class="fc-tap-hint">Klik kartu atau tekan Spasi untuk Flip</span>
                     </div>
@@ -104,6 +105,7 @@
 @endsection
 
 @push('scripts')
+    <script src="{{ asset('js/minigame-theme.js') }}"></script>
     <script>
         window.flashcardDeckCards = {{ \Illuminate\Support\Js::from($cardsPayload) }};
     </script>

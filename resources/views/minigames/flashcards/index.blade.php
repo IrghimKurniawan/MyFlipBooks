@@ -1,3 +1,55 @@
+<style id="mg-unified-card-actions">
+.btn-mg-play,.btn-mg-play:link,.btn-mg-play:visited,.btn-mg-play span,.btn-mg-play i{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;height:34px!important;min-width:auto!important;width:auto!important;max-width:none!important;padding:0 14px!important;border-radius:8px!important;font-size:0.8125rem!important;font-weight:600!important;line-height:1!important;background-color:#0E345A!important;border:1px solid #0E345A!important;color:#ffffff!important;text-decoration:none!important;white-space:nowrap!important;box-sizing:border-box!important;flex:0 0 auto!important;margin:0!important;vertical-align:middle!important;}
+.btn-mg-play:hover,.btn-mg-play:focus,.btn-mg-play:hover span,.btn-mg-play:hover i{background-color:#092440!important;border-color:#092440!important;color:#ffffff!important;}
+
+.card .d-flex:has(.btn-mg-play),
+.fc-deck-card .d-flex:has(.btn-mg-play),
+[class*="card"] .d-flex:has(.btn-mg-play) {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    gap: 6px !important;
+}
+
+.card .d-flex:has(.btn-mg-play) > form,
+.fc-deck-card .d-flex:has(.btn-mg-play) > form,
+[class*="card"] .d-flex:has(.btn-mg-play) > form {
+    display: inline-flex !important;
+    align-items: center !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    flex: 0 0 auto !important;
+}
+
+.card .d-flex:has(.btn-mg-play) a.btn:not(.btn-mg-play),
+.card .d-flex:has(.btn-mg-play) button.btn:not(.btn-mg-play),
+.fc-deck-card .d-flex:has(.btn-mg-play) a.btn:not(.btn-mg-play),
+.fc-deck-card .d-flex:has(.btn-mg-play) button.btn:not(.btn-mg-play) {
+    width: 34px !important;
+    min-width: 34px !important;
+    max-width: 34px !important;
+    height: 34px !important;
+    padding: 0 !important;
+    border-radius: 8px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    line-height: 1 !important;
+    box-sizing: border-box !important;
+    flex: 0 0 auto !important;
+    margin: 0 !important;
+    vertical-align: middle !important;
+}
+
+.card .d-flex:has(.btn-mg-play) .mg-btn-label {
+    display: none !important;
+}
+</style>
+<style>
+.btn-mg-create,.btn-mg-create:link,.btn-mg-create:visited,.btn-mg-create span,.btn-mg-create i{display:inline-flex;align-items:center;gap:6px;background-color:#0E345A!important;border:1px solid #0E345A!important;color:#ffffff!important;font-weight:600;text-decoration:none;}
+.btn-mg-create:hover,.btn-mg-create:hover span,.btn-mg-create:hover i{background-color:#092440!important;border-color:#092440!important;color:#ffffff!important;}
+</style>
 @extends('layouts.lms')
 
 @section('title', 'Mini Games - Flashcards')
@@ -7,6 +59,7 @@
 @endpush
 
 @section('content')
+<div class="mb-3"><a href="{{ route('minigames.index', [], false) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i> Mini Games</a></div>
     <div class="fc-header-bar">
         <div>
             <h4 class="mb-1 fw-bold text-dark">Mini Games: Flashcards</h4>
@@ -16,9 +69,7 @@
         </div>
 
         @if ($canManage)
-            <a href="{{ route('minigames.flashcards.create', [], false) }}" class="btn fc-btn-primary">
-                <i class="bi bi-plus-lg me-1"></i> Buat Deck Flashcard
-            </a>
+            <a href="{{ route('minigames.flashcards.create', [], false) }}" class="btn btn-sm btn-mg-create"><i class="bi bi-plus-lg"></i><span>Buat Flashcard</span></a>
         @endif
     </div>
 
@@ -109,7 +160,7 @@
 
                             <div class="d-flex gap-2">
                                 <a href="{{ route('minigames.flashcards.play', $deck, false) }}"
-                                    class="btn fc-btn-primary btn-sm flex-grow-1">
+                                    class="btn flex-grow-1 btn-mg-play">
                                     <i class="bi bi-play-fill me-1"></i> Mulai Main
                                 </a>
 

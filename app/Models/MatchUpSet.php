@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 namespace App\Models;
 
@@ -25,33 +25,32 @@ class MatchUpSet extends Model
         'is_active' => 'boolean',
     ];
 
-    public function creator(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'user_id');
-    }
-
-    public function pairs(): HasMany
-    {
-        return $this->hasMany(MatchUpPair::class)->orderBy('sort_order');
-    }
-
     public static function topicTypes(): array
     {
         return [
-            'qa_pair' => 'Pasangan Tanya - Jawab',
-            'sentence_pattern' => 'Pola Kalimat & Makna',
-            'sentence_split' => 'Pecahan Kalimat (Subjek - Predikat)',
-            'particle' => 'Partikel & Fungsi',
-            'vocab' => 'Kosakata & Gambar',
+            'qa_pair' => 'Tanya - Jawab',
+            'sentence_pattern' => 'Pola Kalimat & Partikel',
+            'vocab_image' => 'Kosakata Bergambar',
         ];
     }
 
     public static function audienceLevels(): array
     {
         return [
-            'kids' => 'Kids (Visual & Cerah)',
-            'teen' => 'Remaja / Pelajar',
-            'general' => 'Umum',
+            'general' => 'Umum / Semua Level',
+            'beginner' => 'Dasar / Pemula',
+            'intermediate' => 'Menengah',
+            'advanced' => 'Lanjutan',
         ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function pairs(): HasMany
+    {
+        return $this->hasMany(MatchUpPair::class)->orderBy('sort_order')->orderBy('id');
     }
 }

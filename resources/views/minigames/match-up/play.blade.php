@@ -1,8 +1,9 @@
-﻿@extends('layouts.lms')
+@extends('layouts.lms')
 
 @section('title', 'Main Match Up - ' . $set->title)
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/minigame-themes.css') }}">
     <link rel="stylesheet" href="{{ asset('css/match-up-game.css') }}">
 @endpush
 
@@ -79,6 +80,7 @@
 @endsection
 
 @push('scripts')
+    <script src="{{ asset('js/minigame-theme.js') }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             const rawPairs = @json($pairsPayload);

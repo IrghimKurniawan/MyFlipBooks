@@ -21,7 +21,7 @@
         <div>
             <h4 class="mb-1 fw-bold">{{ $isEdit ? 'Edit Set Match Up' : 'Buat Set Match Up Baru' }}</h4>
             <p class="text-muted small mb-0">
-                Pasangan bisa berupa Tanya-Jawab, Pola Kalimat, Pecahan Kalimat, Partikel, atau Kosakata bergambar untuk Kids.
+                Pasangan bisa berupa Tanya-Jawab, Pola Kalimat, Pecahan Kalimat, Partikel, atau Kosakata bergambar.
             </p>
         </div>
 

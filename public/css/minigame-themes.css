@@ -1,0 +1,86 @@
+.mg-theme-switcher {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.mg-theme-select {
+    min-width: 175px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    background-color: #ffffff;
+    color: #0f172a;
+    padding: 5px 10px;
+    cursor: pointer;
+}
+
+.mg-theme-select:focus {
+    outline: none;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 0.16rem rgba(37, 99, 235, 0.2);
+}
+
+/* 1. Cozy Classroom (gaya ilustrasi ruang kelas hangat) */
+[data-mg-theme="cozy_classroom"] .fc-stage-arena,
+[data-mg-theme="cozy_classroom"] .mu-stage-arena,
+[data-mg-theme="cozy_classroom"] .uj-stage-arena,
+.fc-stage-arena[data-mg-theme="cozy_classroom"],
+.mu-stage-arena[data-mg-theme="cozy_classroom"],
+.uj-stage-arena[data-mg-theme="cozy_classroom"] {
+    background-color: #efe6d8 !important;
+    background-image:
+        radial-gradient(380px circle at var(--mg-mx, 50%) var(--mg-my, 35%), rgba(255, 255, 255, 0.35), transparent 65%),
+        url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201200%20500%22%20preserveAspectRatio%3D%22xMidYMid%20slice%22%3E%3Crect%20width%3D%221200%22%20height%3D%22500%22%20fill%3D%22%23efe6d8%22%2F%3E%3Crect%20x%3D%220%22%20y%3D%22375%22%20width%3D%221200%22%20height%3D%22125%22%20fill%3D%22%23d9c3a3%22%2F%3E%3Cline%20x1%3D%220%22%20y1%3D%22375%22%20x2%3D%221200%22%20y2%3D%22375%22%20stroke%3D%22%23b59469%22%20stroke-width%3D%223%22%2F%3E%3Cg%20opacity%3D%220.55%22%3E%3Cpolygon%20points%3D%2290%2C0%20140%2C0%20120%2C75%20105%2C75%22%20fill%3D%22%23fde68a%22%2F%3E%3Cpolygon%20points%3D%22220%2C0%20270%2C0%20250%2C75%20235%2C75%22%20fill%3D%22%23bfdbfe%22%2F%3E%3Cpolygon%20points%3D%22350%2C0%20400%2C0%20380%2C75%20365%2C75%22%20fill%3D%22%23bbf7d0%22%2F%3E%3Cpolygon%20points%3D%22820%2C0%20870%2C0%20850%2C75%20835%2C75%22%20fill%3D%22%23fecaca%22%2F%3E%3Cpolygon%20points%3D%22950%2C0%201000%2C0%20980%2C75%20965%2C75%22%20fill%3D%22%23fde68a%22%2F%3E%3Cpolygon%20points%3D%221080%2C0%201130%2C0%201110%2C75%201095%2C75%22%20fill%3D%22%23ddd6fe%22%2F%3E%3C%2Fg%3E%3Crect%20x%3D%2270%22%20y%3D%2295%22%20width%3D%22160%22%20height%3D%22210%22%20rx%3D%2214%22%20fill%3D%22%23fffbeb%22%20opacity%3D%220.55%22%2F%3E%3Crect%20x%3D%22970%22%20y%3D%2295%22%20width%3D%22160%22%20height%3D%22210%22%20rx%3D%2214%22%20fill%3D%22%23fffbeb%22%20opacity%3D%220.55%22%2F%3E%3Cg%20transform%3D%22translate(80%2C%20345)%22%20opacity%3D%220.75%22%3E%3Crect%20x%3D%220%22%20y%3D%2228%22%20width%3D%22170%22%20height%3D%2214%22%20rx%3D%224%22%20fill%3D%22%2392400e%22%2F%3E%3Crect%20x%3D%2216%22%20y%3D%2242%22%20width%3D%2212%22%20height%3D%2242%22%20fill%3D%22%2378350f%22%2F%3E%3Crect%20x%3D%22142%22%20y%3D%2242%22%20width%3D%2212%22%20height%3D%2242%22%20fill%3D%22%2378350f%22%2F%3E%3Crect%20x%3D%2226%22%20y%3D%228%22%20width%3D%2252%22%20height%3D%2220%22%20rx%3D%223%22%20fill%3D%22%232563eb%22%2F%3E%3Crect%20x%3D%2284%22%20y%3D%2212%22%20width%3D%2246%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23dc2626%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate(950%2C%20350)%22%20opacity%3D%220.75%22%3E%3Crect%20x%3D%220%22%20y%3D%2224%22%20width%3D%22165%22%20height%3D%2214%22%20rx%3D%224%22%20fill%3D%22%2392400e%22%2F%3E%3Crect%20x%3D%2214%22%20y%3D%2238%22%20width%3D%2212%22%20height%3D%2242%22%20fill%3D%22%2378350f%22%2F%3E%3Crect%20x%3D%22139%22%20y%3D%2238%22%20width%3D%2212%22%20height%3D%2242%22%20fill%3D%22%2378350f%22%2F%3E%3Ccircle%20cx%3D%2252%22%20cy%3D%2212%22%20r%3D%2212%22%20fill%3D%22%23f59e0b%22%2F%3E%3Crect%20x%3D%2286%22%20y%3D%224%22%20width%3D%2244%22%20height%3D%2220%22%20rx%3D%224%22%20fill%3D%22%23059669%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") !important;
+    background-size: auto, cover !important;
+    background-position: center, calc(50% + var(--mg-px, 0px)) calc(50% + var(--mg-py, 0px)) !important;
+    background-repeat: no-repeat, no-repeat !important;
+}
+
+/* 2. Magic Library */
+[data-mg-theme="magic_library"] .fc-stage-arena,
+[data-mg-theme="magic_library"] .mu-stage-arena,
+[data-mg-theme="magic_library"] .uj-stage-arena,
+.fc-stage-arena[data-mg-theme="magic_library"],
+.mu-stage-arena[data-mg-theme="magic_library"],
+.uj-stage-arena[data-mg-theme="magic_library"] {
+    background-color: #172042 !important;
+    background-image:
+        radial-gradient(380px circle at var(--mg-mx, 50%) var(--mg-my, 30%), rgba(129, 140, 248, 0.25), transparent 65%),
+        url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201200%20500%22%20preserveAspectRatio%3D%22xMidYMid%20slice%22%3E%3Crect%20width%3D%221200%22%20height%3D%22500%22%20fill%3D%22%23172042%22%2F%3E%3Crect%20x%3D%2236%22%20y%3D%2230%22%20width%3D%22180%22%20height%3D%22440%22%20rx%3D%2210%22%20fill%3D%22%23243163%22%20opacity%3D%220.75%22%2F%3E%3Cline%20x1%3D%2236%22%20y1%3D%22145%22%20x2%3D%22216%22%20y2%3D%22145%22%20stroke%3D%22%23475569%22%20stroke-width%3D%225%22%2F%3E%3Cline%20x1%3D%2236%22%20y1%3D%22265%22%20x2%3D%22216%22%20y2%3D%22265%22%20stroke%3D%22%23475569%22%20stroke-width%3D%225%22%2F%3E%3Cline%20x1%3D%2236%22%20y1%3D%22385%22%20x2%3D%22216%22%20y2%3D%22385%22%20stroke%3D%22%23475569%22%20stroke-width%3D%225%22%2F%3E%3Crect%20x%3D%22984%22%20y%3D%2230%22%20width%3D%22180%22%20height%3D%22440%22%20rx%3D%2210%22%20fill%3D%22%23243163%22%20opacity%3D%220.75%22%2F%3E%3Cline%20x1%3D%22984%22%20y1%3D%22145%22%20x2%3D%221164%22%20y2%3D%22145%22%20stroke%3D%22%23475569%22%20stroke-width%3D%225%22%2F%3E%3Cline%20x1%3D%22984%22%20y1%3D%22265%22%20x2%3D%221164%22%20y2%3D%22265%22%20stroke%3D%22%23475569%22%20stroke-width%3D%225%22%2F%3E%3Cline%20x1%3D%22984%22%20y1%3D%22385%22%20x2%3D%221164%22%20y2%3D%22385%22%20stroke%3D%22%23475569%22%20stroke-width%3D%225%22%2F%3E%3Ccircle%20cx%3D%22600%22%20cy%3D%22190%22%20r%3D%22240%22%20fill%3D%22%23818cf8%22%20opacity%3D%220.14%22%2F%3E%3Cg%20fill%3D%22%23fde047%22%20opacity%3D%220.65%22%3E%3Ccircle%20cx%3D%22290%22%20cy%3D%2280%22%20r%3D%223%22%2F%3E%3Ccircle%20cx%3D%22430%22%20cy%3D%2255%22%20r%3D%222.5%22%2F%3E%3Ccircle%20cx%3D%22770%22%20cy%3D%2265%22%20r%3D%223%22%2F%3E%3Ccircle%20cx%3D%22910%22%20cy%3D%2295%22%20r%3D%222.5%22%2F%3E%3Ccircle%20cx%3D%22320%22%20cy%3D%22420%22%20r%3D%222.5%22%2F%3E%3Ccircle%20cx%3D%22880%22%20cy%3D%22410%22%20r%3D%223%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") !important;
+    background-size: auto, cover !important;
+    background-position: center, calc(50% + var(--mg-px, 0px)) calc(50% + var(--mg-py, 0px)) !important;
+    background-repeat: no-repeat, no-repeat !important;
+}
+
+/* 3. Wooden Desk */
+[data-mg-theme="wooden_desk"] .fc-stage-arena,
+[data-mg-theme="wooden_desk"] .mu-stage-arena,
+[data-mg-theme="wooden_desk"] .uj-stage-arena,
+.fc-stage-arena[data-mg-theme="wooden_desk"],
+.mu-stage-arena[data-mg-theme="wooden_desk"],
+.uj-stage-arena[data-mg-theme="wooden_desk"] {
+    background-color: #6d4222 !important;
+    background-image:
+        radial-gradient(380px circle at var(--mg-mx, 50%) var(--mg-my, 30%), rgba(253, 224, 71, 0.24), transparent 65%),
+        url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201200%20500%22%20preserveAspectRatio%3D%22xMidYMid%20slice%22%3E%3Crect%20width%3D%221200%22%20height%3D%22500%22%20fill%3D%22%236d4222%22%2F%3E%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%221200%22%20height%3D%22500%22%20fill%3D%22%23472811%22%20opacity%3D%220.28%22%2F%3E%3Cg%20stroke%3D%22%23ffedd5%22%20stroke-opacity%3D%220.09%22%20stroke-width%3D%223%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M0%2070%20Q300%2048%20600%2072%20T1200%2068%22%2F%3E%3Cpath%20d%3D%22M0%20175%20Q320%20202%20640%20172%20T1200%20178%22%2F%3E%3Cpath%20d%3D%22M0%20290%20Q280%20264%20580%20292%20T1200%20286%22%2F%3E%3Cpath%20d%3D%22M0%20405%20Q310%20432%20620%20402%20T1200%20408%22%2F%3E%3C%2Fg%3E%3Ccircle%20cx%3D%22600%22%20cy%3D%22140%22%20r%3D%22250%22%20fill%3D%22%23fbbf24%22%20opacity%3D%220.15%22%2F%3E%3C%2Fsvg%3E") !important;
+    background-size: auto, cover !important;
+    background-position: center, calc(50% + var(--mg-px, 0px)) calc(50% + var(--mg-py, 0px)) !important;
+    background-repeat: no-repeat, no-repeat !important;
+}
+
+/* 4. High Readability */
+[data-mg-theme="high_readability"] .fc-stage-arena,
+[data-mg-theme="high_readability"] .mu-stage-arena,
+[data-mg-theme="high_readability"] .uj-stage-arena,
+.fc-stage-arena[data-mg-theme="high_readability"],
+.mu-stage-arena[data-mg-theme="high_readability"],
+.uj-stage-arena[data-mg-theme="high_readability"] {
+    background-color: #f8fafc !important;
+    background-image:
+        radial-gradient(360px circle at var(--mg-mx, 50%) var(--mg-my, 35%), rgba(37, 99, 235, 0.10), transparent 65%),
+        radial-gradient(#cbd5e1 1.15px, transparent 1.15px) !important;
+    background-size: auto, 20px 20px !important;
+    background-position: center, 0 0 !important;
+}

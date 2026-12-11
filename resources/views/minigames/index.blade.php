@@ -1,213 +1,284 @@
-﻿@extends('layouts.lms')
+@extends('layouts.lms')
 
 @section('title', 'Mini Games')
 
 @push('styles')
-    <style>
-        .mg-toolbar {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 10px;
-            padding: 14px 16px;
-        }
-        .mg-activity-card {
-            background: #ffffff;
-            border: 1px solid #cbd5e1;
-            border-radius: 10px;
-            overflow: hidden;
-            transition: transform 0.15s ease, box-shadow 0.15s ease;
-            height: 100%;
-            display: flex;
-            flex-direction: column;
-        }
-        .mg-activity-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
-        }
-        .mg-preview-box {
-            height: 155px;
-            background: linear-gradient(180deg, #eff6ff 0%, #fef9c3 100%);
-            border-bottom: 1px solid #e2e8f0;
-            padding: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            position: relative;
-        }
-        .mg-preview-fc {
-            background: #ffffff;
-            border: 2px solid #0f172a;
-            border-radius: 10px;
-            padding: 10px 16px;
-            text-align: center;
-            box-shadow: 0 3px 0 #0f172a;
-        }
-        .mg-preview-mu {
-            width: 100%;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-        .mg-preview-mu-row {
-            display: flex;
-            gap: 8px;
-            align-items: center;
-            justify-content: center;
-        }
-        .mg-mini-chip {
-            background: #ffffff;
-            border: 1.5px solid #334155;
-            border-radius: 6px;
-            padding: 3px 8px;
-            font-size: 0.72rem;
-            font-weight: 700;
-            color: #0f172a;
-        }
-        .mg-mini-chip.warn {
-            background: #fef08a;
-        }
-        .mg-card-body {
-            padding: 12px 14px;
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-        }
-        .mg-game-tag {
-            font-size: 0.78rem;
-            font-weight: 600;
-            color: #475569;
-        }
-    </style>
+<style>
+    .mg-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 18px;
+    }
+    .mg-toolbar {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin-bottom: 22px;
+    }
+    .btn-mg-navy {
+        background-color: #0E345A;
+        border-color: #0E345A;
+        color: #ffffff !important;
+        font-weight: 500;
+    }
+    .btn-mg-navy:hover {
+        background-color: #092440;
+        border-color: #092440;
+        color: #ffffff !important;
+    }
+    .btn-mg-light {
+        background-color: #ffffff;
+        border: 1px solid #cbd5e1;
+        color: #1e293b;
+        font-weight: 500;
+    }
+    .btn-mg-light:hover {
+        background-color: #f8fafc;
+        border-color: #94a3b8;
+        color: #0E345A;
+    }
+    .mg-model-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(305px, 1fr));
+        gap: 20px;
+    }
+    .mg-model-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+        transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+    }
+    .mg-model-card:hover {
+        transform: translateY(-3px);
+        border-color: #cbd5e1;
+        box-shadow: 0 12px 26px rgba(14, 52, 90, 0.09);
+    }
+    .mg-art {
+        height: 164px;
+        padding: 14px 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-bottom: 1px solid #e2e8f0;
+        position: relative;
+        overflow: hidden;
+    }
+    .mg-art--flashcard {
+        background: radial-gradient(circle at top right, #bfdbfe 0%, #eff6ff 52%, #f8fafc 100%);
+    }
+    .mg-art--match_up {
+        background: radial-gradient(circle at top right, #fde68a 0%, #ecfdf5 55%, #f8fafc 100%);
+    }
+    .mg-art--unjumble {
+        background: radial-gradient(circle at top right, #c7d2fe 0%, #eef2ff 55%, #f8fafc 100%);
+    }
+    .mg-art-svg {
+        width: 100%;
+        max-width: 268px;
+        height: 136px;
+        display: block;
+    }
+    .mg-model-body {
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        gap: 10px;
+    }
+    .mg-model-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+    }
+    .mg-model-title {
+        font-size: 17px;
+        font-weight: 700;
+        color: #0f172a;
+        margin: 0;
+    }
+    .mg-count-pill {
+        background: #f1f5f9;
+        color: #0E345A;
+        font-size: 12px;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 999px;
+        white-space: nowrap;
+    }
+    .mg-model-desc {
+        font-size: 13px;
+        color: #64748b;
+        margin: 0;
+        line-height: 1.45;
+    }
+    .mg-lang-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        min-height: 24px;
+    }
+    .mg-lang-tag {
+        font-size: 11px;
+        font-weight: 600;
+        padding: 3px 8px;
+        border-radius: 6px;
+        background: #eef4fb;
+        color: #0E345A;
+        border: 1px solid #d4e3f3;
+    }
+    .mg-model-actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: auto;
+        padding-top: 12px;
+        border-top: 1px solid #f1f5f9;
+    }
+</style>
 @endpush
 
 @section('content')
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <div>
-            <h4 class="fw-bold mb-0">Mini Games</h4>
-            <div class="small text-muted">Kumpulan aktivitas Flashcard dan Match Up untuk latihan kelas.</div>
-        </div>
+<div class="mg-head">
+    <div>
+        <h4 class="mb-1 fw-bold text-dark">Mini Games</h4>
+        <p class="text-muted small mb-0">Pilih jenis game untuk melihat daftar aktivitas yang sudah dibuat dan membuat game baru.</p>
+    </div>
+</div>
 
-        <div class="d-flex flex-wrap gap-2">
-            <a href="{{ route('minigames.flashcards.index', [], false) }}" class="btn btn-outline-primary btn-sm">
-                <i class="bi bi-layers"></i> Kelola Flashcard
+<form method="GET" action="{{ route('minigames.index', [], false) }}" class="mg-toolbar">
+    <div class="row g-2 align-items-center">
+        <div class="col-md-7">
+            <input type="text" name="q" value="{{ $search }}" class="form-control form-control-sm"
+                   placeholder="Cari nama game atau bahasa yang sudah dibuat...">
+        </div>
+        <div class="col-md-3">
+            <select name="order" class="form-select form-select-sm">
+                <option value="name" {{ $orderBy === 'name' ? 'selected' : '' }}>Urutkan: Nama (A-Z)</option>
+                <option value="count" {{ $orderBy === 'count' ? 'selected' : '' }}>Urutkan: Jumlah Set</option>
+            </select>
+        </div>
+        <div class="col-md-2 d-flex gap-1">
+            <button type="submit" class="btn btn-sm btn-mg-navy w-100">Cari</button>
+            <a href="{{ route('minigames.index', [], false) }}" class="btn btn-sm btn-mg-light" title="Reset">
+                <i class="bi bi-arrow-counterclockwise"></i>
             </a>
-            <a href="{{ route('minigames.match-up.index', [], false) }}" class="btn btn-outline-success btn-sm">
-                <i class="bi bi-diagram-2"></i> Kelola Match Up
-            </a>
-            @if (in_array(auth()->user()?->role, ['wrm', 'aa', 'pengajar'], true))
-                <a href="{{ route('minigames.match-up.create', [], false) }}" class="btn btn-primary btn-sm">
-                    <i class="bi bi-plus-lg"></i> Buat Match Up
-                </a>
-            @endif
         </div>
     </div>
+</form>
 
-    <form method="GET" action="{{ route('minigames.index', [], false) }}" class="mg-toolbar mb-3">
-        <div class="row g-2 align-items-center">
-            <div class="col-md-5">
-                <input type="text" name="q" value="{{ $search }}" class="form-control form-control-sm"
-                    placeholder="Cari aktivitas atau bahasa...">
-            </div>
+@if ($gameModels->isEmpty())
+    <div class="text-center py-5 bg-white border rounded-3">
+        <p class="text-muted mb-2">Tidak ada model game yang cocok dengan pencarian.</p>
+        <a href="{{ route('minigames.index', [], false) }}" class="btn btn-sm btn-mg-light">Reset Pencarian</a>
+    </div>
+@else
+    <div class="mg-model-grid">
+        @foreach ($gameModels as $game)
+            <div class="mg-model-card">
+                <a href="{{ $game['open_url'] }}" class="text-decoration-none">
+                    <div class="mg-art mg-art--{{ $game['theme'] }}">
+                        @if ($game['key'] === 'flashcard')
+                            <svg class="mg-art-svg" viewBox="0 0 268 136" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                <rect x="44" y="20" width="192" height="98" rx="14" fill="#DBEAFE" stroke="#93C5FD" stroke-width="1.5" transform="rotate(-3 44 20)"/>
+                                <rect x="36" y="14" width="196" height="102" rx="14" fill="#FFFFFF" stroke="#0E345A" stroke-width="2"/>
+                                <rect x="52" y="28" width="64" height="20" rx="10" fill="#EFF6FF"/>
+                                <text x="84" y="42" text-anchor="middle" fill="#0E345A" font-size="10.5" font-weight="700" font-family="sans-serif">FLIP CARD</text>
+                                <circle cx="204" cy="38" r="11" fill="#F1F5F9"/>
+                                <path d="M200 38a4.5 4.5 0 0 1 7.6-3.2M208 38a4.5 4.5 0 0 1-7.6 3.2" stroke="#0E345A" stroke-width="1.6" stroke-linecap="round"/>
+                                <text x="134" y="73" text-anchor="middle" fill="#0F172A" font-size="18" font-weight="700" font-family="sans-serif">谢谢 / こんにちは</text>
+                                <text x="134" y="94" text-anchor="middle" fill="#64748B" font-size="11" font-weight="500" font-family="sans-serif">Sisi Depan ↔ Sisi Belakang</text>
+                            </svg>
+                        @elseif ($game['key'] === 'match_up')
+                            <svg class="mg-art-svg" viewBox="0 0 268 136" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                <rect x="14" y="22" width="96" height="38" rx="10" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.8"/>
+                                <text x="62" y="45" text-anchor="middle" fill="#0F172A" font-size="13" font-weight="700" font-family="sans-serif">你好</text>
 
-            <div class="col-md-3">
-                <select name="type" class="form-select form-select-sm">
-                    <option value="">Semua Game (Flashcard & Match Up)</option>
-                    <option value="match_up" @selected($typeFilter === 'match_up')>Match up</option>
-                    <option value="flashcard" @selected($typeFilter === 'flashcard')>Flash cards</option>
-                </select>
-            </div>
+                                <rect x="158" y="22" width="96" height="38" rx="10" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.8"/>
+                                <text x="206" y="45" text-anchor="middle" fill="#0F766E" font-size="12.5" font-weight="700" font-family="sans-serif">Halo</text>
 
-            <div class="col-md-2">
-                <select name="order" class="form-select form-select-sm">
-                    <option value="updated_at" @selected($orderBy === 'updated_at')>Urutkan: Terakhir diubah</option>
-                    <option value="name" @selected($orderBy === 'name')>Urutkan: Nama (A-Z)</option>
-                </select>
-            </div>
+                                <path d="M110 41H158" stroke="#0F766E" stroke-width="2" stroke-dasharray="4 3"/>
+                                <circle cx="134" cy="41" r="10" fill="#CCFBF1" stroke="#0F766E" stroke-width="1.5"/>
+                                <path d="M130.5 41H137.5M135 38.5L137.5 41L135 43.5" stroke="#0F766E" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 
-            <div class="col-md-2 d-flex gap-1">
-                <button type="submit" class="btn btn-dark btn-sm w-100">Cari</button>
-                <a href="{{ route('minigames.index', [], false) }}" class="btn btn-outline-secondary btn-sm">Reset</a>
-            </div>
-        </div>
-    </form>
+                                <rect x="14" y="76" width="96" height="38" rx="10" fill="#FFFFFF" stroke="#B45309" stroke-width="1.8"/>
+                                <text x="62" y="99" text-anchor="middle" fill="#0F172A" font-size="13" font-weight="700" font-family="sans-serif">谢谢</text>
 
-    @if ($activities->isEmpty())
-        <div class="card text-center py-5">
-            <p class="text-muted mb-3">Belum ada aktivitas Mini Games yang cocok.</p>
-            <div class="d-flex justify-content-center gap-2">
-                <a href="{{ route('minigames.flashcards.create', [], false) }}" class="btn btn-outline-primary btn-sm">
-                    + Buat Flashcard
+                                <rect x="158" y="76" width="96" height="38" rx="10" fill="#FFFBEB" stroke="#B45309" stroke-width="1.8"/>
+                                <text x="206" y="99" text-anchor="middle" fill="#B45309" font-size="12" font-weight="700" font-family="sans-serif">Terima kasih</text>
+
+                                <path d="M110 95H158" stroke="#B45309" stroke-width="2" stroke-dasharray="4 3"/>
+                                <circle cx="134" cy="95" r="10" fill="#FEF3C7" stroke="#B45309" stroke-width="1.5"/>
+                                <path d="M130.5 95H137.5M135 92.5L137.5 95L135 97.5" stroke="#B45309" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        @else
+                            <svg class="mg-art-svg" viewBox="0 0 268 136" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                <rect x="14" y="20" width="240" height="42" rx="10" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1.5" stroke-dasharray="4 3"/>
+                                <rect x="22" y="27" width="48" height="28" rx="6" fill="#DCFCE7" stroke="#16A34A" stroke-width="1.5"/>
+                                <text x="46" y="45" text-anchor="middle" fill="#14532D" font-size="11.5" font-weight="700" font-family="sans-serif">Saya</text>
+
+                                <rect x="76" y="27" width="56" height="28" rx="6" fill="#DCFCE7" stroke="#16A34A" stroke-width="1.5"/>
+                                <text x="104" y="45" text-anchor="middle" fill="#14532D" font-size="11.5" font-weight="700" font-family="sans-serif">belajar</text>
+
+                                <rect x="138" y="27" width="54" height="28" rx="6" fill="#EEF2FF" stroke="#4338CA" stroke-width="1.5"/>
+                                <text x="165" y="45" text-anchor="middle" fill="#3730A3" font-size="11.5" font-weight="700" font-family="sans-serif">bahasa</text>
+
+                                <rect x="198" y="27" width="48" height="28" rx="6" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="3 2"/>
+                                <text x="222" y="45" text-anchor="middle" fill="#64748B" font-size="11" font-weight="600" font-family="sans-serif">4</text>
+
+                                <rect x="44" y="80" width="60" height="32" rx="8" fill="#FFFFFF" stroke="#0E345A" stroke-width="1.8"/>
+                                <text x="74" y="100" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700" font-family="sans-serif">Korea</text>
+
+                                <rect x="114" y="80" width="76" height="32" rx="8" fill="#FFFFFF" stroke="#0E345A" stroke-width="1.8"/>
+                                <text x="152" y="100" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700" font-family="sans-serif">kalimat</text>
+
+                                <path d="M222 76V61M222 61L218.5 64.5M222 61L225.5 64.5" stroke="#4338CA" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        @endif
+                    </div>
                 </a>
-                <a href="{{ route('minigames.match-up.create', [], false) }}" class="btn btn-success btn-sm">
-                    + Buat Match Up
-                </a>
-            </div>
-        </div>
-    @else
-        <div class="row g-3">
-            @foreach ($activities as $act)
-                <div class="col-sm-6 col-md-4 col-lg-3">
-                    <div class="mg-activity-card">
-                        <a href="{{ $act['play_url'] }}" class="mg-preview-box">
-                            @if ($act['preview_mode'] === 'match_up')
-                                <div class="mg-preview-mu">
-                                    <div class="mg-preview-mu-row">
-                                        <span class="mg-mini-chip warn">你好 (nǐ hǎo)</span>
-                                        <span class="mg-mini-chip">Halo / Apa kabar</span>
-                                    </div>
-                                    <div class="mg-preview-mu-row">
-                                        <span class="mg-mini-chip warn">谢谢 (xièxie)</span>
-                                        <span class="mg-mini-chip">Terima kasih</span>
-                                    </div>
-                                </div>
-                            @else
-                                <div class="mg-preview-fc">
-                                    <div class="fw-bold fs-5">谢谢</div>
-                                    <div class="small text-muted">(xièxie)</div>
-                                </div>
-                            @endif
-                        </a>
 
-                        <div class="mg-card-body">
-                            <div>
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <span class="badge bg-light text-dark border">{{ $act['language'] }}</span>
-                                    <span class="small text-muted">{{ $act['meta_count'] }}</span>
-                                </div>
-                                <a href="{{ $act['play_url'] }}" class="fw-bold d-block text-dark mb-1">
-                                    {{ $act['title'] }}
-                                </a>
-                                <div class="mg-game-tag mb-2">{{ $act['game_label'] }}</div>
-                            </div>
+                <div class="mg-model-body">
+                    <div class="mg-model-top">
+                        <h5 class="mg-model-title">{{ $game['title'] }}</h5>
+                        <span class="mg-count-pill">{{ $game['count_label'] }}</span>
+                    </div>
 
-                            <div class="d-flex justify-content-between align-items-center pt-2 border-top">
-                                <a href="{{ $act['play_url'] }}" class="btn btn-sm btn-success py-0 px-2">
-                                    <i class="bi bi-play-fill"></i> Main
-                                </a>
+                    <p class="mg-model-desc">{{ $game['subtitle'] }}</p>
 
-                                @if (in_array(auth()->user()?->role, ['wrm', 'aa', 'pengajar'], true))
-                                    <div class="d-flex gap-1">
-                                        <a href="{{ $act['edit_url'] }}" class="btn btn-sm btn-outline-primary py-0 px-2"
-                                            title="Edit">
-                                            <i class="bi bi-pencil"></i>
-                                        </a>
-                                        <form action="{{ $act['delete_url'] }}" method="POST" class="d-inline"
-                                            onsubmit="return confirm('Hapus aktivitas ini?')">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2"
-                                                title="Hapus">
-                                                <i class="bi bi-trash"></i>
-                                            </button>
-                                        </form>
-                                    </div>
-                                @endif
-                            </div>
+                    <div>
+                        <div class="small text-muted mb-1">Bahasa yang sudah dibuat:</div>
+                        <div class="mg-lang-list">
+                            @forelse ($game['languages'] as $lang)
+                                <span class="mg-lang-tag">{{ $lang }}</span>
+                            @empty
+                                <span class="text-muted small">Belum ada bahasa</span>
+                            @endforelse
                         </div>
                     </div>
+
+                    <div class="mg-model-actions">
+                        <a href="{{ $game['open_url'] }}" class="btn btn-sm btn-mg-navy">
+                            <i class="bi bi-folder2-open me-1"></i> Buka {{ $game['title'] }}
+                        </a>
+                        @if (in_array(auth()->user()->role ?? '', ['wrm', 'aa', 'pengajar'], true))
+                            <a href="{{ $game['create_url'] }}" class="btn btn-sm btn-mg-light">
+                                <i class="bi bi-plus-lg me-1"></i> Create
+                            </a>
+                        @endif
+                    </div>
                 </div>
-            @endforeach
-        </div>
-    @endif
+            </div>
+        @endforeach
+    </div>
+@endif
 @endsection
