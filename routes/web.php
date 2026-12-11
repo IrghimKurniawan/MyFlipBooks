@@ -25,6 +25,7 @@ use App\Http\Controllers\QuizEssayController;
 
 use App\Http\Controllers\BookAssignmentController;
 use App\Http\Controllers\LearningBookController;
+use App\Http\Controllers\AccessAssignmentController;
 
 use App\Http\Controllers\FlashcardController;
 use App\Http\Controllers\MuridDashboardController;
@@ -182,6 +183,14 @@ Route::middleware(['auth', 'active'])->group(function () {
     |--------------------------------------------------------------------------
     */
 
+    /*
+|--------------------------------------------------------------------------
+| JADWAL MENGAJAR (UPLOAD EXCEL/PDF & KELOLA KALENDER)
+|--------------------------------------------------------------------------
+| WRM & AA ONLY
+|--------------------------------------------------------------------------
+*/
+
     Route::prefix('schedules')
         ->name('schedules.')
         ->middleware('role:wrm,aa')
@@ -217,6 +226,53 @@ Route::middleware(['auth', 'active'])->group(function () {
         });
 
 
+    /*
+    |--------------------------------------------------------------------------
+    | ASSIGN AKSES
+    |--------------------------------------------------------------------------
+    | WRM & AA ONLY
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('access-assignments')
+        ->name('access-assignments.')
+        ->middleware('role:wrm,aa')
+        ->group(function () {
+
+            // Assign Pengajar
+            Route::get('/teachers', [
+                AccessAssignmentController::class,
+                'teachers'
+            ])->name('teachers');
+
+            // Assign Murid
+            Route::get('/students', [
+                AccessAssignmentController::class,
+                'students'
+            ])->name('students');
+
+            // Update Program Bahasa
+            Route::patch('/{account}/language', [
+                AccessAssignmentController::class,
+                'updateLanguage'
+            ])->whereNumber('account')
+                ->name('language');
+
+            // Assign Pengajar Pembimbing
+            Route::post('/{account}/teachers', [
+                AccessAssignmentController::class,
+                'assignTeacher'
+            ])->whereNumber('account')
+                ->name('teacher.store');
+
+            // Cabut Relasi Pengajar
+            Route::delete('/{account}/teachers/{teacherId}', [
+                AccessAssignmentController::class,
+                'removeTeacher'
+            ])->whereNumber(['account', 'teacherId'])
+                ->name('teacher.destroy');
+
+        });
     /*
     |--------------------------------------------------------------------------
     | MURID ROUTES

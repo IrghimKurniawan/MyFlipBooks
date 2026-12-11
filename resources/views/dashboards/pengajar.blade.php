@@ -58,7 +58,16 @@
             ->get();
     }
 
-    $totalStudentsCount = $studentAssignments->pluck('recipient_id')->unique()->count();
+    // ============================
+    // MURID BIMBINGAN
+    // ============================
+
+    $languages = config('quiz.languages', []);
+
+    $assignedStudents = $teacher->assignedStudents()->where('users.role', 'murid')->orderBy('users.name')->get();
+
+    $totalStudentsCount = $assignedStudents->filter(fn($student) => $student->hasActiveAccess())->count();
+
     $totalAssignedCount = $studentAssignments->count();
 
     // 2. Jadwal Mengajar (Membaca tabel teaching_schedules hasil import Excel/PDF oleh WRM & AA)
@@ -69,20 +78,19 @@
     if (Schema::hasTable('teaching_schedules')) {
         $rows = DB::table('teaching_schedules')
             ->where(function ($q) use ($tId, $teacher) {
-                $q->where('teacher_id', $tId)
-                  ->orWhere('teacher_name', 'like', '%' . $teacher->name . '%');
+                $q->where('teacher_id', $tId)->orWhere('teacher_name', 'like', '%' . $teacher->name . '%');
             })
             ->orderBy('start_time')
             ->get();
 
         foreach ($rows as $r) {
             $item = [
-                'time'          => substr($r->start_time, 0, 5) . ' - ' . substr($r->end_time, 0, 5),
-                'class_name'    => $r->class_name ?? 'Kelas Pembelajaran',
-                'topic'         => $r->topic ?? '-',
-                'book_title'    => $r->book_title ?? '-',
+                'time' => substr($r->start_time, 0, 5) . ' - ' . substr($r->end_time, 0, 5),
+                'class_name' => $r->class_name ?? 'Kelas Pembelajaran',
+                'topic' => $r->topic ?? '-',
+                'book_title' => $r->book_title ?? '-',
                 'student_count' => $r->student_count ?? 1,
-                'valid_until'   => $r->valid_until,
+                'valid_until' => $r->valid_until,
             ];
 
             if (!empty($r->schedule_date)) {
@@ -97,12 +105,12 @@
         $sampleBook1 = $assignedBooksQuery->first()->title ?? 'Modul Pembelajaran 1';
         $schedulesPayload[$todayKey] = [
             [
-                'time'          => '09:00 - 10:30',
-                'class_name'    => 'Sesi Kelas Pagi — Batch A',
-                'topic'         => 'Percakapan Dasar & Kosakata',
-                'book_title'    => $sampleBook1,
+                'time' => '09:00 - 10:30',
+                'class_name' => 'Sesi Kelas Pagi — Batch A',
+                'topic' => 'Percakapan Dasar & Kosakata',
+                'book_title' => $sampleBook1,
                 'student_count' => max($totalStudentsCount, 1),
-                'valid_until'   => null,
+                'valid_until' => null,
             ],
         ];
     }
@@ -174,6 +182,102 @@
                         <div class="text-muted" style="font-size: 0.76rem;">Pemberian akses ke murid</div>
                     </div>
                 </div>
+            </div>
+            {{-- MURID BIMBINGAN --}}
+
+            <div class="td-card p-4 mb-4">
+
+                <div class="d-flex align-items-center
+                justify-content-between mb-3">
+
+                    <div>
+                        <h5 class="fw-bold text-dark fs-6 mb-1">
+                            <i class="bi bi-people me-2"></i>
+                            Murid Bimbingan Saya
+                        </h5>
+
+                        <p class="small text-muted mb-0">
+                            Daftar murid yang di-assign oleh WRM atau AA.
+                        </p>
+                    </div>
+
+                    <span class="badge bg-primary">
+                        {{ $assignedStudents->count() }} Murid
+                    </span>
+
+                </div>
+
+                <div class="table-responsive">
+
+                    <table class="table table-hover align-middle mb-0 td-table">
+
+                        <thead class="table-light">
+                            <tr>
+                                <th>Nama Murid</th>
+                                <th>Email</th>
+                                <th>Program Bahasa</th>
+                                <th>Masa Berlaku Akun</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            @forelse ($assignedStudents as $student)
+                                <tr>
+
+                                    <td class="fw-semibold">
+                                        <i class="bi bi-person-circle me-2"></i>
+                                        {{ $student->name }}
+                                    </td>
+
+                                    <td class="text-muted">
+                                        {{ $student->email }}
+                                    </td>
+
+                                    <td>
+                                        {{ $languages[$student->language] ?? ($student->language ?? 'Belum ditentukan') }}
+                                    </td>
+
+                                    <td>
+                                        {{ $student->access_expires_at ? $student->access_expires_at->format('d M Y') : 'Tanpa batas' }}
+                                    </td>
+
+                                    <td>
+
+                                        @if ($student->hasActiveAccess())
+                                            <span class="badge bg-success-subtle text-success">
+                                                Aktif
+                                            </span>
+                                        @else
+                                            <span class="badge bg-secondary-subtle text-secondary">
+                                                Nonaktif
+                                            </span>
+                                        @endif
+
+                                    </td>
+
+                                </tr>
+
+                            @empty
+
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted py-4">
+
+                                        <i class="bi bi-people fs-3 d-block mb-2"></i>
+
+                                        Belum ada murid bimbingan yang di-assign.
+
+                                    </td>
+                                </tr>
+                            @endforelse
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
             </div>
 
             {{-- 3. KALENDER JADWAL MENGAJAR & DETAIL JADWAL PER JAM --}}
