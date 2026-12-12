@@ -12,22 +12,9 @@ use Illuminate\Validation\ValidationException;
 
 class BookAssignmentController extends Controller
 {
-    private const LANGUAGES = [
-        'Jerman',
-        'Korea',
-        'Spanyol',
-        'Indonesia/BIPA',
-        'Rusia',
-        'Mandarin',
-        'Arab',
-        'Prancis',
-        'Italia',
-        'Belanda',
-        'Inggris',
-        'Jepang',
-    ];
-
-    public function __construct(private BookAssignmentAccess $access) {}
+    public function __construct(private BookAssignmentAccess $access)
+    {
+    }
 
     public function index(Request $request)
     {
@@ -35,19 +22,60 @@ class BookAssignmentController extends Controller
         $admin = $this->access->isAdmin($user);
         abort_unless($admin || $user->role === 'pengajar', 403);
 
+        $hasFoldersTable = Schema::hasTable('folders');
+        $bookFolderColumn = Schema::hasColumn('books', 'folder_id')
+            ? 'folder_id'
+            : (Schema::hasColumn('books', 'book_folder_id') ? 'book_folder_id' : null);
+
+        $folderNameColumn = null;
+        if ($hasFoldersTable) {
+            $folderNameColumn = Schema::hasColumn('folders', 'name')
+                ? 'name'
+                : (Schema::hasColumn('folders', 'title') ? 'title' : null);
+        }
+
+        $folderMap = collect();
+        if ($hasFoldersTable && $folderNameColumn) {
+            $folderQuery = DB::table('folders')->select('id', DB::raw("{$folderNameColumn} as name"));
+            if (Schema::hasColumn('folders', 'user_id') && !$admin) {
+                $folderQuery->where('user_id', $user->id);
+            }
+            $folderMap = $folderQuery->orderBy('name')->get()->keyBy('id');
+        }
+
         $bookLangColumn = Schema::hasColumn('books', 'language')
             ? 'language'
             : (Schema::hasColumn('books', 'program_language')
                 ? 'program_language'
                 : (Schema::hasColumn('books', 'bahasa') ? 'bahasa' : null));
 
-        $bookColumns = $bookLangColumn
-            ? ['id', 'title', DB::raw("{$bookLangColumn} as language")]
-            : ['id', 'title'];
+        $bookColumns = ['id', 'title'];
+        if ($bookFolderColumn) {
+            $bookColumns[] = DB::raw("{$bookFolderColumn} as folder_id");
+        }
+        if ($bookLangColumn) {
+            $bookColumns[] = DB::raw("{$bookLangColumn} as language");
+        }
 
         $books = $this->access->books($user)
             ->orderBy('title')
-            ->get($bookColumns);
+            ->get($bookColumns)
+            ->map(function ($book) use ($folderMap) {
+                $folderId = isset($book->folder_id) && $book->folder_id !== null
+                    ? (string) $book->folder_id
+                    : '';
+                $folderName = $folderId !== '' && $folderMap->has((int) $folderId)
+                    ? (string) $folderMap->get((int) $folderId)->name
+                    : '';
+
+                $book->folder_id = $folderId;
+                $book->folder_name = $folderName;
+                $book->display_language = $folderName !== ''
+                    ? $folderName
+                    : (string) ($book->language ?? '');
+
+                return $book;
+            });
 
         $recipientColumns = Schema::hasColumn('users', 'language')
             ? ['id', 'name', 'role', 'language']
@@ -76,7 +104,7 @@ class BookAssignmentController extends Controller
                 '=',
                 'a.assigned_by'
             )
-            ->when(! $admin, function ($q) use ($user) {
+            ->when(!$admin, function ($q) use ($user) {
                 $q->where('a.assigned_by', $user->id);
             })
             ->select(
@@ -92,37 +120,44 @@ class BookAssignmentController extends Controller
             ->orderByDesc('a.id')
             ->paginate(15);
 
-        $languages = self::LANGUAGES;
+        $folderOptions = $folderMap->values()->map(fn ($f) => [
+            'id' => (string) $f->id,
+            'name' => (string) $f->name,
+        ])->all();
 
         return view('book-assignments.index', compact(
             'books',
             'recipients',
             'assignments',
             'admin',
-            'languages'
+            'folderOptions'
         ));
     }
 
     public function store(Request $request)
     {
         $user = $request->user();
-
         $admin = $this->access->isAdmin($user);
-
-        abort_unless(
-            $admin || $user->role === 'pengajar',
-            403
-        );
-
-        // ============================
-        // VALIDATION
-        // ============================
+        abort_unless($admin || $user->role === 'pengajar', 403);
 
         $minDate = now()->addDay()->toDateString();
         $maxDate = now()->addDays(365)->toDateString();
 
+        $targetBookIds = collect(array_merge(
+            (array) $request->input('book_ids', []),
+            $request->filled('book_id') ? [$request->input('book_id')] : []
+        ))
+            ->filter(fn ($id) => is_numeric($id) && (int) $id > 0)
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $request->merge(['book_ids' => $targetBookIds]);
+
         $data = $request->validate([
-            'book_id' => 'required|integer|min:1',
+            'book_ids' => 'required|array|min:1|max:50',
+            'book_ids.*' => 'required|integer|min:1|distinct',
             'recipient_ids' => 'required|array|min:1|max:200',
             'recipient_ids.*' => 'required|integer|min:1|distinct',
             'expires_at' => [
@@ -132,86 +167,21 @@ class BookAssignmentController extends Controller
                 "before_or_equal:{$maxDate}",
             ],
         ], [
-            'expires_at.required' => 'Silakan pilih tanggal berakhir akses buku.',
-            'expires_at.date' => 'Format tanggal berakhir tidak valid.',
-            'expires_at.after_or_equal' => 'Tanggal berakhir minimal besok (1 hari dari sekarang).',
-            'expires_at.before_or_equal' => 'Tanggal berakhir maksimal 365 hari dari sekarang.',
+            'book_ids.required' =>
+                'Silakan pilih minimal satu buku pada List Buku.',
+            'expires_at.required' =>
+                'Silakan pilih tanggal berakhir akses buku.',
+            'expires_at.date' =>
+                'Format tanggal berakhir tidak valid.',
+            'expires_at.after_or_equal' =>
+                'Tanggal berakhir minimal besok (1 hari dari sekarang).',
+            'expires_at.before_or_equal' =>
+                'Tanggal berakhir maksimal 365 hari dari sekarang.',
         ]);
 
-        // ============================
-        // SAVE ASSIGNMENT
-        // ============================
-
         $result = DB::transaction(function () use ($data, $user, $admin) {
-            $book = Book::query()
-                ->lockForUpdate()
-                ->findOrFail($data['book_id']);
-
-            $this->access->authorizeRead(
-                $user,
-                $book
-            );
-
             $now = now();
-
-            // Berakhir pukul 23:59:59 pada tanggal yang dipilih
             $expiresAt = Carbon::parse($data['expires_at'])->endOfDay();
-
-            $parentId = null;
-
-            $durationLimited = false;
-
-            // ============================
-            // PENGAJAR ASSIGNMENT
-            // ============================
-
-            if (! $admin) {
-                $parent = $this->access->grants($user)
-                    ->where('a.book_id', $book->id)
-                    ->whereNull('a.parent_id')
-                    // Prioritaskan akses tanpa batas,
-                    // lalu masa akses terpanjang
-                    ->orderByRaw(
-                        'CASE WHEN a.expires_at IS NULL THEN 0 ELSE 1 END'
-                    )
-                    ->orderByDesc('a.expires_at')
-                    ->orderBy('a.id')
-                    ->first([
-                        'a.id',
-                        'a.expires_at',
-                    ]);
-
-                abort_unless(
-                    $parent,
-                    403,
-                    'Buku belum di-assign atau masa akses sudah habis.'
-                );
-
-                $parentId = $parent->id;
-
-                // Tanggal berakhir murid tidak boleh melebihi
-                // tanggal berakhir akses buku pengajar
-                if ($parent->expires_at !== null) {
-                    $parentExpiry = Carbon::parse(
-                        $parent->expires_at
-                    );
-
-                    if ($expiresAt->greaterThan($parentExpiry)) {
-                        $expiresAt = $parentExpiry;
-                        $durationLimited = true;
-                    }
-                }
-            }
-
-            abort_unless(
-                $expiresAt->greaterThan($now),
-                422,
-                'Masa akses buku sudah habis.'
-            );
-
-            // ============================
-            // VALIDATE RECIPIENTS
-            // ============================
 
             $ids = $this->access->activeRecipients(
                 $admin
@@ -223,62 +193,105 @@ class BookAssignmentController extends Controller
 
             if ($ids->count() !== count($data['recipient_ids'])) {
                 throw ValidationException::withMessages([
-                    'recipient_ids' => 'Ada penerima yang tidak aktif atau tidak diizinkan.',
+                    'recipient_ids' =>
+                        'Ada penerima yang tidak aktif atau tidak diizinkan.',
                 ]);
             }
-
-            // ============================
-            // INSERT ASSIGNMENTS
-            // ============================
 
             $added = 0;
             $renewed = 0;
             $skipped = 0;
+            $durationLimited = false;
 
-            foreach ($ids as $id) {
-                $key = [
-                    'book_id' => $book->id,
-                    'recipient_id' => $id,
-                    'assigned_by' => $user->id,
-                ];
+            foreach ($data['book_ids'] as $bookId) {
+                $book = Book::query()
+                    ->lockForUpdate()
+                    ->findOrFail($bookId);
 
-                $existing = DB::table('book_assignments')
-                    ->where($key)
-                    ->first();
+                $this->access->authorizeRead(
+                    $user,
+                    $book
+                );
 
-                if ($existing) {
-                    // Assignment masih berlaku,
-                    // tidak dibuat duplikat
-                    if (
-                        $existing->expires_at === null
-                        || Carbon::parse($existing->expires_at)
-                            ->greaterThan($now)
-                    ) {
-                        $skipped++;
+                $bookExpiresAt = $expiresAt->copy();
+                $parentId = null;
 
-                        continue;
+                if (!$admin) {
+                    $parent = $this->access->grants($user)
+                        ->where('a.book_id', $book->id)
+                        ->whereNull('a.parent_id')
+                        ->orderByRaw(
+                            'CASE WHEN a.expires_at IS NULL THEN 0 ELSE 1 END'
+                        )
+                        ->orderByDesc('a.expires_at')
+                        ->orderBy('a.id')
+                        ->first([
+                            'a.id',
+                            'a.expires_at'
+                        ]);
+
+                    abort_unless(
+                        $parent,
+                        403,
+                        'Buku belum di-assign atau masa akses sudah habis.'
+                    );
+
+                    $parentId = $parent->id;
+
+                    if ($parent->expires_at !== null) {
+                        $parentExpiry = Carbon::parse($parent->expires_at);
+                        if ($bookExpiresAt->greaterThan($parentExpiry)) {
+                            $bookExpiresAt = $parentExpiry;
+                            $durationLimited = true;
+                        }
                     }
-
-                    // Assignment lama sudah expired.
-                    // Hapus sebelum membuat assignment baru.
-                    // Assignment turunan lama ikut terhapus.
-                    DB::table('book_assignments')
-                        ->where('id', $existing->id)
-                        ->delete();
-
-                    $renewed++;
-                } else {
-                    $added++;
                 }
 
-                DB::table('book_assignments')->insert(
-                    $key + [
-                        'parent_id' => $parentId,
-                        'expires_at' => $expiresAt,
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ]
+                abort_unless(
+                    $bookExpiresAt->greaterThan($now),
+                    422,
+                    'Masa akses buku sudah habis.'
                 );
+
+                foreach ($ids as $id) {
+                    $key = [
+                        'book_id' => $book->id,
+                        'recipient_id' => $id,
+                        'assigned_by' => $user->id,
+                    ];
+
+                    $existing = DB::table('book_assignments')
+                        ->where($key)
+                        ->first();
+
+                    if ($existing) {
+                        if (
+                            $existing->expires_at === null
+                            || Carbon::parse($existing->expires_at)
+                                ->greaterThan($now)
+                        ) {
+                            $skipped++;
+                            continue;
+                        }
+
+                        DB::table('book_assignments')
+                            ->where('id', $existing->id)
+                            ->delete();
+
+                        $renewed++;
+                    } else {
+                        $added++;
+                    }
+
+                    DB::table('book_assignments')->insert(
+                        $key + [
+                            'parent_id' => $parentId,
+                            'expires_at' => $bookExpiresAt,
+                            'created_at' => $now,
+                            'updated_at' => $now,
+                        ]
+                    );
+                }
             }
 
             return [
@@ -289,14 +302,10 @@ class BookAssignmentController extends Controller
             ];
         });
 
-        // ============================
-        // SUCCESS MESSAGE
-        // ============================
-
         $message =
-            $result['added'].' assignment baru, '.
-            $result['renewed'].' assignment diperbarui, '.
-            $result['skipped'].' assignment aktif dilewati.';
+            $result['added'] . ' assignment baru, ' .
+            $result['renewed'] . ' assignment diperbarui, ' .
+            $result['skipped'] . ' assignment aktif dilewati.';
 
         if ($result['duration_limited']) {
             $message .= ' Tanggal berakhir disesuaikan dengan masa akses buku pengajar.';
@@ -320,10 +329,8 @@ class BookAssignmentController extends Controller
             $assignment = DB::table('book_assignments')->where('id', $assignmentId)->first();
             abort_unless($assignment, 404);
             abort_unless($admin || (int) $assignment->assigned_by === (int) $user->id, 403);
-            // The self-referencing FK removes grants derived from this grant.
             DB::table('book_assignments')->where('id', $assignmentId)->delete();
         });
-
         return back()->with('success', 'Akses buku dicabut. Assignment turunannya ikut dicabut.');
     }
 }
