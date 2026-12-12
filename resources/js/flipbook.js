@@ -777,7 +777,6 @@ document.addEventListener('DOMContentLoaded', async function () {
                     updatePages();
                 }
             }
-            blackscreen()
         });
     }
 
