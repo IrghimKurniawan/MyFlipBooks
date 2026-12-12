@@ -193,8 +193,12 @@
             margin-bottom: 0;
         }
 
-        .card a {
+        .card a:not(.btn) {
             color: #2563eb;
+        }
+
+        .card .btn-primary {
+            color: #ffffff;
         }
 
         .status {
@@ -434,7 +438,7 @@
             </div>
 
 
-                        <nav class="sidebar-menu">
+            <nav class="sidebar-menu">
 
                 {{-- ============================
                      DASHBOARD: SEMUA ROLE
@@ -463,14 +467,44 @@
                     @endif
 
                     {{-- BUKU PEMBELAJARAN --}}
+                    {{-- BUKU PEMBELAJARAN --}}
                     @if (in_array($role, ['aa', 'pengajar', 'murid'], true))
                         <a href="{{ route('learning.books.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('learning.books.*') ? 'active' : '' }}">
+
                             <i class="bi bi-book-half"></i>
                             Buku Pembelajaran
+
                         </a>
                     @endif
 
+
+                    {{-- HOMEWORK --}}
+                    @if ($role === 'murid')
+                        <a href="{{ route('homework.student.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('homework.student.*') ? 'active' : '' }}">
+
+                            <i class="bi bi-journal-arrow-up"></i>
+                            Tugas Saya
+
+                        </a>
+                    @elseif ($role === 'pengajar')
+                        <a href="{{ route('homework.teacher.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('homework.teacher.*') ? 'active' : '' }}">
+
+                            <i class="bi bi-clipboard-check"></i>
+                            Pemeriksaan Tugas
+
+                        </a>
+                    @endif
+
+
+                    {{-- REKAPITULASI NILAI --}}
+                    <a href="{{ route('grades.index', [], false) }}"
+                        class="menu-link {{ request()->routeIs('grades.*') ? 'active' : '' }}">
+                        <i class="bi bi-bar-chart-line"></i>
+                        Rekapitulasi Nilai
+                    </a>
                     {{-- DAFTAR QUIZ --}}
                     @if (in_array($role, ['wrm', 'aa', 'pengajar'], true))
                         <a href="{{ route('quizzes.index', [], false) }}"
@@ -486,13 +520,15 @@
                         </a>
                     @endif
 
-                    {{-- REKAPITULASI NILAI --}}
-                    <a href="{{ route('grades.index', [], false) }}"
-                        class="menu-link {{ request()->routeIs('grades.*') ? 'active' : '' }}">
-                        <i class="bi bi-bar-chart-line"></i>
-                        Rekapitulasi Nilai
-                    </a>
+                </div>
 
+                {{-- ============================
+                     ASSIGN AKSES: WRM, AA, PENGAJAR
+                ============================ --}}
+                <div class="menu-title">
+                    Games
+                </div>
+                <div class="submenu">
                     {{-- MINI GAMES --}}
                     <a href="{{ route('minigames.index', [], false) }}"
                         class="menu-link {{ request()->routeIs('minigames.*') ? 'active' : '' }}">
@@ -500,10 +536,6 @@
                         Mini Games
                     </a>
                 </div>
-
-                {{-- ============================
-                     ASSIGN AKSES: WRM, AA, PENGAJAR
-                ============================ --}}
 
                 @if (in_array($role, ['wrm', 'aa', 'pengajar'], true))
                     <div class="menu-title">Assign Akses</div>

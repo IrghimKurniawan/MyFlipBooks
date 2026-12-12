@@ -577,3 +577,171 @@ body.teaching-body {
 .teaching-body .annotation-canvas:not(#stageAnnotationCanvas) {
     display: none !important;
 }
+
+/* TEACHER NOTES */
+.teaching-body #bookReader {
+    position: relative;
+}
+
+.tr-notes-panel {
+    position: absolute;
+    z-index: 1060;
+    top: 50%;
+    right: 20px;
+    transform: translateY(-50%);
+    width: min(340px, calc(100% - 32px));
+    max-height: calc(100% - 32px);
+    overflow: auto;
+    padding: 16px;
+    background: #fff7cc;
+    border: 1px solid #e7ce72;
+    border-radius: 12px;
+    box-shadow: 0 8px 28px rgba(15, 23, 42, .18);
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.tr-notes-panel textarea {
+    resize: vertical;
+    min-height: 90px;
+    max-height: 45vh;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+/* FULLSCREEN AUTO HIDE: overlay tetap di luar alur layout. */
+.teaching-body .teacher-reader:fullscreen {
+    padding: 0;
+    overflow: hidden;
+}
+
+.teaching-body .teacher-reader:fullscreen .reader-stage {
+    min-height: 0;
+}
+
+.teaching-body .teacher-reader:fullscreen .tr-toolbar,
+.teaching-body .teacher-reader:fullscreen .tr-navigation {
+    position: absolute;
+    z-index: 1000;
+    opacity: 0;
+    pointer-events: none;
+    transition: transform .22s ease, opacity .22s ease;
+}
+
+.teaching-body .teacher-reader:fullscreen .tr-toolbar {
+    inset: 0 0 auto;
+    border-radius: 0 0 12px 12px;
+    transform: translateY(calc(-100% - 8px));
+    max-height: 45vh;
+    overflow-y: auto;
+}
+
+.teaching-body .teacher-reader:fullscreen .tr-navigation {
+    left: 50%;
+    bottom: 12px;
+    margin: 0 !important;
+    transform: translate(-50%, calc(100% + 28px));
+    overflow-x: auto;
+}
+
+.teaching-body .teacher-reader:fullscreen.tr-show-tools .tr-toolbar,
+.teaching-body .teacher-reader:fullscreen .tr-toolbar:has(:focus-visible) {
+    transform: translateY(0);
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.teaching-body .teacher-reader:fullscreen.tr-show-navigation .tr-navigation,
+.teaching-body .teacher-reader:fullscreen .tr-navigation:has(:focus-visible) {
+    transform: translate(-50%, 0);
+    opacity: 1;
+    pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .teaching-body .teacher-reader:fullscreen .tr-toolbar,
+    .teaching-body .teacher-reader:fullscreen .tr-navigation {
+        transition: none;
+    }
+}
+
+
+/* Lightweight PDF pages: no canvas bitmap for offscreen pages. */
+.teaching-body .tr-lazy-page {
+    position: relative;
+}
+
+.teaching-body .tr-page-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+    pointer-events: none;
+    user-select: none;
+}
+
+.teaching-body .tr-page-placeholder {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 8px;
+    font-size: 11px;
+    text-align: center;
+    color: #64748b;
+    background: #fff;
+    pointer-events: none;
+}
+
+/* Fit the mobile toolbar and navigation without clipping controls. */
+@media (max-width: 768px) {
+    .teaching-body .tr-toolbar {
+        max-height: 32dvh;
+        overflow-y: auto;
+        padding: 8px;
+        gap: 6px;
+        align-content: flex-start;
+    }
+
+    .teaching-body .teacher-reader .reader-stage {
+        min-height: 0;
+    }
+
+    .teaching-body .tr-viewport {
+        overflow: auto;
+    }
+
+    .teaching-body .tr-navigation {
+        flex-wrap: wrap !important;
+        width: calc(100% - 16px) !important;
+        max-width: calc(100% - 16px);
+        gap: 6px;
+        padding: 6px;
+        margin: 6px auto !important;
+    }
+
+    .teaching-body .tr-page-controls,
+    .teaching-body .tr-zoom-controls {
+        gap: 6px;
+        flex-wrap: wrap !important;
+        max-width: 100%;
+    }
+
+    .teaching-body .tr-page-info {
+        min-width: 56px;
+    }
+
+    .teaching-body .tr-zoom-controls {
+        border-left: 0;
+        padding-left: 0;
+    }
+
+    .teaching-body .tr-navigation .btn {
+        padding: 4px 7px;
+    }
+
+    .teaching-body .teacher-reader:fullscreen .tr-navigation {
+        margin: 0 !important;
+    }
+}

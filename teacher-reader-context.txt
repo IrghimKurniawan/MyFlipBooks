@@ -1,0 +1,2183 @@
+﻿========== D:\task irghi\flipbook\myflipbook\resources\js\flipbook.js ==========
+
+import * as pdfjsLib from 'pdfjs-dist';
+import { PageFlip } from 'page-flip';
+
+import { createAudioHotspotManager } from './audio-hotspots.js';
+import { createVideoHotspotManager } from './video-hotspots.js';
+
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+    '/vendor/pdfjs/pdf.worker.min.mjs';
+
+document.addEventListener('DOMContentLoaded', async function () {
+
+    const reader = document.getElementById('bookReader');
+    if (!reader) return;
+
+    const isTeachingMode = Boolean(
+        document.querySelector('.teaching-body')
+    );
+
+    if (reader.dataset.workerUrl) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc =
+            reader.dataset.workerUrl;
+    }
+
+    const audioHotspots = createAudioHotspotManager(reader);
+    const videoHotspots = createVideoHotspotManager(
+        reader,
+        () => audioHotspots.stop()
+    );
+    const pdfUrl = reader.dataset.pdfUrl;
+
+    const loadingMessage = document.getElementById('loadingMessage');
+    const errorMessage = document.getElementById('errorMessage');
+    const bookContainer = document.getElementById('bookContainer');
+    const prevButton = document.getElementById('prevPage');
+    const nextButton = document.getElementById('nextPage');
+    const pageCounter = document.getElementById('pageCounter');
+    const totalPages = document.getElementById('totalPages');
+
+    if (!pdfUrl || !bookContainer) return;
+
+    function showError(message) {
+        loadingMessage.style.display = 'none';
+        errorMessage.textContent = message;
+        errorMessage.classList.remove('d-none');
+    }
+
+    // =========================================================================
+    // PROTEKSI PDF / GAMBAR DARI KLIK KANAN, DRAG, SAVE, & PRINT
+    // =========================================================================
+    function applyAssetProtection(targetRoot) {
+        if (!targetRoot) return;
+
+        targetRoot.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+        });
+
+        targetRoot.addEventListener('dragstart', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+        });
+
+        targetRoot.addEventListener('selectstart', (e) => {
+            e.preventDefault();
+        });
+
+        targetRoot.style.userSelect = 'none';
+        targetRoot.style.webkitUserSelect = 'none';
+        targetRoot.style.webkitTouchCallout = 'none';
+    }
+
+    applyAssetProtection(reader);
+
+    document.addEventListener('keydown', (e) => {
+        if (!(e.ctrlKey || e.metaKey)) return;
+        const k = e.key.toLowerCase();
+        if (k === 's' || k === 'p') {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+    }, { capture: true });
+
+    const requiredIds = [
+        'annotationColor',
+        'annotationShape',
+        'annotationSize',
+        'annotationSizeValue',
+        'undoAnnotation',
+        'redoAnnotation',
+        'stageAnnotationCanvas',
+        'readTool',
+        'penTool',
+        'eraserTool',
+        'annotationStatus'
+    ];
+
+    const missingIds = requiredIds.filter(
+        id => !document.getElementById(id)
+    );
+
+    if (missingIds.length > 0) {
+        console.error('Elemen tidak ditemukan:', missingIds);
+        showError(
+            'Elemen reader belum lengkap: ' + missingIds.join(', ')
+        );
+        return;
+    }
+
+    let annotationMode = 'read';
+    let currentPageIndex = 0;
+
+    // Pengaturan anotasi
+    const colorInput = document.getElementById('annotationColor');
+    const shapeInput = document.getElementById('annotationShape');
+    const sizeInput = document.getElementById('annotationSize');
+    const sizeValue = document.getElementById('annotationSizeValue');
+
+    let annotationColor = colorInput.value;
+    let annotationShape = shapeInput.value;
+    let annotationSize = Number(sizeInput.value);
+
+    colorInput.addEventListener('input', (event) => {
+        annotationColor = event.target.value;
+    });
+
+    shapeInput.addEventListener('change', (event) => {
+        annotationShape = event.target.value;
+    });
+
+    sizeInput.addEventListener('input', (event) => {
+        annotationSize = Number(event.target.value);
+        sizeValue.textContent = annotationSize;
+    });
+
+    const bookId = reader.dataset.bookId;
+    const stage = document.querySelector('.reader-stage');
+    const stageCanvas = document.getElementById('stageAnnotationCanvas');
+
+    // Resolusi HD untuk 1 layer anotasi terpadu (buku + background menyatu)
+    const ANNOTATION_DPR = Math.max(window.devicePixelRatio || 1, 2.5);
+
+    // =========================================================================
+    // SINGLE-LAYER HD ANNOTATION HISTORY (MENYATU BUKU & BACKGROUND)
+    // =========================================================================
+    const undoButton = document.getElementById('undoAnnotation');
+    const redoButton = document.getElementById('redoAnnotation');
+
+    const undoStack = [];
+    const redoStack = [];
+    const MAX_HISTORY = 20;
+    let activeAnnotationStroke = false;
+
+    function updateHistoryButtons() {
+        undoButton.disabled =
+            activeAnnotationStroke || undoStack.length === 0;
+        redoButton.disabled =
+            activeAnnotationStroke || redoStack.length === 0;
+    }
+
+    function captureStageSnapshot() {
+        if (!stageCanvas.width || !stageCanvas.height) return null;
+        return stageCanvas.getContext('2d').getImageData(
+            0,
+            0,
+            stageCanvas.width,
+            stageCanvas.height
+        );
+    }
+
+    function getUnifiedAnnotationKey(pageIndex = currentPageIndex) {
+        return `myflipbook_unified_annotation_${bookId}_p${pageIndex + 1}`;
+    }
+
+    function saveUnifiedAnnotation(pageIndex = currentPageIndex) {
+        if (!stageCanvas) return;
+        try {
+            localStorage.setItem(
+                getUnifiedAnnotationKey(pageIndex),
+                stageCanvas.toDataURL('image/png')
+            );
+        } catch (error) {
+            console.error('Gagal menyimpan anotasi:', error);
+        }
+    }
+
+    function loadUnifiedAnnotation(pageIndex = currentPageIndex) {
+        const ctx = stageCanvas.getContext('2d');
+        ctx.clearRect(0, 0, stageCanvas.width, stageCanvas.height);
+
+        const savedData =
+            localStorage.getItem(getUnifiedAnnotationKey(pageIndex)) ||
+            localStorage.getItem(`myflipbook_annotation_${bookId}_stage`);
+
+        if (!savedData) return;
+
+        const image = new Image();
+        image.onload = () => {
+            ctx.clearRect(0, 0, stageCanvas.width, stageCanvas.height);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(image, 0, 0, stageCanvas.width, stageCanvas.height);
+        };
+        image.src = savedData;
+    }
+
+    function recordAnnotationAction(before) {
+        if (!before) return;
+        const after = captureStageSnapshot();
+        if (!after) return;
+
+        const changed = before.data.some(
+            (value, index) => value !== after.data[index]
+        );
+
+        if (!changed) {
+            updateHistoryButtons();
+            return;
+        }
+
+        undoStack.push({
+            pageIndex: currentPageIndex,
+            before,
+            after
+        });
+
+        if (undoStack.length > MAX_HISTORY) {
+            undoStack.shift();
+        }
+
+        redoStack.length = 0;
+        saveUnifiedAnnotation(currentPageIndex);
+        updateHistoryButtons();
+    }
+
+    function restoreStageSnapshot(imageData) {
+        if (!imageData) return;
+        const ctx = stageCanvas.getContext('2d');
+        ctx.clearRect(0, 0, stageCanvas.width, stageCanvas.height);
+        ctx.putImageData(imageData, 0, 0);
+        saveUnifiedAnnotation(currentPageIndex);
+    }
+
+    function undoAnnotation() {
+        if (activeAnnotationStroke || undoStack.length === 0) return;
+        const action = undoStack.pop();
+        restoreStageSnapshot(action.before);
+        redoStack.push(action);
+        updateHistoryButtons();
+    }
+
+    function redoAnnotation() {
+        if (activeAnnotationStroke || redoStack.length === 0) return;
+        const action = redoStack.pop();
+        restoreStageSnapshot(action.after);
+        undoStack.push(action);
+        updateHistoryButtons();
+    }
+
+    undoButton.addEventListener('click', undoAnnotation);
+    redoButton.addEventListener('click', redoAnnotation);
+    updateHistoryButtons();
+
+    function syncUnifiedStageCanvasSize(preserveContent = true) {
+        const cssWidth = Math.max(1, stage.scrollWidth || stage.clientWidth);
+        const cssHeight = Math.max(1, stage.scrollHeight || stage.clientHeight);
+        const targetW = Math.round(cssWidth * ANNOTATION_DPR);
+        const targetH = Math.round(cssHeight * ANNOTATION_DPR);
+
+        stageCanvas.style.position = 'absolute';
+        stageCanvas.style.top = '0';
+        stageCanvas.style.left = '0';
+        stageCanvas.style.width = `${cssWidth}px`;
+        stageCanvas.style.height = `${cssHeight}px`;
+        stageCanvas.style.zIndex = '25';
+
+        if (stageCanvas.width === targetW && stageCanvas.height === targetH) {
+            return;
+        }
+
+        let prevDataUrl = null;
+        if (preserveContent && stageCanvas.width > 0 && stageCanvas.height > 0) {
+            try {
+                prevDataUrl = stageCanvas.toDataURL('image/png');
+            } catch (_) {
+                prevDataUrl = null;
+            }
+        }
+
+        stageCanvas.width = targetW;
+        stageCanvas.height = targetH;
+
+        const ctx = stageCanvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+
+        if (prevDataUrl) {
+            const img = new Image();
+            img.onload = () => {
+                ctx.drawImage(img, 0, 0, targetW, targetH);
+            };
+            img.src = prevDataUrl;
+        }
+    }
+
+    function setAnnotationMode(mode) {
+        annotationMode = mode;
+
+        const tools = {
+            read: 'readTool',
+            pen: 'penTool',
+            eraser: 'eraserTool'
+        };
+
+        Object.entries(tools).forEach(([name, id]) => {
+            document.getElementById(id).className =
+                mode === name
+                    ? 'btn btn-primary btn-sm'
+                    : 'btn btn-outline-secondary btn-sm';
+        });
+
+        const isDrawingMode = mode !== 'read';
+
+        stageCanvas.classList.toggle('drawing-active', isDrawingMode);
+        stageCanvas.style.pointerEvents = isDrawingMode ? 'auto' : 'none';
+        stageCanvas.style.cursor = mode === 'eraser' ? 'cell' : 'crosshair';
+        stage.classList.toggle('annotation-drawing', isDrawingMode);
+
+        document.getElementById('annotationStatus').textContent =
+            'Mode: ' + mode.charAt(0).toUpperCase() + mode.slice(1);
+    }
+
+    document.getElementById('readTool').addEventListener('click', () => {
+        setAnnotationMode('read');
+    });
+
+    document.getElementById('penTool').addEventListener('click', () => {
+        setAnnotationMode('pen');
+    });
+
+    document.getElementById('eraserTool').addEventListener('click', () => {
+        setAnnotationMode('eraser');
+    });
+
+    function clearUnifiedAnnotations() {
+        if (activeAnnotationStroke) return;
+        const before = captureStageSnapshot();
+        const context = stageCanvas.getContext('2d');
+        context.clearRect(0, 0, stageCanvas.width, stageCanvas.height);
+        recordAnnotationAction(before);
+    }
+
+    // Dukung tombol Clear Canvas baik di Teaching Mode (#clearStageAnnotations) maupun Studio (#clearAnnotations)
+    const clearPageBtn = document.getElementById('clearAnnotations');
+    let clearStageBtn = document.getElementById('clearStageAnnotations');
+
+    if (isTeachingMode) {
+        if (!clearStageBtn) {
+            const redoBtn = document.getElementById('redoAnnotation');
+            if (redoBtn && redoBtn.parentElement) {
+                const group = document.createElement('div');
+                group.className = 'tr-tool-group';
+                clearStageBtn = document.createElement('button');
+                clearStageBtn.type = 'button';
+                clearStageBtn.id = 'clearStageAnnotations';
+                clearStageBtn.className = 'btn btn-outline-danger btn-sm';
+                clearStageBtn.title = 'Hapus seluruh anotasi pada kanvas';
+                clearStageBtn.innerHTML = '<i class="bi bi-trash3"></i> Clear Canvas';
+                group.appendChild(clearStageBtn);
+                redoBtn.parentElement.after(group);
+            }
+        }
+        if (clearStageBtn) {
+            clearStageBtn.hidden = false;
+            clearStageBtn.removeAttribute('hidden');
+            clearStageBtn.style.display = 'inline-flex';
+            clearStageBtn.className = 'btn btn-outline-danger btn-sm';
+            clearStageBtn.innerHTML = '<i class="bi bi-trash3"></i> Clear Canvas';
+            clearStageBtn.title = 'Hapus seluruh anotasi pada kanvas';
+            clearStageBtn.addEventListener('click', clearUnifiedAnnotations);
+        }
+        if (clearPageBtn) {
+            clearPageBtn.addEventListener('click', clearUnifiedAnnotations);
+        }
+    } else {
+        if (clearPageBtn) {
+            clearPageBtn.hidden = false;
+            clearPageBtn.removeAttribute('hidden');
+            clearPageBtn.innerHTML = '<i class="bi bi-trash me-1"></i> Clear Canvas';
+            clearPageBtn.title = 'Hapus seluruh anotasi pada kanvas';
+            clearPageBtn.addEventListener('click', clearUnifiedAnnotations);
+        }
+        if (clearStageBtn) {
+            clearStageBtn.remove();
+        }
+    }
+
+    function drawShape(context, shape, startX, startY, endX, endY) {
+        context.beginPath();
+
+        switch (shape) {
+            case 'line':
+                context.moveTo(startX, startY);
+                context.lineTo(endX, endY);
+                break;
+
+            case 'rectangle':
+                context.rect(startX, startY, endX - startX, endY - startY);
+                break;
+
+            case 'ellipse': {
+                const centerX = (startX + endX) / 2;
+                const centerY = (startY + endY) / 2;
+                const radiusX = Math.abs(endX - startX) / 2;
+                const radiusY = Math.abs(endY - startY) / 2;
+                if (radiusX === 0 || radiusY === 0) return;
+                context.ellipse(centerX, centerY, radiusX, radiusY, 0, 0, Math.PI * 2);
+                break;
+            }
+
+            case 'arrow': {
+                const dx = endX - startX;
+                const dy = endY - startY;
+                const distance = Math.hypot(dx, dy);
+                if (distance === 0) return;
+
+                const angle = Math.atan2(dy, dx);
+                const headLength = Math.min(
+                    Math.max(12 * ANNOTATION_DPR, context.lineWidth * 4),
+                    distance * 0.45
+                );
+
+                context.moveTo(startX, startY);
+                context.lineTo(endX, endY);
+                context.moveTo(endX, endY);
+                context.lineTo(
+                    endX - headLength * Math.cos(angle - Math.PI / 6),
+                    endY - headLength * Math.sin(angle - Math.PI / 6)
+                );
+                context.moveTo(endX, endY);
+                context.lineTo(
+                    endX - headLength * Math.cos(angle + Math.PI / 6),
+                    endY - headLength * Math.sin(angle + Math.PI / 6)
+                );
+                break;
+            }
+        }
+
+        context.stroke();
+        context.closePath();
+    }
+
+    function initializeUnifiedAnnotation(canvas) {
+        const context = canvas.getContext('2d');
+
+        let isDrawing = false;
+        let activePointer = null;
+        let startX = 0;
+        let startY = 0;
+        let lastX = 0;
+        let lastY = 0;
+        let snapshot = null;
+
+        let activeMode;
+        let activeShape;
+        let activeColor;
+        let activeSize;
+
+        const blockedEvents = [
+            'mousedown', 'mousemove', 'mouseup', 'click', 'dblclick',
+            'touchstart', 'touchmove', 'touchend', 'touchcancel'
+        ];
+
+        blockedEvents.forEach(eventName => {
+            canvas.addEventListener(eventName, event => {
+                if (annotationMode !== 'read') {
+                    event.stopPropagation();
+                }
+            });
+        });
+
+        function getPosition(event) {
+            const rect = canvas.getBoundingClientRect();
+            return {
+                x: (event.clientX - rect.left) * (canvas.width / rect.width),
+                y: (event.clientY - rect.top) * (canvas.height / rect.height)
+            };
+        }
+
+        function applyBrush() {
+            context.globalCompositeOperation =
+                activeMode === 'eraser' ? 'destination-out' : 'source-over';
+
+            context.imageSmoothingEnabled = true;
+            context.imageSmoothingQuality = 'high';
+            context.strokeStyle = activeColor;
+            context.fillStyle = activeColor;
+            context.lineWidth = activeSize * ANNOTATION_DPR;
+            context.lineCap = 'round';
+            context.lineJoin = 'round';
+        }
+
+        canvas.addEventListener('pointerdown', event => {
+            if (annotationMode === 'read') return;
+            if (isDrawing || activeAnnotationStroke || event.button !== 0) return;
+
+            event.preventDefault();
+            event.stopPropagation();
+
+            const position = getPosition(event);
+            startX = position.x;
+            startY = position.y;
+            lastX = startX;
+            lastY = startY;
+
+            activeMode = annotationMode;
+            activeShape = annotationShape;
+            activeColor = annotationColor;
+            activeSize = annotationSize;
+
+            snapshot = captureStageSnapshot();
+            isDrawing = true;
+            activeAnnotationStroke = true;
+            activePointer = event.pointerId;
+
+            updateHistoryButtons();
+            canvas.setPointerCapture(event.pointerId);
+            applyBrush();
+
+            if (activeMode === 'eraser' || activeShape === 'freehand') {
+                context.beginPath();
+                context.arc(startX, startY, context.lineWidth / 2, 0, Math.PI * 2);
+                context.fill();
+                context.closePath();
+            }
+        });
+
+        function drawTo(position) {
+            applyBrush();
+
+            if (activeMode === 'eraser' || activeShape === 'freehand') {
+                context.beginPath();
+                context.moveTo(lastX, lastY);
+                context.lineTo(position.x, position.y);
+                context.stroke();
+                context.closePath();
+
+                lastX = position.x;
+                lastY = position.y;
+            } else {
+                if (snapshot) {
+                    context.putImageData(snapshot, 0, 0);
+                }
+                drawShape(context, activeShape, startX, startY, position.x, position.y);
+            }
+        }
+
+        canvas.addEventListener('pointermove', event => {
+            if (!isDrawing || event.pointerId !== activePointer) return;
+            event.preventDefault();
+            event.stopPropagation();
+            drawTo(getPosition(event));
+        });
+
+        function finishDrawing(event) {
+            if (!isDrawing || event.pointerId !== activePointer) return;
+            event.stopPropagation();
+
+            const before = snapshot;
+            const completed = event.type === 'pointerup';
+
+            if (completed) {
+                drawTo(getPosition(event));
+            } else if (before) {
+                context.putImageData(before, 0, 0);
+            }
+
+            isDrawing = false;
+            activeAnnotationStroke = false;
+            activePointer = null;
+            snapshot = null;
+
+            context.closePath();
+            context.globalCompositeOperation = 'source-over';
+
+            if (completed && before) {
+                recordAnnotationAction(before);
+            }
+
+            updateHistoryButtons();
+        }
+
+        canvas.addEventListener('pointerup', finishDrawing);
+        canvas.addEventListener('pointercancel', finishDrawing);
+        canvas.addEventListener('lostpointercapture', finishDrawing);
+    }
+
+    document.addEventListener('keydown', event => {
+        if (
+            event.target.matches('input, textarea, select') ||
+            event.target.isContentEditable
+        ) return;
+
+        if (!event.ctrlKey && !event.metaKey) return;
+
+        const key = event.key.toLowerCase();
+        if (key === 'z' && !event.shiftKey) {
+            event.preventDefault();
+            undoAnnotation();
+        } else if (key === 'y' || (key === 'z' && event.shiftKey)) {
+            event.preventDefault();
+            redoAnnotation();
+        }
+    });
+
+    try {
+        const pdf = await pdfjsLib.getDocument({
+            url: pdfUrl,
+            isEvalSupported: false,
+            enableXfa: false
+        }).promise;
+
+        totalPages.textContent = pdf.numPages + ' halaman';
+
+        const firstPage = await pdf.getPage(1);
+        const baseViewport = firstPage.getViewport({ scale: 1 });
+
+        const stageRect = stage.getBoundingClientRect();
+        const availableWidth = Math.max(320, (stageRect.width || stage.clientWidth || 960) - 48);
+        const availableHeight = Math.max(560, (stageRect.height || window.innerHeight - 130) - 36);
+
+        const maxDisplayWidth = isTeachingMode
+            ? Math.floor(availableWidth / 2)
+            : Math.min(680, Math.floor(availableWidth / 2));
+
+        const maxDisplayHeight = isTeachingMode
+            ? availableHeight
+            : Math.min(880, availableHeight);
+
+        const displayScale = Math.min(
+            maxDisplayWidth / baseViewport.width,
+            maxDisplayHeight / baseViewport.height
+        );
+
+        const pageWidth = Math.max(280, Math.floor(baseViewport.width * displayScale));
+        const pageHeight = Math.max(380, Math.floor(baseViewport.height * displayScale));
+
+        // Resolusi render HD PDF
+        const dpr = Math.max(window.devicePixelRatio || 1, 2);
+        const hdRenderScale = Math.max(displayScale * dpr * 1.35, 2.6);
+
+        const pageElements = [];
+
+        for (let i = 1; i <= pdf.numPages; i++) {
+            const page = i === 1 ? firstPage : await pdf.getPage(i);
+            const hdViewport = page.getViewport({ scale: hdRenderScale });
+
+            const canvas = document.createElement('canvas');
+            const context = canvas.getContext('2d', { alpha: false });
+
+            canvas.width = Math.floor(hdViewport.width);
+            canvas.height = Math.floor(hdViewport.height);
+            canvas.style.width = '100%';
+            canvas.style.height = '100%';
+            canvas.style.pointerEvents = 'none';
+            canvas.style.userSelect = 'none';
+            canvas.draggable = false;
+
+            context.imageSmoothingEnabled = true;
+            context.imageSmoothingQuality = 'high';
+
+            await page.render({
+                canvasContext: context,
+                viewport: hdViewport,
+                intent: 'display'
+            }).promise;
+
+            // Generate thumbnail dari halaman pertama
+            if (i === 1 && reader.dataset.needsMetadata === '1') {
+                try {
+                    const response = await fetch(
+                        reader.dataset.pagesUrl,
+                        {
+                            method: 'PATCH',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': reader.dataset.csrfToken
+                            },
+                            body: JSON.stringify({
+                                total_pages: pdf.numPages,
+                                thumbnail: canvas.toDataURL('image/png')
+                            })
+                        }
+                    );
+
+                    if (!response.ok) {
+                        throw new Error('Metadata gagal disimpan: ' + response.status);
+                    }
+
+                    reader.dataset.needsMetadata = '0';
+                } catch (error) {
+                    console.error('Metadata error:', error);
+                }
+            }
+
+            const pageElement = document.createElement('div');
+            pageElement.className = 'flipbook-page';
+            pageElement.appendChild(canvas);
+
+            audioHotspots.mount(pageElement, i);
+            videoHotspots.mount(pageElement, i);
+
+            pageElements.push(pageElement);
+        }
+
+        loadingMessage.style.display = 'none';
+        bookContainer.style.display = 'block';
+        reader.style.display = 'block';
+        bookContainer.innerHTML = '';
+
+        pageElements.forEach((page) => {
+            bookContainer.appendChild(page);
+        });
+
+        bookContainer.style.width = `${pageWidth * 2}px`;
+        bookContainer.style.height = `${pageHeight}px`;
+        bookContainer.style.margin = '0 auto';
+
+        const pageFlip = new PageFlip(bookContainer, {
+            width: pageWidth,
+            height: pageHeight,
+            size: 'stretch',
+            minWidth: 1,
+            maxWidth: 10000,
+            minHeight: 1,
+            maxHeight: 10000,
+            autoSize: false,
+            showCover: !isTeachingMode,
+            usePortrait: !isTeachingMode,
+            drawShadow: true,
+            maxShadowOpacity: isTeachingMode ? 0.15 : 0.4,
+            showPageCorners: !isTeachingMode,
+            mobileScrollSupport: isTeachingMode,
+            flippingTime: 700
+        });
+
+        pageFlip.loadFromHTML(
+            bookContainer.querySelectorAll('.flipbook-page')
+        );
+        audioHotspots.connectPageFlip(pageFlip);
+        videoHotspots.connectPageFlip(pageFlip);
+
+        // Inisialisasi 1 layer anotasi HD (buku + background menyatu)
+        stage.style.position = 'relative';
+        syncUnifiedStageCanvasSize(false);
+        initializeUnifiedAnnotation(stageCanvas);
+        loadUnifiedAnnotation(0);
+        setAnnotationMode('read');
+
+        function updateCounter(page = 0) {
+            const count = pageFlip.getPageCount();
+            const firstPage = page + 1;
+            const lastPage = Math.min(firstPage + 1, count);
+
+            if (isTeachingMode) {
+                pageCounter.textContent =
+                    firstPage === lastPage
+                        ? `${firstPage}`
+                        : `${firstPage}â€“${lastPage}`;
+            } else {
+                pageCounter.textContent = `${firstPage} / ${count}`;
+            }
+        }
+
+        pageFlip.on('flip', event => {
+            updateCounter(event.data);
+            currentPageIndex = event.data;
+            undoStack.length = 0;
+            redoStack.length = 0;
+            updateHistoryButtons();
+            loadUnifiedAnnotation(currentPageIndex);
+        });
+
+        updateCounter();
+
+        prevButton.disabled = false;
+        nextButton.disabled = false;
+        prevButton.onclick = () => pageFlip.flipPrev();
+        nextButton.onclick = () => pageFlip.flipNext();
+
+        // ============================
+        // TEACHING MODE ZOOM
+        // ============================
+        if (isTeachingMode) {
+            const viewport = document.getElementById('teacherViewport');
+            const zoomInButton = document.getElementById('zoomIn');
+            const zoomOutButton = document.getElementById('zoomOut');
+            const zoomResetButton = document.getElementById('zoomReset');
+            const zoomValue = document.getElementById('zoomValue');
+            const sidePrev = document.getElementById('sidePrev');
+            const sideNext = document.getElementById('sideNext');
+
+            let zoomLevel = 1;
+            const minZoom = 0.5;
+            const maxZoom = 3;
+            const zoomStep = 0.25;
+            const pageRatio = pageWidth / pageHeight;
+            const verticalGap = 32;
+            let resizeFrame = null;
+
+            function getFitSize() {
+                const viewportWidth = viewport.clientWidth;
+                const viewportHeight = viewport.clientHeight;
+                const horizontalGap = viewportWidth < 768 ? 64 : 100;
+                const vGap = 16;
+
+                const availableWidth = Math.max(2, viewportWidth - horizontalGap);
+                const availableHeight = Math.max(1, viewportHeight - vGap);
+                const spreadRatio = pageRatio * 2;
+
+                const height = Math.min(availableHeight, availableWidth / spreadRatio);
+                const width = height * spreadRatio;
+
+                return {
+                    width: Math.floor(width),
+                    height: Math.floor(height),
+                    horizontalGap,
+                    verticalGap: vGap,
+                    gapX: horizontalGap
+                };
+            }
+
+            function applyZoom(resetScroll = false) {
+                if (!viewport.clientWidth || !viewport.clientHeight || activeAnnotationStroke) {
+                    return;
+                }
+
+                const fit = getFitSize();
+                const width = Math.max(2, Math.floor(fit.width * zoomLevel));
+                const height = Math.max(1, Math.floor(fit.height * zoomLevel));
+                const currentPage = pageFlip.getCurrentPageIndex();
+
+                if (zoomLevel <= 1) {
+                    stage.style.width = '100%';
+                    stage.style.height = '100%';
+                } else {
+                    stage.style.width = `max(100%, ${width + fit.gapX}px)`;
+                    stage.style.height = `max(100%, ${height + verticalGap}px)`;
+                }
+
+                bookContainer.style.width = `${width}px`;
+                bookContainer.style.height = `${height}px`;
+                bookContainer.style.minWidth = '0';
+                bookContainer.style.minHeight = '0';
+                bookContainer.style.maxWidth = 'none';
+                bookContainer.style.maxHeight = 'none';
+
+                const wrapper = bookContainer.querySelector('.stf__wrapper');
+                const block = bookContainer.querySelector('.stf__block');
+                [wrapper, block].forEach(element => {
+                    if (!element) return;
+                    element.style.width = '100%';
+                    element.style.height = '100%';
+                    element.style.paddingBottom = '0';
+                });
+
+                bookContainer.getBoundingClientRect();
+                pageFlip.update();
+                syncUnifiedStageCanvasSize(true);
+
+                if (pageFlip.getCurrentPageIndex() !== currentPage) {
+                    pageFlip.turnToPage(currentPage);
+                }
+
+                zoomValue.textContent = `${Math.round(zoomLevel * 100)}%`;
+                zoomOutButton.disabled = zoomLevel <= minZoom;
+                zoomInButton.disabled = zoomLevel >= maxZoom;
+                zoomResetButton.disabled = false;
+
+                if (resetScroll || zoomLevel <= 1) {
+                    viewport.scrollLeft = 0;
+                    viewport.scrollTop = 0;
+                } else {
+                    viewport.scrollLeft = Math.max(0, (viewport.scrollWidth - viewport.clientWidth) / 2);
+                    viewport.scrollTop = Math.max(0, (viewport.scrollHeight - viewport.clientHeight) / 2);
+                }
+            }
+
+            zoomInButton.addEventListener('click', () => {
+                if (activeAnnotationStroke) return;
+                zoomLevel = Math.min(maxZoom, zoomLevel + zoomStep);
+                applyZoom();
+            });
+
+            zoomOutButton.addEventListener('click', () => {
+                if (activeAnnotationStroke) return;
+                zoomLevel = Math.max(minZoom, zoomLevel - zoomStep);
+                applyZoom();
+            });
+
+            zoomResetButton.addEventListener('click', () => {
+                if (activeAnnotationStroke) return;
+                zoomLevel = 1;
+                stage.style.width = '100%';
+                stage.style.height = '100%';
+                viewport.scrollLeft = 0;
+                viewport.scrollTop = 0;
+                cancelAnimationFrame(resizeFrame);
+                resizeFrame = requestAnimationFrame(() => applyZoom(true));
+            });
+
+            sidePrev?.addEventListener('click', () => {
+                if (!activeAnnotationStroke) pageFlip.flipPrev();
+            });
+
+            sideNext?.addEventListener('click', () => {
+                if (!activeAnnotationStroke) pageFlip.flipNext();
+            });
+
+            function updateSideNavigation() {
+                const current = pageFlip.getCurrentPageIndex();
+                const count = pageFlip.getPageCount();
+                if (sidePrev) sidePrev.disabled = current === 0;
+                if (sideNext) sideNext.disabled = current + 2 >= count;
+            }
+
+            pageFlip.on('flip', updateSideNavigation);
+            updateSideNavigation();
+
+            function scheduleResize() {
+                cancelAnimationFrame(resizeFrame);
+                resizeFrame = requestAnimationFrame(() => applyZoom(zoomLevel <= 1));
+            }
+
+            const resizeObserver = new ResizeObserver(scheduleResize);
+            resizeObserver.observe(viewport, { box: 'border-box' });
+            window.addEventListener('resize', scheduleResize);
+            document.addEventListener('fullscreenchange', scheduleResize);
+            scheduleResize();
+
+        } else {
+            // ============================
+            // STUDIO EDITOR ZOOM IN / OUT / FIT
+            // ============================
+            let studioZoom = 1;
+            const minStudioZoom = 0.6;
+            const maxStudioZoom = 2.6;
+            const studioZoomStep = 0.2;
+            const baseSpreadWidth = pageWidth * 2;
+            const baseSpreadHeight = pageHeight;
+
+            const statusBadge = document.getElementById('annotationStatus');
+            const toolbarParent = statusBadge?.parentElement || reader.querySelector('.d-flex');
+
+            const zoomControlsWrap = document.createElement('div');
+            zoomControlsWrap.className = 'd-inline-flex align-items-center gap-1 bg-white border rounded-3 px-2 py-1 ms-2';
+            zoomControlsWrap.innerHTML = `
+                <button type="button" id="studioZoomOut" class="btn btn-outline-secondary btn-sm py-0 px-2" title="Zoom Out (-)">
+                    <i class="bi bi-zoom-out"></i>
+                </button>
+                <span id="studioZoomValue" class="small fw-bold text-dark px-1" style="min-width: 44px; text-align: center;">100%</span>
+                <button type="button" id="studioZoomIn" class="btn btn-outline-secondary btn-sm py-0 px-2" title="Zoom In (+)">
+                    <i class="bi bi-zoom-in"></i>
+                </button>
+                <button type="button" id="studioZoomReset" class="btn btn-outline-secondary btn-sm py-0 px-2" title="Reset Zoom (100%)">
+                    Fit
+                </button>
+            `;
+
+            if (toolbarParent) {
+                toolbarParent.appendChild(zoomControlsWrap);
+            }
+
+            const studioZoomOutBtn = document.getElementById('studioZoomOut');
+            const studioZoomInBtn = document.getElementById('studioZoomIn');
+            const studioZoomResetBtn = document.getElementById('studioZoomReset');
+            const studioZoomValueEl = document.getElementById('studioZoomValue');
+
+            stage.style.overflow = 'auto';
+
+            function applyStudioZoom(resetScroll = false) {
+                if (activeAnnotationStroke) return;
+
+                const newWidth = Math.round(baseSpreadWidth * studioZoom);
+                const newHeight = Math.round(baseSpreadHeight * studioZoom);
+                const currentPage = pageFlip.getCurrentPageIndex();
+
+                bookContainer.style.width = `${newWidth}px`;
+                bookContainer.style.height = `${newHeight}px`;
+
+                const wrapper = bookContainer.querySelector('.stf__wrapper');
+                const block = bookContainer.querySelector('.stf__block');
+                [wrapper, block].forEach(el => {
+                    if (!el) return;
+                    el.style.width = '100%';
+                    el.style.height = '100%';
+                    el.style.paddingBottom = '0';
+                });
+
+                bookContainer.getBoundingClientRect();
+                pageFlip.update();
+                syncUnifiedStageCanvasSize(true);
+
+                if (pageFlip.getCurrentPageIndex() !== currentPage) {
+                    pageFlip.turnToPage(currentPage);
+                }
+
+                if (studioZoomValueEl) {
+                    studioZoomValueEl.textContent = `${Math.round(studioZoom * 100)}%`;
+                }
+                if (studioZoomOutBtn) studioZoomOutBtn.disabled = studioZoom <= minStudioZoom;
+                if (studioZoomInBtn) studioZoomInBtn.disabled = studioZoom >= maxStudioZoom;
+
+                if (resetScroll || studioZoom <= 1) {
+                    stage.scrollLeft = 0;
+                    stage.scrollTop = 0;
+                }
+            }
+
+            studioZoomInBtn?.addEventListener('click', () => {
+                studioZoom = Math.min(maxStudioZoom, Number((studioZoom + studioZoomStep).toFixed(2)));
+                applyStudioZoom();
+            });
+
+            studioZoomOutBtn?.addEventListener('click', () => {
+                studioZoom = Math.max(minStudioZoom, Number((studioZoom - studioZoomStep).toFixed(2)));
+                applyStudioZoom();
+            });
+
+            studioZoomResetBtn?.addEventListener('click', () => {
+                studioZoom = 1;
+                applyStudioZoom(true);
+            });
+
+            stage.addEventListener('wheel', (event) => {
+                if (!event.ctrlKey) return;
+                event.preventDefault();
+                const delta = event.deltaY < 0 ? studioZoomStep : -studioZoomStep;
+                studioZoom = Math.min(
+                    maxStudioZoom,
+                    Math.max(minStudioZoom, Number((studioZoom + delta).toFixed(2)))
+                );
+                applyStudioZoom();
+            }, { passive: false });
+
+            window.addEventListener('resize', () => syncUnifiedStageCanvasSize(true));
+        }
+
+        const fullscreenButton = document.getElementById('fullscreenBtn');
+        const fullscreenWrapper = document.querySelector('.reader-wrapper');
+
+        if (fullscreenButton && fullscreenWrapper) {
+            fullscreenButton.onclick = async () => {
+                try {
+                    if (!document.fullscreenElement) {
+                        await fullscreenWrapper.requestFullscreen();
+                    } else {
+                        await document.exitFullscreen();
+                    }
+                } catch (error) {
+                    console.error('Fullscreen error:', error);
+                    alert('Fullscreen tidak tersedia pada browser ini.');
+                }
+            };
+
+            document.addEventListener('fullscreenchange', () => {
+                const isFullscreen = Boolean(document.fullscreenElement);
+                fullscreenButton.innerHTML = isFullscreen
+                    ? '<i class="bi bi-fullscreen-exit"></i> Exit Fullscreen'
+                    : '<i class="bi bi-arrows-fullscreen"></i> Fullscreen';
+                syncUnifiedStageCanvasSize(true);
+            });
+        }
+
+    } catch (error) {
+        console.error('Flipbook error:', error);
+        showError('Gagal membuka PDF. Periksa file dan koneksi ke server.');
+    }
+});
+
+
+========== D:\task irghi\flipbook\myflipbook\resources\views\learning-books\teacher-reader.blade.php ==========
+
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{{ $book->title }} - Teaching Mode</title>
+
+    {{-- BOOTSTRAP --}}
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+
+    {{-- BOOTSTRAP ICONS --}}
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    {{-- TEACHER READER CSS --}}
+
+    <link rel="stylesheet" href="{{ asset('css/teacher-reader.css') }}">
+
+</head>
+
+<body class="teaching-body">
+
+    <div class="teacher-reader reader-wrapper">
+
+        {{-- ==============================
+             BOOK READER
+        ============================== --}}
+
+        <div id="bookReader" data-book-id="teacher_{{ auth()->id() }}_{{ $book->id }}"
+            data-pdf-url="{{ route('learning.books.file', $book, false) }}"
+            data-worker-url="{{ asset('vendor/pdfjs/pdf.worker.min.mjs') }}" data-needs-metadata="0"
+            data-audio-hotspots="{{ $audioData->toJson() }}" data-video-hotspots="{{ $videoData->toJson() }}">
+
+
+            {{-- ==============================
+                 TOP TOOLBAR
+            ============================== --}}
+
+            <div class="tr-toolbar">
+
+                {{-- BACK BUTTON --}}
+
+                <a href="{{ route('learning.books.index', [], false) }}"
+                    class="btn btn-outline-secondary btn-sm tr-back">
+
+                    <i class="bi bi-arrow-left"></i>
+
+                    Kembali
+
+                </a>
+
+
+                {{-- DRAWING TOOLS --}}
+
+                <div class="tr-tool-group">
+
+                    <button type="button" id="readTool" class="btn btn-primary btn-sm">
+
+                        <i class="bi bi-book"></i>
+                        Read
+
+                    </button>
+
+                    <button type="button" id="penTool" class="btn btn-outline-secondary btn-sm">
+
+                        <i class="bi bi-pencil"></i>
+                        Pen
+
+                    </button>
+
+                    <button type="button" id="eraserTool" class="btn btn-outline-secondary btn-sm">
+
+                        <i class="bi bi-eraser"></i>
+                        Eraser
+
+                    </button>
+
+                </div>
+
+
+                {{-- UNDO / REDO --}}
+
+                <div class="tr-tool-group">
+
+                    <button type="button" id="undoAnnotation" class="btn btn-outline-secondary btn-sm"
+                        title="Undo (Ctrl + Z)" disabled>
+
+                        <i class="bi bi-arrow-counterclockwise"></i>
+                        Undo
+
+                    </button>
+
+                    <button type="button" id="redoAnnotation" class="btn btn-outline-secondary btn-sm"
+                        title="Redo (Ctrl + Y)" disabled>
+
+                        <i class="bi bi-arrow-clockwise"></i>
+                        Redo
+
+                    </button>
+
+                </div>
+
+
+                {{-- CLEAR GLOBAL ANNOTATION --}}
+
+                <div class="tr-tool-group">
+
+                    <button type="button" id="clearStageAnnotations" class="btn btn-outline-secondary btn-sm"
+                        title="Hapus seluruh anotasi">
+
+                        <i class="bi bi-trash3"></i>
+                        Clear Canvas
+
+                    </button>
+
+                    {{-- Kompatibilitas JavaScript Studio lama --}}
+
+                    <button type="button" id="clearAnnotations" hidden>
+                    </button>
+
+                </div>
+
+
+                {{-- ANNOTATION COLOR --}}
+
+                <div class="tr-setting">
+
+                    <label for="annotationColor">
+                        Warna:
+                    </label>
+
+                    <input type="color" id="annotationColor" value="#ff0000">
+
+                </div>
+
+
+                {{-- ANNOTATION SHAPE --}}
+
+                <div class="tr-setting">
+
+                    <label for="annotationShape">
+                        Bentuk:
+                    </label>
+
+                    <select id="annotationShape" class="form-select form-select-sm">
+
+                        <option value="freehand">
+                            Freehand
+                        </option>
+
+                        <option value="line">
+                            Garis
+                        </option>
+
+                        <option value="rectangle">
+                            Kotak
+                        </option>
+
+                        <option value="ellipse">
+                            Lingkaran / Oval
+                        </option>
+
+                        <option value="arrow">
+                            Panah
+                        </option>
+
+                    </select>
+
+                </div>
+
+
+                {{-- BRUSH SIZE --}}
+
+                <div class="tr-setting">
+
+                    <label for="annotationSize">
+                        Ketebalan:
+                    </label>
+
+                    <input type="range" id="annotationSize" class="form-range tr-brush-size" min="1"
+                        max="30" value="4">
+
+                    <span id="annotationSizeValue">
+                        4
+                    </span>
+
+                </div>
+
+
+                {{-- ANNOTATION STATUS --}}
+
+                <span id="annotationStatus" class="tr-status">
+
+                    Mode: Read
+
+                </span>
+
+
+                {{-- DOWNLOAD BOOK --}}
+
+                @if ($book->allow_download)
+                    <a href="{{ route('learning.books.download', $book, false) }}"
+                        class="btn btn-outline-secondary btn-sm" title="Download Buku">
+
+                        <i class="bi bi-download"></i>
+
+                    </a>
+                @endif
+
+
+                {{-- FULLSCREEN --}}
+
+                <button type="button" id="fullscreenBtn" class="btn btn-dark btn-sm">
+
+                    <i class="bi bi-arrows-fullscreen"></i>
+
+                    Fullscreen
+
+                </button>
+
+            </div>
+
+
+            {{-- ==============================
+                 BOOK WORKSPACE
+            ============================== --}}
+
+            <div class="tr-workspace">
+
+
+                {{-- LEFT NAVIGATION --}}
+
+                <button type="button" id="sidePrev" class="tr-side-arrow tr-side-prev" aria-label="Halaman sebelumnya"
+                    disabled>
+
+                    <i class="bi bi-chevron-left"></i>
+
+                </button>
+
+
+                {{-- BOOK VIEWPORT --}}
+
+                <div class="tr-viewport" id="teacherViewport">
+
+                    <div class="reader-stage" id="readerStage">
+
+
+                        {{-- LOADING MESSAGE --}}
+
+                        <div id="loadingMessage" class="tr-loading">
+
+                            <div class="spinner-border text-primary" role="status">
+
+                                <span class="visually-hidden">
+                                    Loading...
+                                </span>
+
+                            </div>
+
+                            <h6 class="mt-3">
+
+                                Memuat buku pembelajaran...
+
+                            </h6>
+
+                            <small class="text-muted">
+
+                                Harap tunggu proses rendering PDF.
+
+                            </small>
+
+                        </div>
+
+
+                        {{-- ERROR MESSAGE --}}
+
+                        <div id="errorMessage" class="alert alert-danger d-none">
+
+                        </div>
+
+
+                        {{-- FLIPBOOK CONTAINER --}}
+
+                        <div id="bookContainer" style="display: none;">
+
+                        </div>
+
+
+                        {{-- ==============================
+                             GLOBAL ANNOTATION CANVAS
+
+                             Satu canvas untuk seluruh
+                             area buku dan background.
+                        ============================== --}}
+
+                        <canvas id="stageAnnotationCanvas" class="stage-annotation-canvas global-annotation-canvas"
+                            aria-label="Area anotasi pengajar">
+
+                        </canvas>
+
+
+                    </div>
+
+                </div>
+
+
+                {{-- RIGHT NAVIGATION --}}
+
+                <button type="button" id="sideNext" class="tr-side-arrow tr-side-next"
+                    aria-label="Halaman berikutnya" disabled>
+
+                    <i class="bi bi-chevron-right"></i>
+
+                </button>
+
+            </div>
+
+
+            {{-- ==============================
+                 FLOATING BOTTOM NAVIGATION
+            ============================== --}}
+
+            <div class="tr-navigation">
+
+
+                {{-- PAGE CONTROLS --}}
+
+                <div class="tr-page-controls">
+
+                    <button type="button" id="prevPage" class="btn btn-outline-secondary btn-sm"
+                        title="Halaman sebelumnya" disabled>
+
+                        <i class="bi bi-chevron-left"></i>
+
+                        Previous
+
+                    </button>
+
+
+                    <div class="tr-page-info">
+
+                        <strong id="pageCounter">
+
+                            0 / 0
+
+                        </strong>
+
+                        <small id="totalPages">
+
+                            0 halaman
+
+                        </small>
+
+                    </div>
+
+
+                    <button type="button" id="nextPage" class="btn btn-outline-secondary btn-sm"
+                        title="Halaman berikutnya" disabled>
+
+                        Next
+
+                        <i class="bi bi-chevron-right"></i>
+
+                    </button>
+
+                </div>
+
+
+                {{-- ZOOM CONTROLS --}}
+
+                <div class="tr-zoom-controls">
+
+                    <button type="button" id="zoomOut" class="btn btn-outline-secondary btn-sm" title="Zoom Out"
+                        disabled>
+
+                        <i class="bi bi-dash-lg"></i>
+
+                    </button>
+
+
+                    <span id="zoomValue">
+
+                        100%
+
+                    </span>
+
+
+                    <button type="button" id="zoomIn" class="btn btn-outline-secondary btn-sm" title="Zoom In"
+                        disabled>
+
+                        <i class="bi bi-plus-lg"></i>
+
+                    </button>
+
+
+                    <button type="button" id="zoomReset" class="btn btn-outline-secondary btn-sm"
+                        title="Fit to Screen" disabled>
+
+                        <i class="bi bi-aspect-ratio me-1"></i>
+
+                        Fit
+
+                    </button>
+
+                </div>
+
+            </div>
+
+
+            {{-- ==============================
+                 AUDIO PLAYER
+            ============================== --}}
+
+            <div id="audioPlayerBar" class="tr-audio-player" hidden>
+
+                <div class="d-flex align-items-center justify-content-between mb-2">
+
+                    <div>
+
+                        <i class="bi bi-music-note-beamed me-1"></i>
+
+                        <strong id="audioPlayingTitle">
+
+                            Audio Buku
+
+                        </strong>
+
+                    </div>
+
+                    <button type="button" id="closeAudioPlayer" class="btn-close" aria-label="Tutup audio">
+
+                    </button>
+
+                </div>
+
+
+                <audio id="bookAudioPlayer" controls preload="none" class="w-100">
+
+                </audio>
+
+
+                <div id="audioHotspotStatus" class="small mt-2">
+
+                </div>
+
+            </div>
+
+
+            {{-- ==============================
+                 VIDEO PLAYER MODAL
+            ============================== --}}
+
+            <div class="modal fade" id="videoPlayerModal" tabindex="-1" aria-labelledby="videoPlayerTitle"
+                aria-hidden="true">
+
+                <div class="modal-dialog modal-xl modal-dialog-centered">
+
+                    <div class="modal-content">
+
+                        <div class="modal-header">
+
+                            <h5 class="modal-title" id="videoPlayerTitle">
+
+                                Video Buku
+
+                            </h5>
+
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"
+                                aria-label="Tutup video">
+
+                            </button>
+
+                        </div>
+
+
+                        <div id="videoPlayerContent" class="modal-body tr-video-player">
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div id="videoHotspotStatus" class="small">
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    {{-- ==============================
+         BOOTSTRAP JAVASCRIPT
+    ============================== --}}
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+
+    {{-- FLIPBOOK JAVASCRIPT --}}
+
+    @vite('resources/js/flipbook.js')
+
+</body>
+
+</html>
+
+
+========== D:\task irghi\flipbook\myflipbook\public\css\teacher-reader.css ==========
+
+/* ============================
+   TEACHING READER
+============================ */
+
+.teacher-reader {
+    width: 100%;
+    min-width: 0;
+    color: #1e293b;
+}
+
+.teacher-reader [hidden] {
+    display: none !important;
+}
+
+
+/* HEADER */
+
+.tr-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.tr-header h3 {
+    font-size: 24px;
+    font-weight: 700;
+    margin: 8px 0 5px;
+}
+
+.tr-header p {
+    color: #64748b;
+    font-size: 14px;
+    margin: 0;
+}
+
+.tr-mode-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #4338ca;
+    background: #eef2ff;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+
+/* TOOLBAR */
+
+.tr-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px 12px 0 0;
+}
+
+.tr-tool-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding-right: 12px;
+    border-right: 1px solid #e2e8f0;
+}
+
+.tr-toolbar .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+
+/* DRAWING SETTINGS */
+
+.tr-settings {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 14px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-top: none;
+}
+
+.tr-setting {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+}
+
+.tr-setting label {
+    white-space: nowrap;
+    font-weight: 500;
+}
+
+.tr-setting .form-select {
+    width: 150px;
+}
+
+.tr-brush-size {
+    width: 100px;
+    margin: 0;
+}
+
+.tr-status {
+    padding: 6px 12px;
+    background: #eef2ff;
+    color: #4338ca;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+
+/* BOOK STAGE */
+
+.teacher-reader .reader-stage {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 500px;
+    padding: 24px;
+    overflow: hidden;
+    background: #dbe2ea;
+}
+
+.teacher-reader #bookContainer {
+    position: relative;
+    flex-shrink: 0;
+    z-index: 2;
+    max-width: 100%;
+    margin: auto;
+}
+
+.teacher-reader .flipbook-page {
+    overflow: hidden;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+}
+
+.teacher-reader .flipbook-page>canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+
+/* PAGE ANNOTATION */
+
+.teacher-reader .annotation-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 10;
+    pointer-events: none;
+}
+
+.teacher-reader .annotation-canvas.drawing-active {
+    pointer-events: auto;
+    touch-action: none;
+    cursor: crosshair;
+}
+
+
+/* OUTSIDE BOOK ANNOTATION */
+
+.teacher-reader .stage-annotation-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    pointer-events: none;
+}
+
+.teacher-reader .stage-annotation-canvas.drawing-active {
+    pointer-events: auto;
+    touch-action: none;
+    cursor: crosshair;
+}
+
+
+/* AUDIO HOTSPOT */
+
+.teacher-reader .audio-hotspot {
+    position: absolute;
+    z-index: 5;
+    transform: translate(-50%, -50%);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 38px;
+    height: 38px;
+    background: #2563eb;
+    color: #ffffff;
+    border: 2px solid #ffffff;
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 2px 8px #00000030;
+    touch-action: none;
+}
+
+.teacher-reader .audio-hotspot:hover {
+    background: #1d4ed8;
+}
+
+.teacher-reader .audio-is-playing {
+    background: #16a34a;
+}
+
+
+/* VIDEO HOTSPOT */
+
+.teacher-reader .video-hotspot {
+    position: absolute;
+    z-index: 5;
+    transform: translate(-50%, -50%);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: var(--video-size, 42px);
+    height: var(--video-size, 42px);
+    background: #dc2626;
+    color: #ffffff;
+    border: 2px solid #ffffff;
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 2px 8px #00000030;
+    touch-action: none;
+}
+
+.teacher-reader .video-hotspot:hover {
+    background: #b91c1c;
+}
+
+.teacher-reader .annotation-drawing .audio-hotspot,
+.teacher-reader .annotation-drawing .video-hotspot {
+    pointer-events: none;
+}
+
+
+/* LOADING */
+
+.tr-loading {
+    position: relative;
+    z-index: 3;
+    text-align: center;
+    padding: 45px 20px;
+}
+
+.teacher-reader #errorMessage {
+    position: relative;
+    z-index: 3;
+}
+
+
+/* PAGE NAVIGATION */
+
+.tr-navigation {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 24px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 0 0 12px 12px;
+    padding: 16px;
+}
+
+
+/* AUDIO PLAYER */
+
+.tr-audio-player {
+    margin-top: 15px;
+    padding: 16px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+
+/* VIDEO PLAYER */
+
+.tr-video-player {
+    background: #0f172a;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 12px;
+}
+
+.teacher-reader .book-video-player {
+    width: 100%;
+    max-height: 70vh;
+    object-fit: contain;
+}
+
+
+/* INFORMATION */
+
+.tr-information {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    margin-top: 16px;
+    border-radius: 8px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 13px;
+}
+
+
+/* FULLSCREEN */
+
+.teacher-reader:fullscreen {
+    background: #f8fafc;
+    padding: 16px;
+    overflow: auto;
+}
+
+.teacher-reader:fullscreen .reader-stage {
+    min-height: 65vh;
+}
+
+
+/* RESPONSIVE */
+
+@media (max-width: 768px) {
+
+    .tr-toolbar {
+        gap: 8px;
+    }
+
+    .tr-tool-group {
+        border-right: none;
+        padding-right: 0;
+    }
+
+    .tr-settings {
+        gap: 14px;
+    }
+
+    .teacher-reader .reader-stage {
+        min-height: 350px;
+        padding: 8px;
+    }
+
+    .tr-navigation {
+        gap: 12px;
+    }
+
+    .tr-header h3 {
+        font-size: 20px;
+    }
+
+}
+
+/* =====================================
+   RESPONSIVE READER - ALL RESOLUTIONS
+===================================== */
+
+body.teaching-body {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    margin: 0;
+    overflow: hidden;
+}
+
+.teaching-body .teacher-reader,
+.teaching-body #bookReader {
+    display: flex !important;
+    flex-direction: column;
+
+    width: 100%;
+    height: 100%;
+
+    max-width: none !important;
+    max-height: none !important;
+
+    min-height: 0;
+    min-width: 0;
+
+    margin: 0;
+    overflow: hidden;
+}
+
+.teaching-body .tr-workspace {
+    flex: 1;
+    position: relative;
+
+    min-width: 0;
+    min-height: 0;
+
+    overflow: hidden;
+}
+
+.teaching-body .tr-viewport {
+    position: absolute;
+    inset: 0;
+
+    max-width: none;
+    max-height: none;
+
+    scrollbar-width: none;
+}
+
+.teaching-body .tr-viewport::-webkit-scrollbar {
+    display: none;
+}
+
+.teaching-body .reader-stage {
+    max-width: none !important;
+    max-height: none !important;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 0 !important;
+}
+
+.teaching-body #bookContainer {
+    max-width: none !important;
+    max-height: none !important;
+
+    flex-shrink: 0;
+}
+
+.teaching-body .tr-toolbar,
+.teaching-body .tr-navigation {
+    flex-shrink: 0;
+}
+
+/* =====================================
+   FIX BOTTOM NAVIGATION
+===================================== */
+
+.teaching-body .tr-navigation {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: nowrap !important;
+
+    gap: 16px;
+
+    width: fit-content !important;
+    max-width: calc(100% - 24px);
+
+    margin: 10px auto 18px !important;
+    padding: 12px 18px;
+
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.05);
+
+    flex-shrink: 0;
+}
+
+/* Navigasi halaman dan zoom */
+
+.teaching-body .tr-page-controls,
+.teaching-body .tr-zoom-controls {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: nowrap !important;
+
+    gap: 12px;
+
+    width: auto !important;
+    flex-shrink: 0;
+}
+
+/* Informasi halaman */
+
+.teaching-body .tr-page-info {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 85px;
+    gap: 3px;
+
+    white-space: nowrap;
+    text-align: center;
+}
+
+.teaching-body #pageCounter {
+    font-size: 16px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.teaching-body #totalPages {
+    font-size: 11px;
+    color: #64748b;
+}
+
+/* Pembatas zoom */
+
+.teaching-body .tr-zoom-controls {
+    border-left: 1px solid #e2e8f0;
+    padding-left: 16px;
+}
+
+/* Tombol */
+
+.teaching-body .tr-navigation .btn {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+
+    width: auto !important;
+    flex-shrink: 0;
+
+    gap: 5px;
+    padding: 6px 10px;
+
+    font-size: 12px;
+    border-radius: 6px;
+
+    white-space: nowrap;
+}
+
+.teaching-body #zoomValue {
+    min-width: 45px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+/* =========================================
+   GLOBAL ANNOTATION LAYER
+========================================= */
+
+.teaching-body .reader-stage {
+    position: relative;
+    isolation: isolate;
+}
+
+.teaching-body .reader-stage .stf__parent {
+    position: relative;
+    z-index: 1 !important;
+}
+
+.teaching-body #stageAnnotationCanvas {
+    position: absolute !important;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 100 !important;
+    background: transparent !important;
+}
+
+/* Sembunyikan canvas anotasi per halaman */
+.teaching-body .annotation-canvas:not(#stageAnnotationCanvas) {
+    display: none !important;
+}
+

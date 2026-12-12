@@ -73,6 +73,11 @@
 
                     </button>
 
+                    <button type="button" id="highlightTool" class="btn btn-outline-secondary btn-sm"
+                        title="Stabilo kuning transparan" aria-pressed="false">
+                        <i class="bi bi-highlighter"></i> Stabilo
+                    </button>
+
                     <button type="button" id="eraserTool" class="btn btn-outline-secondary btn-sm">
 
                         <i class="bi bi-eraser"></i>
@@ -82,6 +87,13 @@
 
                 </div>
 
+
+                <div class="tr-tool-group">
+                    <button type="button" id="teacherNotesTool" class="btn btn-outline-secondary btn-sm"
+                        aria-controls="teacherNotesPanel" aria-expanded="false" disabled>
+                        <i class="bi bi-sticky"></i> Notes
+                    </button>
+                </div>
 
                 {{-- UNDO / REDO --}}
 
@@ -235,8 +247,8 @@
 
                 {{-- LEFT NAVIGATION --}}
 
-                <button type="button" id="sidePrev" class="tr-side-arrow tr-side-prev" aria-label="Halaman sebelumnya"
-                    disabled>
+                <button type="button" id="sidePrev" class="tr-side-arrow tr-side-prev"
+                    aria-label="Halaman sebelumnya" disabled>
 
                     <i class="bi bi-chevron-left"></i>
 
@@ -411,6 +423,27 @@
 
             </div>
 
+
+            {{-- NOTES: per halaman, khusus pengajar --}}
+            <section id="teacherNotesPanel" class="tr-notes-panel" aria-labelledby="teacherNotesTitle" hidden>
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                    <h6 id="teacherNotesTitle" class="mb-0 fw-bold">
+                        <i class="bi bi-sticky me-1"></i> Catatan Pengajar
+                    </h6>
+                    <button type="button" id="teacherNotesClose" class="btn-close"
+                        aria-label="Tutup catatan"></button>
+                </div>
+                <label for="teacherNotesPage" class="form-label small mb-1">Halaman</label>
+                <select id="teacherNotesPage" class="form-select form-select-sm mb-2"></select>
+                <label for="teacherNotesText" class="visually-hidden">Isi catatan</label>
+                <textarea id="teacherNotesText" class="form-control form-control-sm" rows="5" maxlength="4000"
+                    placeholder="Tulis catatan kecil di sini..."></textarea>
+                <div class="d-flex align-items-center justify-content-between gap-2 mt-2">
+                    <small id="teacherNotesStatus" role="status" class="text-muted">Tersimpan di browser
+                        ini.</small>
+                    <button type="button" id="teacherNotesSave" class="btn btn-dark btn-sm">Simpan</button>
+                </div>
+            </section>
 
             {{-- ==============================
                  AUDIO PLAYER

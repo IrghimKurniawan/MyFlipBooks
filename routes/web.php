@@ -33,6 +33,7 @@ use App\Http\Controllers\TeachingScheduleController;
 use App\Http\Controllers\MinigameController;
 use App\Http\Controllers\MatchUpController;
 use App\Http\Controllers\UnjumbleController;
+use App\Http\Controllers\HomeworkController;
 
 
 
@@ -68,7 +69,85 @@ Route::middleware('guest')->group(function () {
 */
 
 Route::middleware(['auth', 'active'])->group(function () {
+    /*
+|--------------------------------------------------------------------------
+| HOMEWORK / PENGUMPULAN TUGAS
+|--------------------------------------------------------------------------
+| MURID & PENGAJAR
+|--------------------------------------------------------------------------
+*/
 
+    Route::prefix('homework')
+        ->name('homework.')
+        ->group(function () {
+
+            // ================================
+            // ROLE MURID
+            // ================================
+    
+            Route::middleware('role:murid')
+                ->group(function () {
+
+                    // Halaman tugas saya
+                    Route::get('/student', [
+                        HomeworkController::class,
+                        'studentIndex'
+                    ])->name('student.index');
+
+
+                    // Upload tugas
+                    Route::post('/student', [
+                        HomeworkController::class,
+                        'store'
+                    ])->name('student.store');
+
+                });
+
+
+            // ================================
+            // ROLE PENGAJAR
+            // ================================
+    
+            Route::middleware('role:pengajar')
+                ->group(function () {
+
+                    // Daftar tugas murid
+                    Route::get('/teacher', [
+                        HomeworkController::class,
+                        'teacherIndex'
+                    ])->name('teacher.index');
+
+
+                    // Detail pemeriksaan
+                    Route::get('/teacher/{submission}', [
+                        HomeworkController::class,
+                        'show'
+                    ])->whereNumber('submission')
+                        ->name('teacher.show');
+
+
+                    // Simpan pemeriksaan
+                    Route::patch('/teacher/{submission}', [
+                        HomeworkController::class,
+                        'review'
+                    ])->whereNumber('submission')
+                        ->name('teacher.review');
+
+                });
+
+
+            // ================================
+            // DOWNLOAD FILE TUGAS
+            // ================================
+    
+            Route::get('/{submission}/download', [
+                HomeworkController::class,
+                'download'
+            ])->middleware('role:murid,pengajar')
+                ->whereNumber('submission')
+                ->name('download');
+
+        });
 
     /*
     |--------------------------------------------------------------------------
@@ -527,153 +606,153 @@ Route::middleware(['auth', 'active'])->group(function () {
             ])->name('thumbnail');
 
         });
-            /*
-        |--------------------------------------------------------------------------
-        | MINI GAMES
-        |--------------------------------------------------------------------------
-        */
+    /*
+|--------------------------------------------------------------------------
+| MINI GAMES
+|--------------------------------------------------------------------------
+*/
 
-        Route::get('/minigames', [MinigameController::class, 'index'])
-            ->middleware('role:wrm,aa,pengajar,murid')
-            ->name('minigames.index');
+    Route::get('/minigames', [MinigameController::class, 'index'])
+        ->middleware('role:wrm,aa,pengajar,murid')
+        ->name('minigames.index');
 
-        /*
-        |--------------------------------------------------------------------------
-        | MINI GAMES - FLASHCARDS
-        |--------------------------------------------------------------------------
-        | Semua role bisa main; WRM, AA, Pengajar bisa kelola deck
-        |--------------------------------------------------------------------------
-        */
+    /*
+    |--------------------------------------------------------------------------
+    | MINI GAMES - FLASHCARDS
+    |--------------------------------------------------------------------------
+    | Semua role bisa main; WRM, AA, Pengajar bisa kelola deck
+    |--------------------------------------------------------------------------
+    */
 
-        Route::prefix('minigames/flashcards')
-            ->name('minigames.flashcards.')
-            ->group(function () {
+    Route::prefix('minigames/flashcards')
+        ->name('minigames.flashcards.')
+        ->group(function () {
 
-                // Daftar Deck (Semua Role)
-                Route::get('/', [FlashcardController::class, 'index'])
-                    ->middleware('role:wrm,aa,pengajar,murid')
-                    ->name('index');
+            // Daftar Deck (Semua Role)
+            Route::get('/', [FlashcardController::class, 'index'])
+                ->middleware('role:wrm,aa,pengajar,murid')
+                ->name('index');
 
-                // Create & Store (WRM, AA, Pengajar)
-                Route::get('/create', [FlashcardController::class, 'create'])
-                    ->middleware('role:wrm,aa,pengajar')
-                    ->name('create');
+            // Create & Store (WRM, AA, Pengajar)
+            Route::get('/create', [FlashcardController::class, 'create'])
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('create');
 
-                Route::post('/', [FlashcardController::class, 'store'])
-                    ->middleware('role:wrm,aa,pengajar')
-                    ->name('store');
+            Route::post('/', [FlashcardController::class, 'store'])
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('store');
 
-                // Play Mode (Semua Role)
-                Route::get('/{deck}/play', [FlashcardController::class, 'play'])
-                    ->whereNumber('deck')
-                    ->middleware('role:wrm,aa,pengajar,murid')
-                    ->name('play');
+            // Play Mode (Semua Role)
+            Route::get('/{deck}/play', [FlashcardController::class, 'play'])
+                ->whereNumber('deck')
+                ->middleware('role:wrm,aa,pengajar,murid')
+                ->name('play');
 
-                // Edit, Update, Delete (WRM, AA, Pengajar)
-                Route::get('/{deck}/edit', [FlashcardController::class, 'edit'])
-                    ->whereNumber('deck')
-                    ->middleware('role:wrm,aa,pengajar')
-                    ->name('edit');
+            // Edit, Update, Delete (WRM, AA, Pengajar)
+            Route::get('/{deck}/edit', [FlashcardController::class, 'edit'])
+                ->whereNumber('deck')
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('edit');
 
-                Route::put('/{deck}', [FlashcardController::class, 'update'])
-                    ->whereNumber('deck')
-                    ->middleware('role:wrm,aa,pengajar')
-                    ->name('update');
+            Route::put('/{deck}', [FlashcardController::class, 'update'])
+                ->whereNumber('deck')
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('update');
 
-                Route::delete('/{deck}', [FlashcardController::class, 'destroy'])
-                    ->whereNumber('deck')
-                    ->middleware('role:wrm,aa,pengajar')
-                    ->name('destroy');
+            Route::delete('/{deck}', [FlashcardController::class, 'destroy'])
+                ->whereNumber('deck')
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('destroy');
 
-            });
+        });
 
-        /*
-        |--------------------------------------------------------------------------
-        | MINI GAMES - MATCH UP
-        |--------------------------------------------------------------------------
-        */
+    /*
+    |--------------------------------------------------------------------------
+    | MINI GAMES - MATCH UP
+    |--------------------------------------------------------------------------
+    */
 
-        Route::prefix('minigames/match-up')
-            ->name('minigames.match-up.')
-            ->group(function () {
+    Route::prefix('minigames/match-up')
+        ->name('minigames.match-up.')
+        ->group(function () {
 
-                Route::get('/', [MatchUpController::class, 'index'])
-                    ->middleware('role:wrm,aa,pengajar,murid')
-                    ->name('index');
+            Route::get('/', [MatchUpController::class, 'index'])
+                ->middleware('role:wrm,aa,pengajar,murid')
+                ->name('index');
 
-                Route::get('/create', [MatchUpController::class, 'create'])
-                    ->middleware('role:wrm,aa,pengajar')
-                    ->name('create');
+            Route::get('/create', [MatchUpController::class, 'create'])
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('create');
 
-                Route::post('/', [MatchUpController::class, 'store'])
-                    ->middleware('role:wrm,aa,pengajar')
-                    ->name('store');
+            Route::post('/', [MatchUpController::class, 'store'])
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('store');
 
-                Route::get('/{matchUpSet}/play', [MatchUpController::class, 'play'])
-                    ->whereNumber('matchUpSet')
-                    ->middleware('role:wrm,aa,pengajar,murid')
-                    ->name('play');
+            Route::get('/{matchUpSet}/play', [MatchUpController::class, 'play'])
+                ->whereNumber('matchUpSet')
+                ->middleware('role:wrm,aa,pengajar,murid')
+                ->name('play');
 
-                Route::get('/{matchUpSet}/edit', [MatchUpController::class, 'edit'])
-                    ->whereNumber('matchUpSet')
-                    ->middleware('role:wrm,aa,pengajar')
-                    ->name('edit');
+            Route::get('/{matchUpSet}/edit', [MatchUpController::class, 'edit'])
+                ->whereNumber('matchUpSet')
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('edit');
 
-                Route::put('/{matchUpSet}', [MatchUpController::class, 'update'])
-                    ->whereNumber('matchUpSet')
-                    ->middleware('role:wrm,aa,pengajar')
-                    ->name('update');
+            Route::put('/{matchUpSet}', [MatchUpController::class, 'update'])
+                ->whereNumber('matchUpSet')
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('update');
 
-                Route::delete('/{matchUpSet}', [MatchUpController::class, 'destroy'])
-                    ->whereNumber('matchUpSet')
-                    ->middleware('role:wrm,aa,pengajar')
-                    ->name('destroy');
+            Route::delete('/{matchUpSet}', [MatchUpController::class, 'destroy'])
+                ->whereNumber('matchUpSet')
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('destroy');
 
-            });
+        });
 
-        /*
-     |--------------------------------------------------------------------------
-     | MINI GAMES - UNJUMBLE
-     |--------------------------------------------------------------------------
-     */
+    /*
+ |--------------------------------------------------------------------------
+ | MINI GAMES - UNJUMBLE
+ |--------------------------------------------------------------------------
+ */
 
-     Route::prefix('minigames/unjumble')
-         ->name('minigames.unjumble.')
-         ->group(function () {
+    Route::prefix('minigames/unjumble')
+        ->name('minigames.unjumble.')
+        ->group(function () {
 
-             Route::get('/', [UnjumbleController::class, 'index'])
-                 ->middleware('role:wrm,aa,pengajar,murid')
-                 ->name('index');
+            Route::get('/', [UnjumbleController::class, 'index'])
+                ->middleware('role:wrm,aa,pengajar,murid')
+                ->name('index');
 
-             Route::get('/create', [UnjumbleController::class, 'create'])
-                 ->middleware('role:wrm,aa,pengajar')
-                 ->name('create');
+            Route::get('/create', [UnjumbleController::class, 'create'])
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('create');
 
-             Route::post('/', [UnjumbleController::class, 'store'])
-                 ->middleware('role:wrm,aa,pengajar')
-                 ->name('store');
+            Route::post('/', [UnjumbleController::class, 'store'])
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('store');
 
-             Route::get('/{unjumbleSet}/play', [UnjumbleController::class, 'play'])
-                 ->whereNumber('unjumbleSet')
-                 ->middleware('role:wrm,aa,pengajar,murid')
-                 ->name('play');
+            Route::get('/{unjumbleSet}/play', [UnjumbleController::class, 'play'])
+                ->whereNumber('unjumbleSet')
+                ->middleware('role:wrm,aa,pengajar,murid')
+                ->name('play');
 
-             Route::get('/{unjumbleSet}/edit', [UnjumbleController::class, 'edit'])
-                 ->whereNumber('unjumbleSet')
-                 ->middleware('role:wrm,aa,pengajar')
-                 ->name('edit');
+            Route::get('/{unjumbleSet}/edit', [UnjumbleController::class, 'edit'])
+                ->whereNumber('unjumbleSet')
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('edit');
 
-             Route::put('/{unjumbleSet}', [UnjumbleController::class, 'update'])
-                 ->whereNumber('unjumbleSet')
-                 ->middleware('role:wrm,aa,pengajar')
-                 ->name('update');
+            Route::put('/{unjumbleSet}', [UnjumbleController::class, 'update'])
+                ->whereNumber('unjumbleSet')
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('update');
 
-             Route::delete('/{unjumbleSet}', [UnjumbleController::class, 'destroy'])
-                 ->whereNumber('unjumbleSet')
-                 ->middleware('role:wrm,aa,pengajar')
-                 ->name('destroy');
+            Route::delete('/{unjumbleSet}', [UnjumbleController::class, 'destroy'])
+                ->whereNumber('unjumbleSet')
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('destroy');
 
-         });
+        });
 
 
     /*
