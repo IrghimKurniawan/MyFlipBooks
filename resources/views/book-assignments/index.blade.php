@@ -31,6 +31,8 @@
         ->pluck('display_language')
         ->unique()
         ->values();
+
+    $assignedLangsMap = $recipientAssignedLanguagesMap ?? [];
 @endphp
 
 @section('content')
@@ -64,12 +66,6 @@
         justify-content: center;
         font-size: 1.1rem;
         margin-bottom: 12px;
-    }
-    .ab2-book-preview {
-        background: #F8FAFC;
-        border: 1px solid #E2E8F0;
-        border-radius: 0.75rem;
-        padding: 10px 12px;
     }
     .ab2-mini-cover {
         width: 38px;
@@ -250,58 +246,22 @@
                     <form action="{{ route('book-assignments.store', [], false) }}" method="POST" id="assignmentCreateForm">
                         @csrf
 
-                        {{-- 1. Pilih Buku --}}
+                        <div id="selectedBookIdsInputs">
+                            @foreach ($oldBookIds as $oldBookId)
+                                <input type="hidden" name="book_ids[]" value="{{ $oldBookId }}">
+                            @endforeach
+                        </div>
+
+                        {{-- 1. Pilih Penerima --}}
                         <div class="mb-3">
                             <div class="d-flex align-items-center justify-content-between mb-1">
-                                <label class="form-label small fw-semibold text-dark mb-0" for="book_id">
-                                    Pilih Buku <span class="text-danger">*</span>
+                                <label class="form-label small fw-semibold text-dark mb-0">
+                                    Pilih Penerima <span class="text-danger">*</span>
                                 </label>
                                 <span class="badge bg-primary-subtle text-primary" id="selectedBooksCountBadge">
                                     {{ count($oldBookIds) }} buku dipilih
                                 </span>
                             </div>
-
-                            <select class="form-select rounded-3 bg-light border" name="book_id" id="book_id">
-                                <option value="">-- Pilih dari List Buku atau dropdown --</option>
-                                @foreach ($books as $book)
-                                    @php
-                                        $bookBadgeLabel = (string) ($book->display_language ?? $book->folder_name ?? $book->language ?? '');
-                                    @endphp
-                                    <option
-                                        value="{{ $book->id }}"
-                                        data-title="{{ $book->title }}"
-                                        data-desc="{{ $book->description ?? 'Tidak ada deskripsi untuk flipbook ini.' }}"
-                                        data-folder-id="{{ $book->folder_id ?? '' }}"
-                                        data-language="{{ $bookBadgeLabel }}"
-                                        @selected(in_array((string) $book->id, $oldBookIds, true))
-                                    >
-                                        {{ $book->title }}{{ $bookBadgeLabel !== '' ? ' (' . $bookBadgeLabel . ')' : '' }}
-                                    </option>
-                                @endforeach
-                            </select>
-
-                            <div id="selectedBookIdsInputs">
-                                @foreach ($oldBookIds as $oldBookId)
-                                    <input type="hidden" name="book_ids[]" value="{{ $oldBookId }}">
-                                @endforeach
-                            </div>
-
-                            <div id="selectedBooksPills" class="d-flex flex-wrap gap-1 mt-2"></div>
-
-                            <div id="selectedBookCard" class="ab2-book-preview d-flex align-items-center gap-3 mt-2 d-none">
-                                <div class="ab2-mini-cover">PDF</div>
-                                <div class="min-w-0 flex-grow-1">
-                                    <div id="selectedBookTitle" class="fw-bold text-dark small text-truncate"></div>
-                                    <div id="selectedBookDesc" class="text-muted text-truncate" style="font-size: 0.74rem;"></div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {{-- 2. Pilih Penerima --}}
-                        <div class="mb-3">
-                            <label class="form-label small fw-semibold text-dark mb-1">
-                                Pilih Penerima <span class="text-danger">*</span>
-                            </label>
 
                             <div class="position-relative mb-2">
                                 <i class="bi bi-search text-muted position-absolute top-50 start-0 translate-middle-y ms-3 small"></i>
@@ -326,12 +286,15 @@
                                         @foreach ($members as $member)
                                             @php
                                                 $memberLang = (string) ($member->language ?? '');
+                                                $assignedLangs = $assignedLangsMap[$member->id] ?? [];
+                                                $assignedLangsStr = implode('|', $assignedLangs);
                                             @endphp
                                             <label
                                                 class="ab2-recipient-row recipient-item"
                                                 for="recipient-{{ $member->id }}"
-                                                data-search="{{ strtolower($member->name . ' ' . $roleLabel . ' ' . $memberLang) }}"
+                                                data-search="{{ strtolower($member->name . ' ' . $roleLabel . ' ' . $memberLang . ' ' . $assignedLangsStr) }}"
                                                 data-language="{{ $memberLang }}"
+                                                data-assigned-languages="{{ $assignedLangsStr }}"
                                             >
                                                 <span class="d-flex align-items-center gap-2">
                                                     <input
@@ -369,7 +332,7 @@
                             </div>
                         </div>
 
-                        {{-- 3. Durasi Akses Buku (Preset Hari + Kalender) --}}
+                        {{-- 2. Durasi Akses Buku (Preset Hari + Kalender) --}}
                         <div class="mb-4">
                             <label for="expires_at" class="form-label small fw-semibold text-dark">
                                 Durasi Akses Buku <span class="text-danger">*</span>

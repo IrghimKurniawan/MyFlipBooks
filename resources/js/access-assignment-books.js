@@ -1,10 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
-    const bookSelect = document.getElementById('book_id');
-    const bookCard = document.getElementById('selectedBookCard');
-    const bookTitleEl = document.getElementById('selectedBookTitle');
-    const bookDescEl = document.getElementById('selectedBookDesc');
     const selectedBookIdsInputs = document.getElementById('selectedBookIdsInputs');
-    const selectedBooksPills = document.getElementById('selectedBooksPills');
     const selectedBooksCountBadge = document.getElementById('selectedBooksCountBadge');
 
     const catalogRows = Array.from(document.querySelectorAll('.catalog-book-row'));
@@ -93,6 +88,32 @@ document.addEventListener('DOMContentLoaded', () => {
         return partialMatch ? partialMatch.value : '';
     };
 
+    const filterRecipients = () => {
+        if (!recipientItems.length) return;
+        const kw = (recipientSearch?.value || '').trim().toLowerCase();
+        const selectedFilterLang = (catalogLangFilter?.value || '').trim();
+
+        recipientItems.forEach((item) => {
+            const matchKw = !kw || (item.dataset.search || '').includes(kw);
+
+            let matchFilterLang = true;
+            if (selectedFilterLang !== '') {
+                const assignedList = String(item.dataset.assignedLanguages || '')
+                    .split('|')
+                    .map((s) => s.trim())
+                    .filter((s) => s !== '');
+
+                const hasAssignedInLang = assignedList.some((lang) => matchFilterValueToLang(selectedFilterLang, lang));
+                const memberLang = (item.dataset.language || '').trim();
+                const hasProfileLang = memberLang !== '' && matchFilterValueToLang(selectedFilterLang, memberLang);
+
+                matchFilterLang = hasAssignedInLang || hasProfileLang;
+            }
+
+            item.style.display = matchKw && matchFilterLang ? 'flex' : 'none';
+        });
+    };
+
     const filterBookCatalog = () => {
         if (!catalogRows.length) return;
         const selectedOpt = catalogLangFilter?.options[catalogLangFilter.selectedIndex];
@@ -139,6 +160,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     checkedVisibleCount > 0 && checkedVisibleCount < visibleCbs.length;
             }
         }
+
+        filterRecipients();
     };
 
     const applyRecipientLanguageToBookFilter = (memberLang) => {
@@ -150,7 +173,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    if (bookSelect && catalogCheckboxes.length > 0) {
+    if (catalogCheckboxes.length > 0) {
         const selectedBookMap = new Map();
 
         catalogCheckboxes.forEach((cb) => {
@@ -164,36 +187,22 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
 
-        if (bookSelect.value) {
-            const opt = bookSelect.options[bookSelect.selectedIndex];
-            const idStr = String(bookSelect.value);
-            if (opt && idStr && !selectedBookMap.has(idStr)) {
-                selectedBookMap.set(idStr, {
-                    id: idStr,
-                    title: opt.dataset.title || opt.textContent.trim(),
-                    folderId: opt.dataset.folderId || '',
-                    language: opt.dataset.language || '',
-                });
-            }
+        if (selectedBookIdsInputs) {
+            selectedBookIdsInputs.querySelectorAll('input[name="book_ids[]"]').forEach((input) => {
+                const idStr = String(input.value || '');
+                if (idStr && !selectedBookMap.has(idStr)) {
+                    const matchedCb = catalogCheckboxes.find((cb) => String(cb.value) === idStr);
+                    selectedBookMap.set(idStr, {
+                        id: idStr,
+                        title: matchedCb?.dataset.bookTitle || `Buku #${idStr}`,
+                        folderId: matchedCb?.dataset.folderId || '',
+                        language: matchedCb?.dataset.bookLanguage || '',
+                    });
+                }
+            });
         }
 
-        const filterRecipientsBySelectedLanguages = () => {
-            const kw = (recipientSearch?.value || '').trim().toLowerCase();
-            const activeLangs = Array.from(selectedBookMap.values())
-                .map((item) => (item.language || '').trim())
-                .filter((lang) => lang !== '');
-
-            recipientItems.forEach((item) => {
-                const matchKw = !kw || (item.dataset.search || '').includes(kw);
-                const memberLang = (item.dataset.language || '').trim();
-                const matchLang = activeLangs.length === 0
-                    || !memberLang
-                    || activeLangs.some((bookLang) => matchFilterValueToLang(bookLang, memberLang));
-                item.style.display = matchKw && matchLang ? 'flex' : 'none';
-            });
-        };
-
-        const syncMultiBookUI = (focusId = '') => {
+        const syncMultiBookUI = () => {
             const ids = Array.from(selectedBookMap.keys());
 
             catalogCheckboxes.forEach((cb) => {
@@ -210,57 +219,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     .join('');
             }
 
-            const primaryId = focusId && selectedBookMap.has(String(focusId))
-                ? String(focusId)
-                : (ids[ids.length - 1] || '');
-
-            if (bookSelect.value !== primaryId) {
-                bookSelect.value = primaryId;
-            }
-
             if (selectedBooksCountBadge) {
                 selectedBooksCountBadge.textContent = `${ids.length} buku dipilih`;
             }
 
-            if (selectedBooksPills) {
-                selectedBooksPills.innerHTML = Array.from(selectedBookMap.values())
-                    .map((item) => {
-                        const langSuffix = item.language ? ` • ${item.language}` : '';
-                        return `
-                            <span class="ab2-pill">
-                                <span>${item.title}${langSuffix}</span>
-                                <button type="button" data-remove-book-id="${item.id}" title="Hapus pilihan">&times;</button>
-                            </span>
-                        `;
-                    })
-                    .join('');
-
-                selectedBooksPills.querySelectorAll('button[data-remove-book-id]').forEach((btn) => {
-                    btn.addEventListener('click', () => {
-                        const removeId = String(btn.dataset.removeBookId);
-                        selectedBookMap.delete(removeId);
-                        syncMultiBookUI();
-                    });
-                });
-            }
-
-            const opt = primaryId
-                ? Array.from(bookSelect.options).find((o) => String(o.value) === primaryId)
-                : null;
-
-            if (opt && opt.value) {
-                if (bookTitleEl) bookTitleEl.textContent = opt.dataset.title || opt.textContent.trim();
-                if (bookDescEl) {
-                    const extraCount = ids.length > 1 ? ` (+${ids.length - 1} buku lain dipilih)` : '';
-                    bookDescEl.textContent = (opt.dataset.desc || '') + extraCount;
-                }
-                bookCard?.classList.remove('d-none');
-            } else {
-                bookCard?.classList.add('d-none');
-            }
-
             filterBookCatalog();
-            filterRecipientsBySelectedLanguages();
         };
 
         catalogCheckboxes.forEach((cb) => {
@@ -273,11 +236,10 @@ document.addEventListener('DOMContentLoaded', () => {
                         folderId: cb.dataset.folderId || '',
                         language: cb.dataset.bookLanguage || '',
                     });
-                    syncMultiBookUI(idStr);
                 } else {
                     selectedBookMap.delete(idStr);
-                    syncMultiBookUI();
                 }
+                syncMultiBookUI();
             });
         });
 
@@ -307,22 +269,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 catalogLangFilter.value = '';
             }
             syncMultiBookUI();
-        });
-
-        bookSelect.addEventListener('change', () => {
-            const val = String(bookSelect.value || '');
-            if (val) {
-                const opt = bookSelect.options[bookSelect.selectedIndex];
-                selectedBookMap.set(val, {
-                    id: val,
-                    title: opt?.dataset.title || opt?.textContent.trim() || '',
-                    folderId: opt?.dataset.folderId || '',
-                    language: opt?.dataset.language || '',
-                });
-                syncMultiBookUI(val);
-            } else {
-                syncMultiBookUI();
-            }
         });
 
         catalogLangFilter?.addEventListener('change', filterBookCatalog);
@@ -378,13 +324,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    recipientSearch?.addEventListener('input', () => {
-        const kw = recipientSearch.value.trim().toLowerCase();
-        recipientItems.forEach((item) => {
-            const match = !kw || (item.dataset.search || '').includes(kw);
-            item.style.display = match ? 'flex' : 'none';
-        });
-    });
+    recipientSearch?.addEventListener('input', filterRecipients);
 
     const expiresInput = document.getElementById('expires_at');
     const daysCountEl = document.getElementById('duration-days-count');

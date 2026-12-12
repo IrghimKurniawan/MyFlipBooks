@@ -77,6 +77,37 @@ class BookAssignmentController extends Controller
                 return $book;
             });
 
+        $bookLangLookup = $books->mapWithKeys(function ($book) {
+            $labels = collect([
+                $book->folder_name ?? '',
+                $book->language ?? '',
+                $book->display_language ?? '',
+            ])->map(fn ($v) => trim((string) $v))->filter()->unique()->values()->all();
+
+            return [(int) $book->id => $labels];
+        });
+
+        $activeAssignmentRows = DB::table('book_assignments')
+            ->where(function ($q) {
+                $q->whereNull('expires_at')
+                    ->orWhere('expires_at', '>', now());
+            })
+            ->select('recipient_id', 'book_id')
+            ->get();
+
+        $recipientAssignedLanguagesMap = [];
+        foreach ($activeAssignmentRows as $row) {
+            $rId = (int) $row->recipient_id;
+            $bId = (int) $row->book_id;
+            $labels = $bookLangLookup->get($bId, []);
+            if (!empty($labels)) {
+                $recipientAssignedLanguagesMap[$rId] = array_values(array_unique(array_merge(
+                    $recipientAssignedLanguagesMap[$rId] ?? [],
+                    $labels
+                )));
+            }
+        }
+
         $recipientColumns = Schema::hasColumn('users', 'language')
             ? ['id', 'name', 'role', 'language']
             : ['id', 'name', 'role'];
@@ -130,7 +161,8 @@ class BookAssignmentController extends Controller
             'recipients',
             'assignments',
             'admin',
-            'folderOptions'
+            'folderOptions',
+            'recipientAssignedLanguagesMap'
         ));
     }
 
