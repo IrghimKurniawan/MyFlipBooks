@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const catalogNoMatchRow = document.getElementById('catalogNoMatchRow');
 
     const recipientSearch = document.getElementById('recipientSearchInput');
+    const recipientGroups = Array.from(document.querySelectorAll('.recipient-group'));
     const recipientItems = Array.from(document.querySelectorAll('.recipient-item'));
     const checkboxes = Array.from(document.querySelectorAll('.recipient-checkbox'));
     const pillsContainer = document.getElementById('selectedPillsContainer');
@@ -88,6 +89,14 @@ document.addEventListener('DOMContentLoaded', () => {
         return partialMatch ? partialMatch.value : '';
     };
 
+    const syncRecipientGroupVisibility = () => {
+        recipientGroups.forEach((group) => {
+            const itemsInGroup = Array.from(group.querySelectorAll('.recipient-item'));
+            const hasVisibleItem = itemsInGroup.some((item) => item.style.display !== 'none');
+            group.style.display = hasVisibleItem ? '' : 'none';
+        });
+    };
+
     const filterRecipients = () => {
         if (!recipientItems.length) return;
         const kw = (recipientSearch?.value || '').trim().toLowerCase();
@@ -98,20 +107,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
             let matchFilterLang = true;
             if (selectedFilterLang !== '') {
-                const assignedList = String(item.dataset.assignedLanguages || '')
-                    .split('|')
-                    .map((s) => s.trim())
-                    .filter((s) => s !== '');
-
-                const hasAssignedInLang = assignedList.some((lang) => matchFilterValueToLang(selectedFilterLang, lang));
                 const memberLang = (item.dataset.language || '').trim();
-                const hasProfileLang = memberLang !== '' && matchFilterValueToLang(selectedFilterLang, memberLang);
-
-                matchFilterLang = hasAssignedInLang || hasProfileLang;
+                if (memberLang !== '') {
+                    matchFilterLang = matchFilterValueToLang(selectedFilterLang, memberLang);
+                } else {
+                    const assignedList = String(item.dataset.assignedLanguages || '')
+                        .split('|')
+                        .map((s) => s.trim())
+                        .filter((s) => s !== '');
+                    matchFilterLang = assignedList.some((lang) => matchFilterValueToLang(selectedFilterLang, lang));
+                }
             }
 
             item.style.display = matchKw && matchFilterLang ? 'flex' : 'none';
         });
+
+        syncRecipientGroupVisibility();
     };
 
     const filterBookCatalog = () => {
