@@ -14,6 +14,23 @@
 
         $isSelf = $isEdit && (int) auth()->id() === (int) $account->id;
 
+        $languages = [
+            'Jerman',
+            'Korea',
+            'Spanyol',
+            'Indonesia/BIPA',
+            'Rusia',
+            'Mandarin',
+            'Arab',
+            'Prancis',
+            'Italia',
+            'Belanda',
+            'Inggris',
+            'Jepang',
+        ];
+
+        $selectedRole = old('role', $account?->role ?? 'murid');
+
     @endphp
 
 
@@ -125,7 +142,7 @@
             'pengajar' => 'Pengajar',
             'murid' => 'Murid / Peserta',
         ] as $value => $label)
-                            <option value="{{ $value }}" @selected(old('role', $account?->role ?? 'murid') === $value)>
+                            <option value="{{ $value }}" @selected($selectedRole === $value)>
 
                                 {{ $label }}
 
@@ -137,6 +154,40 @@
                 @endif
 
             </div>
+
+
+            {{-- BAHASA --}}
+
+            <div class="user-form-group" id="languageGroup">
+
+                <label for="language">
+
+                    Bahasa
+
+                </label>
+
+                <select name="language" id="language" class="user-input">
+
+                    <option value="">-- Pilih Bahasa --</option>
+
+                    @foreach ($languages as $lang)
+                        <option value="{{ $lang }}" @selected(old('language', $account?->language) === $lang)>
+
+                            {{ $lang }}
+
+                        </option>
+                    @endforeach
+
+                </select>
+
+                <small id="languageHint">
+
+                    Wajib diisi untuk Pengajar dan Murid (opsional untuk WRM / Staff AA).
+
+                </small>
+
+            </div>
+
 
             @if ($isEdit && !$isSelf)
 
@@ -439,10 +490,31 @@
 
 
             // ==========================
-            // ACCESS CALENDAR
+            // ROLE & LANGUAGE REQUIRED
             // ==========================
 
             const role = document.getElementById('role');
+            const languageSelect = document.getElementById('language');
+            const languageHint = document.getElementById('languageHint');
+
+            function syncLanguageRequirement() {
+                if (!languageSelect) return;
+                const currentRole = role ? role.value : @json($selectedRole);
+                const needsLanguage = currentRole === 'pengajar' || currentRole === 'murid';
+                languageSelect.required = needsLanguage;
+                if (languageHint) {
+                    languageHint.textContent = needsLanguage
+                        ? 'Wajib diisi untuk Pengajar dan Murid.'
+                        : 'Opsional untuk WRM / Staff AA.';
+                }
+            }
+
+            syncLanguageRequirement();
+
+
+            // ==========================
+            // ACCESS CALENDAR
+            // ==========================
 
             const action = document.getElementById('access_action');
 
@@ -459,7 +531,6 @@
 
 
             if (
-                !role ||
                 !action ||
                 !expiry ||
                 !durationGroup ||
@@ -469,8 +540,6 @@
                 return;
             }
 
-
-            // Format tanggal
 
             function formatDate(value) {
 
@@ -490,8 +559,6 @@
 
             }
 
-
-            // Preview masa akses
 
             function updatePreview() {
 
@@ -527,13 +594,13 @@
             }
 
 
-            // Tampilkan kalender ketika memberikan akses
-
             function updateVisibility() {
+
+                const currentRole = role ? role.value : @json($selectedRole);
 
                 const showCalendar =
                     action.value === 'grant' &&
-                    role.value !== 'wrm';
+                    currentRole !== 'wrm';
 
                 durationGroup.style.display =
                     showCalendar ? 'block' : 'none';
@@ -555,7 +622,12 @@
 
             expiry.addEventListener('input', updatePreview);
 
-            role.addEventListener('change', updateVisibility);
+            if (role) {
+                role.addEventListener('change', function() {
+                    syncLanguageRequirement();
+                    updateVisibility();
+                });
+            }
 
             action.addEventListener('change', updateVisibility);
 

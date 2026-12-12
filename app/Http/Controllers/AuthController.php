@@ -21,16 +21,33 @@ class AuthController extends Controller
 
     public function register(Request $request)
     {
+        $allowedLanguages = [
+            'Jerman',
+            'Korea',
+            'Spanyol',
+            'Indonesia/BIPA',
+            'Rusia',
+            'Mandarin',
+            'Arab',
+            'Prancis',
+            'Italia',
+            'Belanda',
+            'Inggris',
+            'Jepang',
+        ];
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:users,email',
+            'language' => ['required', 'string', 'in:'.implode(',', $allowedLanguages)],
             'password' => 'required|string|min:8|confirmed',
         ]);
 
-        $user = new User();
+        $user = new User;
 
         $user->name = $validated['name'];
         $user->email = $validated['email'];
+        $user->language = $validated['language'];
 
         $user->password = Hash::make(
             $validated['password']
@@ -52,7 +69,6 @@ class AuthController extends Controller
             );
     }
 
-
     public function login(Request $request)
     {
         $credentials = $request->validate([
@@ -61,7 +77,7 @@ class AuthController extends Controller
         ]);
 
         if (
-            !Auth::attempt(
+            ! Auth::attempt(
                 $credentials,
                 $request->boolean('remember')
             )
@@ -73,7 +89,7 @@ class AuthController extends Controller
 
         $user = Auth::user();
 
-        if (!$user->hasActiveAccess()) {
+        if (! $user->hasActiveAccess()) {
 
             $message = $user->accessStatus() === 'expired'
                 ? 'Masa akses akun telah habis. Hubungi WRM.'
@@ -95,7 +111,6 @@ class AuthController extends Controller
 
         return redirect()->route('dashboard');
     }
-
 
     public function logout(Request $request)
     {

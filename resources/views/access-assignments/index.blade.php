@@ -10,6 +10,39 @@
         $pageTitle = $isTeacher ? 'Assign Pengajar' : 'Assign Murid';
 
         $indexRoute = $isTeacher ? 'access-assignments.teachers' : 'access-assignments.students';
+
+        $languageOptions = $languages ?? [
+            'Jerman' => 'Jerman',
+            'Korea' => 'Korea',
+            'Spanyol' => 'Spanyol',
+            'Indonesia/BIPA' => 'Indonesia/BIPA',
+            'Rusia' => 'Rusia',
+            'Mandarin' => 'Mandarin',
+            'Arab' => 'Arab',
+            'Prancis' => 'Prancis',
+            'Italia' => 'Italia',
+            'Belanda' => 'Belanda',
+            'Inggris' => 'Inggris',
+            'Jepang' => 'Jepang',
+        ];
+
+        $resolveBookLanguage = function ($book) use ($languageOptions) {
+            $rawLang = $book->language ?? ($book->program_language ?? ($book->bahasa ?? null));
+
+            if (!$rawLang) {
+                return '';
+            }
+
+            if (array_key_exists($rawLang, $languageOptions)) {
+                return (string) $rawLang;
+            }
+
+            $matchedKey = array_search($rawLang, $languageOptions, true);
+            return $matchedKey !== false ? (string) $matchedKey : (string) $rawLang;
+        };
+
+        $selectedAccountLang = $selectedAccount?->language ?? '';
+        $defaultBookFilterLang = array_key_exists($selectedAccountLang, $languageOptions) ? $selectedAccountLang : '';
     @endphp
 
     <div class="container-fluid py-3">
@@ -111,7 +144,7 @@
                                         </small>
 
                                         <small class="text-muted">
-                                            {{ $languages[$account->language] ?? ($account->language ?? 'Belum ada bahasa') }}
+                                            {{ $languageOptions[$account->language] ?? ($account->language ?? 'Belum ada bahasa') }}
                                         </small>
 
                                     </div>
@@ -188,6 +221,10 @@
                                         {{ ucfirst($role) }}
                                     </span>
 
+                                    <span class="badge bg-info text-dark ms-1">
+                                        {{ $languageOptions[$selectedAccount->language] ?? ($selectedAccount->language ?? 'Belum ada bahasa') }}
+                                    </span>
+
                                 </div>
 
                                 @if ($selectedAccount->hasActiveAccess())
@@ -254,7 +291,7 @@
                                                 Pilih program bahasa
                                             </option>
 
-                                            @foreach ($languages as $code => $language)
+                                            @foreach ($languageOptions as $code => $language)
                                                 <option value="{{ $code }}" @selected(old('language', $selectedAccount->language) === $code)>
 
                                                     {{ $language }}
@@ -332,7 +369,7 @@
 
                                                             @if ($teacher->language)
                                                                 —
-                                                                {{ $languages[$teacher->language] ?? $teacher->language }}
+                                                                {{ $languageOptions[$teacher->language] ?? $teacher->language }}
                                                             @endif
 
                                                         </option>
@@ -389,20 +426,26 @@
 
                                     <div class="col-md-7">
 
-                                        <label class="form-label">
+                                        <label for="assignBookSelect" class="form-label">
                                             Pilih Buku
                                         </label>
 
-                                        <select name="book_id" class="form-select" required>
+                                        <select name="book_id" id="assignBookSelect" class="form-select" required>
 
                                             <option value="">
                                                 Pilih buku pembelajaran
                                             </option>
 
                                             @foreach ($books as $book)
-                                                <option value="{{ $book->id }}" @selected(old('book_id') == $book->id)>
+                                                @php
+                                                    $bookLangKey = $resolveBookLanguage($book);
+                                                    $bookLangLabel =
+                                                        $languageOptions[$bookLangKey] ?? ($bookLangKey ?: '-');
+                                                @endphp
+                                                <option value="{{ $book->id }}" data-language="{{ $bookLangKey }}"
+                                                    @selected((string) old('book_id') === (string) $book->id)>
 
-                                                    {{ $book->title }}
+                                                    {{ $book->title }} ({{ $bookLangLabel }})
 
                                                 </option>
                                             @endforeach
@@ -438,6 +481,153 @@
                                 </div>
 
                             </form>
+
+                        </div>
+
+                    </div>
+
+
+                    {{-- =====================================
+                        TABEL LIST BUKU (FILTER BAHASA & SELECT)
+                    ====================================== --}}
+
+                    <div class="card border-0 shadow-sm rounded-4 mb-4" id="assignableBooksPanel"
+                        data-account-language="{{ $selectedAccountLang }}">
+
+                        <div class="card-header bg-white p-4">
+
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+
+                                <div>
+
+                                    <h6 class="fw-bold mb-1">
+
+                                        <i class="bi bi-collection me-2"></i>
+                                        List Buku Pembelajaran
+
+                                    </h6>
+
+                                    <small class="text-muted">
+
+                                        Pilih buku dari tabel untuk mengisi form Assign Buku di atas.
+
+                                    </small>
+
+                                </div>
+
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+
+                                    <select id="bookLanguageFilter" class="form-select form-select-sm"
+                                        style="width: auto; min-width: 170px;">
+
+                                        <option value="">Semua Bahasa</option>
+
+                                        @foreach ($languageOptions as $code => $language)
+                                            <option value="{{ $code }}" @selected($defaultBookFilterLang === $code)>
+
+                                                {{ $language }}
+
+                                            </option>
+                                        @endforeach
+
+                                    </select>
+
+                                    <input type="search" id="bookTitleSearch" class="form-control form-control-sm"
+                                        placeholder="Cari judul buku..." style="width: auto; min-width: 180px;">
+
+                                    @if ($defaultBookFilterLang !== '')
+                                        <button type="button" id="resetBookLangToAccount"
+                                            class="btn btn-outline-secondary btn-sm">
+                                            Sesuai Akun
+                                            ({{ $languageOptions[$defaultBookFilterLang] ?? $defaultBookFilterLang }})
+                                        </button>
+                                    @endif
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                        <div class="table-responsive">
+
+                            <table class="table table-hover align-middle mb-0" id="assignableBooksTable">
+
+                                <thead class="table-light">
+
+                                    <tr>
+                                        <th style="width: 64px;">Pilih</th>
+                                        <th>Judul Buku</th>
+                                        <th>Bahasa</th>
+                                        <th class="text-end">Aksi</th>
+                                    </tr>
+
+                                </thead>
+
+                                <tbody>
+
+                                    @forelse ($books as $book)
+                                        @php
+                                            $bookLangKey = $resolveBookLanguage($book);
+                                            $bookLangLabel = $languageOptions[$bookLangKey] ?? ($bookLangKey ?: '-');
+                                        @endphp
+
+                                        <tr class="assignable-book-row" data-book-id="{{ $book->id }}"
+                                            data-language="{{ $bookLangKey }}"
+                                            data-title="{{ mb_strtolower($book->title) }}">
+
+                                            <td>
+
+                                                <input type="radio" name="selected_book_row"
+                                                    class="form-check-input book-row-radio" value="{{ $book->id }}"
+                                                    aria-label="Pilih {{ $book->title }}">
+
+                                            </td>
+
+                                            <td class="fw-semibold">
+                                                {{ $book->title }}
+                                            </td>
+
+                                            <td>
+                                                <span class="badge bg-light text-dark border">
+                                                    {{ $bookLangLabel }}
+                                                </span>
+                                            </td>
+
+                                            <td class="text-end">
+
+                                                <button type="button"
+                                                    class="btn btn-outline-primary btn-sm select-book-btn"
+                                                    data-book-id="{{ $book->id }}">
+                                                    Pilih Buku
+                                                </button>
+
+                                            </td>
+
+                                        </tr>
+
+                                    @empty
+
+                                        <tr>
+
+                                            <td colspan="4" class="text-center text-muted py-4">
+                                                Belum ada data buku.
+                                            </td>
+
+                                        </tr>
+                                    @endforelse
+
+                                    <tr id="noFilteredBooksRow" style="display: none;">
+
+                                        <td colspan="4" class="text-center text-muted py-4">
+                                            Tidak ada buku yang cocok dengan filter bahasa/pencarian.
+                                        </td>
+
+                                    </tr>
+
+                                </tbody>
+
+                            </table>
 
                         </div>
 
@@ -619,7 +809,7 @@
 
                                             <td>
 
-                                                {{ $languages[$related->language] ?? ($related->language ?? '-') }}
+                                                {{ $languageOptions[$related->language] ?? ($related->language ?? '-') }}
 
                                             </td>
 
@@ -716,3 +906,7 @@
     </div>
 
 @endsection
+
+@push('scripts')
+    @vite('resources/js/access-assignment-books.js')
+@endpush
