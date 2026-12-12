@@ -87,6 +87,7 @@ function initFlashcardPlayer() {
         setFlipped(false);
 
         frontMain.textContent = card.front_main || '';
+        
 
         if (card.front_sub) {
             frontSub.textContent = card.front_sub;

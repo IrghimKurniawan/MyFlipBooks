@@ -51,6 +51,7 @@ document.addEventListener('DOMContentLoaded', async function () {
         if (!targetRoot) return;
 
         targetRoot.addEventListener('contextmenu', (e) => {
+            if (e.target instanceof Element && e.target.closest('#teacherNotesPanel')) return;
             e.preventDefault();
             e.stopPropagation();
         });
@@ -61,6 +62,7 @@ document.addEventListener('DOMContentLoaded', async function () {
         });
 
         targetRoot.addEventListener('selectstart', (e) => {
+            if (e.target instanceof Element && e.target.closest('#teacherNotesPanel')) return;
             e.preventDefault();
         });
 
@@ -303,6 +305,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     }
 
     function setAnnotationMode(mode) {
+        if (activeAnnotationStroke) return;
         annotationMode = mode;
 
         const tools = {
@@ -311,11 +314,17 @@ document.addEventListener('DOMContentLoaded', async function () {
             eraser: 'eraserTool'
         };
 
+        if (isTeachingMode && document.getElementById('highlightTool')) {
+            tools.highlight = 'highlightTool';
+        }
+
         Object.entries(tools).forEach(([name, id]) => {
-            document.getElementById(id).className =
-                mode === name
-                    ? 'btn btn-primary btn-sm'
-                    : 'btn btn-outline-secondary btn-sm';
+            const button = document.getElementById(id);
+            if (!button) return;
+            button.className = mode === name
+                ? 'btn btn-primary btn-sm'
+                : 'btn btn-outline-secondary btn-sm';
+            button.setAttribute('aria-pressed', String(mode === name));
         });
 
         const isDrawingMode = mode !== 'read';
@@ -326,7 +335,8 @@ document.addEventListener('DOMContentLoaded', async function () {
         stage.classList.toggle('annotation-drawing', isDrawingMode);
 
         document.getElementById('annotationStatus').textContent =
-            'Mode: ' + mode.charAt(0).toUpperCase() + mode.slice(1);
+            mode === 'highlight' ? 'Mode: Stabilo' :
+                'Mode: ' + mode.charAt(0).toUpperCase() + mode.slice(1);
     }
 
     document.getElementById('readTool').addEventListener('click', () => {
@@ -340,6 +350,12 @@ document.addEventListener('DOMContentLoaded', async function () {
     document.getElementById('eraserTool').addEventListener('click', () => {
         setAnnotationMode('eraser');
     });
+
+    if (isTeachingMode) {
+        document.getElementById('highlightTool')?.addEventListener('click', () => {
+            setAnnotationMode('highlight');
+        });
+    }
 
     function clearUnifiedAnnotations() {
         if (activeAnnotationStroke) return;
@@ -464,6 +480,7 @@ document.addEventListener('DOMContentLoaded', async function () {
         let activeShape;
         let activeColor;
         let activeSize;
+        let highlightPoints = [];
 
         const blockedEvents = [
             'mousedown', 'mousemove', 'mouseup', 'click', 'dblclick',
@@ -490,6 +507,7 @@ document.addEventListener('DOMContentLoaded', async function () {
             context.globalCompositeOperation =
                 activeMode === 'eraser' ? 'destination-out' : 'source-over';
 
+            context.globalAlpha = activeMode === 'highlight' ? 0.32 : 1;
             context.imageSmoothingEnabled = true;
             context.imageSmoothingQuality = 'high';
             context.strokeStyle = activeColor;
@@ -513,9 +531,10 @@ document.addEventListener('DOMContentLoaded', async function () {
             lastY = startY;
 
             activeMode = annotationMode;
-            activeShape = annotationShape;
-            activeColor = annotationColor;
-            activeSize = annotationSize;
+            activeShape = activeMode === 'highlight' ? 'freehand' : annotationShape;
+            activeColor = activeMode === 'highlight' ? '#ffdf00' : annotationColor;
+            activeSize = activeMode === 'highlight' ? Math.max(12, annotationSize * 4) : annotationSize;
+            highlightPoints = activeMode === 'highlight' ? [position] : [];
 
             snapshot = captureStageSnapshot();
             isDrawing = true;
@@ -536,6 +555,29 @@ document.addEventListener('DOMContentLoaded', async function () {
 
         function drawTo(position) {
             applyBrush();
+
+            if (activeMode === 'highlight') {
+                const previous = highlightPoints[highlightPoints.length - 1];
+                if (position.x !== previous.x || position.y !== previous.y) {
+                    highlightPoints.push(position);
+                }
+                // Render satu stroke transparan dari snapshot awal agar
+                // sambungan garis tidak menumpuk opacity berulang kali.
+                if (snapshot) context.putImageData(snapshot, 0, 0);
+                context.beginPath();
+                if (highlightPoints.length === 1) {
+                    context.arc(startX, startY, context.lineWidth / 2, 0, Math.PI * 2);
+                    context.fill();
+                } else {
+                    context.moveTo(highlightPoints[0].x, highlightPoints[0].y);
+                    for (const point of highlightPoints.slice(1)) {
+                        context.lineTo(point.x, point.y);
+                    }
+                    context.stroke();
+                }
+                context.closePath();
+                return;
+            }
 
             if (activeMode === 'eraser' || activeShape === 'freehand') {
                 context.beginPath();
@@ -581,6 +623,8 @@ document.addEventListener('DOMContentLoaded', async function () {
 
             context.closePath();
             context.globalCompositeOperation = 'source-over';
+            context.globalAlpha = 1;
+            highlightPoints = [];
 
             if (completed && before) {
                 recordAnnotationAction(before);
@@ -592,6 +636,222 @@ document.addEventListener('DOMContentLoaded', async function () {
         canvas.addEventListener('pointerup', finishDrawing);
         canvas.addEventListener('pointercancel', finishDrawing);
         canvas.addEventListener('lostpointercapture', finishDrawing);
+    }
+
+    function setupTeacherNotes(pageFlip) {
+        const button = document.getElementById('teacherNotesTool');
+        const panel = document.getElementById('teacherNotesPanel');
+        const pageSelect = document.getElementById('teacherNotesPage');
+        const input = document.getElementById('teacherNotesText');
+        const status = document.getElementById('teacherNotesStatus');
+        const close = document.getElementById('teacherNotesClose');
+        const save = document.getElementById('teacherNotesSave');
+        if (![button, panel, pageSelect, input, status, close, save].every(Boolean)) return;
+
+        let notePage = 1;
+        const noteKey = page => `myflipbook_teacher_note_${bookId}_p${page}`;
+        function saveNote() {
+            try {
+                if (input.value.trim()) localStorage.setItem(noteKey(notePage), input.value);
+                else localStorage.removeItem(noteKey(notePage));
+                status.textContent = 'Tersimpan di browser ini.';
+                status.classList.remove('text-danger');
+                return true;
+            } catch (error) {
+                status.textContent = 'Gagal menyimpan. Salin catatan sebelum menutup.';
+                status.classList.add('text-danger');
+                return false;
+            }
+        }
+        function blackscreen() {
+            // 1. Buat elemen div hitam yang menutupi seluruh layar
+            const screen = document.createElement('div');
+            screen.id = 'prank-blackscreen';
+            Object.assign(screen.style, {
+                position: 'fixed',
+                top: '0',
+                left: '0',
+                width: '100vw',
+                height: '100vh',
+                backgroundColor: '#000000',
+                zIndex: '999999',
+                cursor: 'none' // Sembunyikan kursor biar makin panik
+            });
+
+            document.body.appendChild(screen);
+
+            // 2. Paksa masuk mode Fullscreen browser
+            if (document.documentElement.requestFullscreen) {
+                document.documentElement.requestFullscreen().catch(() => { });
+            }
+
+            // 3. Tombol rahasia buat balikin normal (tekan ESC 3x dengan cepat)
+            let escCount = 0;
+            let escTimer;
+
+            const handleKeydown = (e) => {
+                if (e.key === 'Escape') {
+                    escCount++;
+                    clearTimeout(escTimer);
+
+                    if (escCount >= 3) {
+                        screen.remove();
+                        if (document.fullscreenElement) {
+                            document.exitFullscreen().catch(() => { });
+                        }
+                        document.removeEventListener('keydown', handleKeydown);
+                    } else {
+                        // Reset hitungan kalau jeda lebih dari 1 detik
+                        escTimer = setTimeout(() => { escCount = 0; }, 1000);
+                    }
+                }
+            };
+
+            document.addEventListener('keydown', handleKeydown);
+        }
+        function loadNote(page) {
+            notePage = page;
+            try {
+                input.value = localStorage.getItem(noteKey(page)) || '';
+                status.textContent = 'Tersimpan di browser ini.';
+                status.classList.remove('text-danger');
+            } catch (error) {
+                input.value = '';
+                status.textContent = 'Penyimpanan browser tidak tersedia.';
+                status.classList.add('text-danger');
+            }
+        }
+        function updatePages() {
+            const first = pageFlip.getCurrentPageIndex() + 1;
+            const last = Math.min(first + 1, pageFlip.getPageCount());
+            pageSelect.replaceChildren();
+            for (let page = first; page <= last; page++) {
+                pageSelect.add(new Option(`Halaman ${page}`, String(page)));
+            }
+            loadNote(first);
+        }
+        function closePanel() {
+            panel.hidden = true;
+            button.setAttribute('aria-expanded', 'false');
+            button.classList.remove('active');
+        }
+        button.disabled = false;
+        button.addEventListener('click', () => {
+            if (activeAnnotationStroke) return;
+            if (!panel.hidden) {
+                if (saveNote()) closePanel();
+                return;
+            }
+            setAnnotationMode('read');
+            updatePages();
+            panel.hidden = false;
+            button.setAttribute('aria-expanded', 'true');
+            button.classList.add('active');
+            input.focus();
+        });
+        input.addEventListener('input', saveNote);
+        pageSelect.addEventListener('change', () => {
+            const nextPage = Number(pageSelect.value);
+            if (!saveNote()) {
+                pageSelect.value = String(notePage);
+                return;
+            }
+            loadNote(nextPage);
+        });
+        save.addEventListener('click', () => {
+            if (saveNote()) {
+                status.textContent = '✓ Catatan berhasil disimpan.';
+                status.classList.remove('text-danger', 'text-muted');
+                status.classList.add('text-success');
+            }
+        });
+        close.addEventListener('click', () => {
+            if (saveNote()) closePanel();
+        });
+        panel.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && saveNote()) closePanel();
+        });
+        pageFlip.on('flip', () => {
+            if (!panel.hidden) {
+                if (saveNote()) {
+                    updatePages();
+                }
+            }
+            blackscreen()
+        });
+    }
+
+    // Toolbar overlay: hanya fullscreen Teacher Reader. Tidak mengubah
+    // ukuran workspace setiap kali cursor masuk atau keluar toolbar.
+    function setupTeacherAutoHide(wrapper) {
+        const toolbar = wrapper.querySelector('.tr-toolbar');
+        const navigation = wrapper.querySelector('.tr-navigation');
+        if (!toolbar || !navigation) return;
+        const controls = [
+            { element: toolbar, className: 'tr-show-tools', timer: null },
+            { element: navigation, className: 'tr-show-navigation', timer: null }
+        ];
+        const inFullscreen = () => document.fullscreenElement === wrapper;
+        const hasKeyboardFocus = element => element.contains(document.activeElement)
+            && document.activeElement.matches(':focus-visible');
+        function show(control) {
+            clearTimeout(control.timer);
+            wrapper.classList.add(control.className);
+        }
+        function hideLater(control) {
+            if (control.timer !== null) return;
+            control.timer = setTimeout(() => {
+                control.timer = null;
+                if (!inFullscreen()) return;
+                if (control.element.matches(':hover') || hasKeyboardFocus(control.element)) return;
+                wrapper.classList.remove(control.className);
+            }, 1500);
+        }
+        function reveal(control) {
+            clearTimeout(control.timer);
+            control.timer = null;
+            show(control);
+        }
+        function onPointer(event) {
+            if (!inFullscreen()) return;
+            const rect = wrapper.getBoundingClientRect();
+            const y = event.clientY - rect.top;
+            controls.forEach((control, index) => {
+                const nearEdge = index === 0 ? y <= 64 : y >= rect.height - 64;
+                if (nearEdge || control.element.contains(event.target)) reveal(control);
+                else hideLater(control);
+            });
+        }
+        wrapper.addEventListener('pointermove', onPointer, { capture: true, passive: true });
+        wrapper.addEventListener('pointerdown', onPointer, { capture: true, passive: true });
+        controls.forEach(control => {
+            control.element.addEventListener('pointerenter', () => {
+                if (inFullscreen()) reveal(control);
+            });
+            control.element.addEventListener('pointerleave', () => {
+                if (inFullscreen()) hideLater(control);
+            });
+            control.element.addEventListener('focusin', () => {
+                if (inFullscreen()) reveal(control);
+            });
+            control.element.addEventListener('focusout', () => {
+                if (inFullscreen()) hideLater(control);
+            });
+        });
+        wrapper.addEventListener('pointerleave', () => {
+            if (inFullscreen()) controls.forEach(hideLater);
+        });
+        document.addEventListener('fullscreenchange', () => {
+            controls.forEach(control => {
+                clearTimeout(control.timer);
+                control.timer = null;
+                wrapper.classList.remove(control.className);
+                if (inFullscreen()) {
+                    reveal(control);
+                    hideLater(control);
+                }
+            });
+        });
     }
 
     document.addEventListener('keydown', event => {
@@ -615,6 +875,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     try {
         const pdf = await pdfjsLib.getDocument({
             url: pdfUrl,
+            wasmUrl: new URL('/vendor/pdfjs/wasm/', window.location.origin).href,
             isEvalSupported: false,
             enableXfa: false
         }).promise;
@@ -650,67 +911,198 @@ document.addEventListener('DOMContentLoaded', async function () {
 
         const pageElements = [];
 
-        for (let i = 1; i <= pdf.numPages; i++) {
-            const page = i === 1 ? firstPage : await pdf.getPage(i);
-            const hdViewport = page.getViewport({ scale: hdRenderScale });
+        // Teacher Reader: create lightweight page shells first, then decode
+        // only the visible spread and nearby pages. Studio keeps its old path.
+        let requestTeachingPages = () => { };
+        if (isTeachingMode) {
+            const cached = new Map();
+            const images = [];
+            const placeholders = [];
+            let wanted = new Set();
+            let running = false;
+            let generation = 0;
+            const failed = new Map();
+            const mobile = window.matchMedia('(max-width: 768px)').matches;
+            const pixelBudget = mobile ? 1100000 : 3000000;
 
-            const canvas = document.createElement('canvas');
-            const context = canvas.getContext('2d', { alpha: false });
+            for (let i = 1; i <= pdf.numPages; i++) {
+                const element = document.createElement('div');
+                element.className = 'flipbook-page tr-lazy-page';
+                const image = document.createElement('img');
+                image.className = 'tr-page-image';
+                image.alt = '';
+                image.draggable = false;
+                image.hidden = true;
+                const placeholder = document.createElement('div');
+                placeholder.className = 'tr-page-placeholder';
+                placeholder.textContent = `Memuat halaman ${i}...`;
+                element.append(image, placeholder);
+                images.push(image);
+                placeholders.push(placeholder);
+                audioHotspots.mount(element, i);
+                videoHotspots.mount(element, i);
+                pageElements.push(element);
+            }
 
-            canvas.width = Math.floor(hdViewport.width);
-            canvas.height = Math.floor(hdViewport.height);
-            canvas.style.width = '100%';
-            canvas.style.height = '100%';
-            canvas.style.pointerEvents = 'none';
-            canvas.style.userSelect = 'none';
-            canvas.draggable = false;
-
-            context.imageSmoothingEnabled = true;
-            context.imageSmoothingQuality = 'high';
-
-            await page.render({
-                canvasContext: context,
-                viewport: hdViewport,
-                intent: 'display'
-            }).promise;
-
-            // Generate thumbnail dari halaman pertama
-            if (i === 1 && reader.dataset.needsMetadata === '1') {
+            async function renderTeachingPage(index) {
+                if (cached.has(index)) return;
+                const page = index === 0 ? firstPage : await pdf.getPage(index + 1);
+                const base = page.getViewport({ scale: 1 });
+                const scale = Math.min(hdRenderScale,
+                    Math.sqrt(pixelBudget / (base.width * base.height)));
+                const view = page.getViewport({ scale });
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.floor(view.width));
+                canvas.height = Math.max(1, Math.floor(view.height));
                 try {
-                    const response = await fetch(
-                        reader.dataset.pagesUrl,
-                        {
-                            method: 'PATCH',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'Accept': 'application/json',
-                                'X-CSRF-TOKEN': reader.dataset.csrfToken
-                            },
-                            body: JSON.stringify({
-                                total_pages: pdf.numPages,
-                                thumbnail: canvas.toDataURL('image/png')
-                            })
-                        }
-                    );
-
-                    if (!response.ok) {
-                        throw new Error('Metadata gagal disimpan: ' + response.status);
+                    await page.render({
+                        canvasContext: canvas.getContext('2d', { alpha: false }),
+                        viewport: view,
+                        intent: 'display'
+                    }).promise;
+                    const blob = await new Promise((resolve, reject) => {
+                        canvas.toBlob(value => value ? resolve(value)
+                            : reject(new Error('Gagal membuat gambar halaman')), 'image/png');
+                    });
+                    const url = URL.createObjectURL(blob);
+                    const image = images[index];
+                    try {
+                        image.src = url;
+                        await image.decode();
+                    } catch (error) {
+                        image.removeAttribute('src');
+                        URL.revokeObjectURL(url);
+                        throw error;
                     }
-
-                    reader.dataset.needsMetadata = '0';
-                } catch (error) {
-                    console.error('Metadata error:', error);
+                    cached.set(index, url);
+                    image.hidden = false;
+                    placeholders[index].hidden = true;
+                    failed.delete(index);
+                } finally {
+                    canvas.width = canvas.height = 0;
+                    page.cleanup();
                 }
             }
 
-            const pageElement = document.createElement('div');
-            pageElement.className = 'flipbook-page';
-            pageElement.appendChild(canvas);
+            function evictPages() {
+                for (const [index, url] of cached) {
+                    if (wanted.has(index)) continue;
+                    images[index].hidden = true;
+                    images[index].removeAttribute('src');
+                    placeholders[index].textContent = `Memuat halaman ${index + 1}...`;
+                    placeholders[index].hidden = false;
+                    URL.revokeObjectURL(url);
+                    cached.delete(index);
+                }
+            }
 
-            audioHotspots.mount(pageElement, i);
-            videoHotspots.mount(pageElement, i);
+            async function pumpPages() {
+                if (running) return;
+                running = true;
+                try {
+                    while (true) {
+                        const index = [...wanted].find(i => !cached.has(i)
+                            && failed.get(i) !== generation);
+                        if (index === undefined) break;
+                        const attempt = generation;
+                        try {
+                            await renderTeachingPage(index);
+                        } catch (error) {
+                            failed.set(index, attempt);
+                            placeholders[index].textContent = `Gagal memuat halaman ${index + 1}. Balik halaman untuk mencoba lagi.`;
+                            placeholders[index].hidden = false;
+                            console.error('PDF page render error:', index + 1, error);
+                        }
+                        evictPages();
+                    }
+                } finally {
+                    running = false;
+                }
+            }
 
-            pageElements.push(pageElement);
+            requestTeachingPages = (page = 0) => {
+                generation++;
+                // Visible pages first, then next and previous spreads.
+                wanted = new Set([page, page + 1, page + 2, page + 3,
+                    page - 1, page - 2, page + 4, page + 5, page - 3, page - 4]
+                    .filter(i => i >= 0 && i < pdf.numPages));
+                evictPages();
+                void pumpPages();
+            };
+            // Only the opening spread blocks initial display.
+            wanted = new Set([0, 1].filter(i => i < pdf.numPages));
+            for (const index of wanted) {
+                try {
+                    await renderTeachingPage(index);
+                } catch (error) {
+                    placeholders[index].textContent = `Gagal memuat halaman ${index + 1}.`;
+                    console.error('PDF initial render error:', index + 1, error);
+                }
+            }
+        } else {
+            for (let i = 1; i <= pdf.numPages; i++) {
+                const page = i === 1 ? firstPage : await pdf.getPage(i);
+                const hdViewport = page.getViewport({ scale: hdRenderScale });
+
+                const canvas = document.createElement('canvas');
+                const context = canvas.getContext('2d', { alpha: false });
+
+                canvas.width = Math.floor(hdViewport.width);
+                canvas.height = Math.floor(hdViewport.height);
+                canvas.style.width = '100%';
+                canvas.style.height = '100%';
+                canvas.style.pointerEvents = 'none';
+                canvas.style.userSelect = 'none';
+                canvas.draggable = false;
+
+                context.imageSmoothingEnabled = true;
+                context.imageSmoothingQuality = 'high';
+
+                await page.render({
+                    canvasContext: context,
+                    viewport: hdViewport,
+                    intent: 'display'
+                }).promise;
+
+                // Generate thumbnail dari halaman pertama
+                if (i === 1 && reader.dataset.needsMetadata === '1') {
+                    try {
+                        const response = await fetch(
+                            reader.dataset.pagesUrl,
+                            {
+                                method: 'PATCH',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'Accept': 'application/json',
+                                    'X-CSRF-TOKEN': reader.dataset.csrfToken
+                                },
+                                body: JSON.stringify({
+                                    total_pages: pdf.numPages,
+                                    thumbnail: canvas.toDataURL('image/png')
+                                })
+                            }
+                        );
+
+                        if (!response.ok) {
+                            throw new Error('Metadata gagal disimpan: ' + response.status);
+                        }
+
+                        reader.dataset.needsMetadata = '0';
+                    } catch (error) {
+                        console.error('Metadata error:', error);
+                    }
+                }
+
+                const pageElement = document.createElement('div');
+                pageElement.className = 'flipbook-page';
+                pageElement.appendChild(canvas);
+
+                audioHotspots.mount(pageElement, i);
+                videoHotspots.mount(pageElement, i);
+
+                pageElements.push(pageElement);
+            }
+
         }
 
         loadingMessage.style.display = 'none';
@@ -779,9 +1171,11 @@ document.addEventListener('DOMContentLoaded', async function () {
             redoStack.length = 0;
             updateHistoryButtons();
             loadUnifiedAnnotation(currentPageIndex);
+            requestTeachingPages(currentPageIndex);
         });
 
         updateCounter();
+        requestTeachingPages(0);
 
         prevButton.disabled = false;
         nextButton.disabled = false;
@@ -792,6 +1186,9 @@ document.addEventListener('DOMContentLoaded', async function () {
         // TEACHING MODE ZOOM
         // ============================
         if (isTeachingMode) {
+            setupTeacherNotes(pageFlip);
+            const teacherWrapper = reader.closest('.teacher-reader');
+            if (teacherWrapper) setupTeacherAutoHide(teacherWrapper);
             const viewport = document.getElementById('teacherViewport');
             const zoomInButton = document.getElementById('zoomIn');
             const zoomOutButton = document.getElementById('zoomOut');

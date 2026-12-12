@@ -11,9 +11,9 @@ class LanguageFolderSeeder extends Seeder
 {
     public function run(): void
     {
-        $languages = config('quiz.languages', []);
+        $languages = config('folder.languages', []);
 
-        $users = User::where('role', 'wrm')->get();
+        $users = User::where('role', 'wrm')->get();     
 
         if ($users->isEmpty()) {
             $this->command->warn(

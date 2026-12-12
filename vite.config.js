@@ -12,6 +12,9 @@ export default defineConfig({
                 'resources/js/assigned-book-reader.js',
                 'resources/js/teacher-dashboard.js',
                 'resources/js/quiz-editor.js',
+                'resources/js/flashcard-game.js',
+                'resources/js/virtual-keyboard.js',
+
                 'resources/js/quiz-essay-grading.js',
             ],
             refresh: true,

@@ -229,7 +229,8 @@
 
             </div>
 
-
+             @include('partials.virtual-keyboard')
+             
             {{-- QUESTIONS HEADER --}}
 
             <div class="d-flex justify-content-between
