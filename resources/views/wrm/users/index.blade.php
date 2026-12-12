@@ -8,6 +8,26 @@
 
 @section('content')
 
+    @php
+
+        $filterLanguages = $languages ?? [
+            'Jerman',
+            'Korea',
+            'Spanyol',
+            'Indonesia/BIPA',
+            'Rusia',
+            'Mandarin',
+            'Arab',
+            'Prancis',
+            'Italia',
+            'Belanda',
+            'Inggris',
+            'Jepang',
+        ];
+
+    @endphp
+
+
     <div class="user-page-heading">
 
         <div>
@@ -98,6 +118,21 @@
             </select>
 
 
+            <select name="language" class="user-input">
+
+                <option value="">Semua Bahasa</option>
+
+                @foreach ($filterLanguages as $lang)
+                    <option value="{{ $lang }}" @selected(request('language') === $lang)>
+
+                        {{ $lang }}
+
+                    </option>
+                @endforeach
+
+            </select>
+
+
             <select name="status" class="user-input">
 
                 <option value="">Semua Status</option>
@@ -163,6 +198,7 @@
                         <th>Nama</th>
                         <th>Email</th>
                         <th>Role</th>
+                        <th>Bahasa</th>
                         <th>Status</th>
                         <th>Masa Berlaku</th>
                         <th>Sisa Akses</th>
@@ -209,6 +245,15 @@
                                     {{ strtoupper($account->role) }}
 
                                 </span>
+
+                            </td>
+
+
+                            {{-- BAHASA --}}
+
+                            <td>
+
+                                {{ $account->language ?: '-' }}
 
                             </td>
 
@@ -363,76 +408,76 @@
 
                         </tr>
 
-                        @empty
+                    @empty
 
-                            <tr>
+                        <tr>
 
-                                <td colspan="6" class="user-empty">
+                            <td colspan="9" class="user-empty">
 
-                                    Tidak ada data pengguna.
+                                Tidak ada data pengguna.
 
-                                </td>
+                            </td>
 
-                            </tr>
-                        @endforelse
+                        </tr>
+                    @endforelse
 
-                    </tbody>
+                </tbody>
 
-                </table>
+            </table>
 
-            </div>
+        </div>
 
 
-            {{-- PAGINATION --}}
+        {{-- PAGINATION --}}
 
-            <div class="user-pagination">
+        <div class="user-pagination">
+
+            <span>
+
+                Total {{ $users->total() }} pengguna
+
+            </span>
+
+            <div class="user-actions">
+
+                @if ($users->onFirstPage())
+                    <span class="user-btn user-btn-disabled">
+                        Previous
+                    </span>
+                @else
+                    <a href="{{ $users->previousPageUrl() }}" class="user-btn user-btn-secondary">
+
+                        Previous
+
+                    </a>
+                @endif
+
 
                 <span>
 
-                    Total {{ $users->total() }} pengguna
+                    {{ $users->currentPage() }}
+                    /
+                    {{ $users->lastPage() }}
 
                 </span>
 
-                <div class="user-actions">
 
-                    @if ($users->onFirstPage())
-                        <span class="user-btn user-btn-disabled">
-                            Previous
-                        </span>
-                    @else
-                        <a href="{{ $users->previousPageUrl() }}" class="user-btn user-btn-secondary">
+                @if ($users->hasMorePages())
+                    <a href="{{ $users->nextPageUrl() }}" class="user-btn user-btn-secondary">
 
-                            Previous
+                        Next
 
-                        </a>
-                    @endif
-
-
-                    <span>
-
-                        {{ $users->currentPage() }}
-                        /
-                        {{ $users->lastPage() }}
-
+                    </a>
+                @else
+                    <span class="user-btn user-btn-disabled">
+                        Next
                     </span>
-
-
-                    @if ($users->hasMorePages())
-                        <a href="{{ $users->nextPageUrl() }}" class="user-btn user-btn-secondary">
-
-                            Next
-
-                        </a>
-                    @else
-                        <span class="user-btn user-btn-disabled">
-                            Next
-                        </span>
-                    @endif
-
-                </div>
+                @endif
 
             </div>
 
         </div>
 
-    @endsection
+    </div>
+
+@endsection
