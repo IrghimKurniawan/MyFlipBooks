@@ -20,13 +20,14 @@ class GradeController extends Controller
 
         $request->validate([
             'search' => 'nullable|string|max:255',
-            'type' => 'nullable|in:quiz,tugas',
+            'type' => 'nullable|in:tugas',
+            'student_id' => 'nullable|integer|min:1',
         ]);
 
         $query = Grade::with([
             'student',
             'teacher',
-        ]);
+        ])->where('type', 'tugas');
 
         // Pembatasan berdasarkan role
         switch ($user->role) {
@@ -52,6 +53,10 @@ class GradeController extends Controller
 
             default:
                 abort(403);
+        }
+
+        if ($request->filled('student_id') && $user->role !== 'murid') {
+            $query->where('student_id', $request->input('student_id'));
         }
 
         // Search judul atau nama peserta
@@ -129,6 +134,57 @@ class GradeController extends Controller
     }
 
     // ==========================
+    // NILAI QUIZ (TERPISAH DARI RAPOR)
+    // ==========================
+
+    public function quizIndex(Request $request)
+    {
+        $user = $request->user();
+        $validated = $request->validate([
+            'search' => 'nullable|string|max:255',
+        ]);
+
+        $query = Grade::query()
+            ->with(['student', 'teacher'])
+            ->where('type', 'quiz');
+
+        switch ($user->role) {
+            case 'wrm':
+            case 'aa':
+                break;
+            case 'pengajar':
+                $query->where('teacher_id', $user->id);
+                break;
+            case 'murid':
+                $query->where('student_id', $user->id)
+                    ->whereNotNull('score');
+                break;
+            default:
+                abort(403);
+        }
+
+        if ($request->filled('search')) {
+            $search = $validated['search'];
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                    ->orWhereHas('student', function ($student) use ($search) {
+                        $student->where('name', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        $totalResults = (clone $query)->whereNotNull('score')->count();
+        $averageScore = (clone $query)->avg('score');
+        $highestScore = (clone $query)->max('score');
+        $grades = $query->latest()->orderByDesc('id')
+            ->paginate(15)->withQueryString();
+
+        return view('grades.quiz', compact(
+            'grades', 'totalResults', 'averageScore', 'highestScore'
+        ));
+    }
+
+    // ==========================
     // TAMBAH DATA PENILAIAN
     // ==========================
 
@@ -163,7 +219,7 @@ class GradeController extends Controller
 
             'title' => 'required|string|max:255',
 
-            'type' => 'required|in:quiz,tugas',
+            'type' => 'required|in:tugas',
 
             'score' => [
                 'nullable',
@@ -209,9 +265,9 @@ class GradeController extends Controller
             403
         );
         abort_if(
-            $grade->quiz_attempt_id !== null,
+            $grade->type !== 'tugas' || $grade->quiz_attempt_id !== null,
             422,
-            'Nilai Quiz otomatis tidak dapat diubah secara manual.'
+            'Nilai Quiz tidak dapat diubah melalui Rekapitulasi Nilai.'
         );
 
         $validated = $request->validate([
@@ -243,7 +299,7 @@ class GradeController extends Controller
 
         $request->validate([
             'search' => 'nullable|string|max:255',
-            'type' => 'nullable|in:quiz,tugas',
+            'type' => 'nullable|in:tugas',
             'student_id' => 'nullable|integer',
             'cabang' => 'nullable|string|max:100',
             'tanggal_lahir' => 'nullable|string|max:100',
@@ -265,7 +321,7 @@ class GradeController extends Controller
         $query = Grade::with([
             'student',
             'teacher',
-        ]);
+        ])->where('type', 'tugas');
 
         // ==========================
         // ROLE ACCESS
@@ -339,9 +395,8 @@ class GradeController extends Controller
             ->format('d/m/Y H:i').' WIB';
 
         $filterType = match ($request->input('type')) {
-            'quiz' => 'Quiz',
             'tugas' => 'Tugas',
-            default => 'Semua Jenis',
+            default => 'Tugas',
         };
 
         $searchKeyword = $request->input('search');

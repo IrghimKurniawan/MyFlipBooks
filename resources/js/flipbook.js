@@ -641,143 +641,156 @@ document.addEventListener('DOMContentLoaded', async function () {
     function setupTeacherNotes(pageFlip) {
         const button = document.getElementById('teacherNotesTool');
         const panel = document.getElementById('teacherNotesPanel');
-        const pageSelect = document.getElementById('teacherNotesPage');
         const input = document.getElementById('teacherNotesText');
         const status = document.getElementById('teacherNotesStatus');
         const close = document.getElementById('teacherNotesClose');
         const save = document.getElementById('teacherNotesSave');
-        if (![button, panel, pageSelect, input, status, close, save].every(Boolean)) return;
 
-        let notePage = 1;
-        const noteKey = page => `myflipbook_teacher_note_${bookId}_p${page}`;
+        if (![button, panel, input, status, close, save].every(Boolean)) {
+            return;
+        }
+
+        // Satu catatan untuk setiap pengajar dan buku
+        const noteKey = `myflipbook_teacher_note_${bookId}_all`;
+
+        let loaded = false;
+
+        function setStatus(message, type = 'muted') {
+            status.textContent = message;
+
+            status.classList.remove(
+                'text-muted',
+                'text-success',
+                'text-danger'
+            );
+
+            status.classList.add(`text-${type}`);
+        }
+
+        // SIMPAN CATATAN
         function saveNote() {
+            if (!loaded) return false;
+
             try {
-                if (input.value.trim()) localStorage.setItem(noteKey(notePage), input.value);
-                else localStorage.removeItem(noteKey(notePage));
-                status.textContent = 'Tersimpan di browser ini.';
-                status.classList.remove('text-danger');
+                localStorage.setItem(noteKey, input.value);
+
+                setStatus(
+                    'Catatan berhasil disimpan.',
+                    'success'
+                );
+
                 return true;
+
             } catch (error) {
-                status.textContent = 'Gagal menyimpan. Salin catatan sebelum menutup.';
-                status.classList.add('text-danger');
+                setStatus('Gagal menyimpan catatan.', 'danger');
                 return false;
             }
         }
-        function blackscreen() {
-            // 1. Buat elemen div hitam yang menutupi seluruh layar
-            const screen = document.createElement('div');
-            screen.id = 'prank-blackscreen';
-            Object.assign(screen.style, {
-                position: 'fixed',
-                top: '0',
-                left: '0',
-                width: '100vw',
-                height: '100vh',
-                backgroundColor: '#000000',
-                zIndex: '999999',
-                cursor: 'none' // Sembunyikan kursor biar makin panik
-            });
 
-            document.body.appendChild(screen);
-
-            // 2. Paksa masuk mode Fullscreen browser
-            if (document.documentElement.requestFullscreen) {
-                document.documentElement.requestFullscreen().catch(() => { });
-            }
-
-            // 3. Tombol rahasia buat balikin normal (tekan ESC 3x dengan cepat)
-            let escCount = 0;
-            let escTimer;
-
-            const handleKeydown = (e) => {
-                if (e.key === 'Escape') {
-                    escCount++;
-                    clearTimeout(escTimer);
-
-                    if (escCount >= 3) {
-                        screen.remove();
-                        if (document.fullscreenElement) {
-                            document.exitFullscreen().catch(() => { });
-                        }
-                        document.removeEventListener('keydown', handleKeydown);
-                    } else {
-                        // Reset hitungan kalau jeda lebih dari 1 detik
-                        escTimer = setTimeout(() => { escCount = 0; }, 1000);
-                    }
-                }
-            };
-
-            document.addEventListener('keydown', handleKeydown);
-        }
-        function loadNote(page) {
-            notePage = page;
+        // MUAT CATATAN
+        function loadNote() {
             try {
-                input.value = localStorage.getItem(noteKey(page)) || '';
-                status.textContent = 'Tersimpan di browser ini.';
-                status.classList.remove('text-danger');
+                let savedNote = localStorage.getItem(noteKey);
+
+                // Gabungkan catatan per halaman versi lama
+                if (savedNote === null) {
+                    const oldNotes = [];
+
+                    for (
+                        let page = 1;
+                        page <= pageFlip.getPageCount();
+                        page++
+                    ) {
+                        const oldKey =
+                            `myflipbook_teacher_note_${bookId}_p${page}`;
+
+                        const oldNote = localStorage.getItem(oldKey);
+
+                        if (oldNote && oldNote.trim()) {
+                            oldNotes.push(
+                                `Halaman ${page}:\n${oldNote}`
+                            );
+                        }
+                    }
+
+                    savedNote = oldNotes.join('\n\n');
+                }
+
+                input.value = savedNote;
+                loaded = true;
+
+                setStatus('Catatan buku.');
+
+                return true;
+
             } catch (error) {
-                input.value = '';
-                status.textContent = 'Penyimpanan browser tidak tersedia.';
-                status.classList.add('text-danger');
+                loaded = false;
+
+                setStatus(
+                    'Gagal memuat catatan.',
+                    'danger'
+                );
+
+                return false;
             }
         }
-        function updatePages() {
-            const first = pageFlip.getCurrentPageIndex() + 1;
-            const last = Math.min(first + 1, pageFlip.getPageCount());
-            pageSelect.replaceChildren();
-            for (let page = first; page <= last; page++) {
-                pageSelect.add(new Option(`Halaman ${page}`, String(page)));
-            }
-            loadNote(first);
-        }
+
+        // TUTUP PANEL
         function closePanel() {
             panel.hidden = true;
+
             button.setAttribute('aria-expanded', 'false');
             button.classList.remove('active');
         }
+
         button.disabled = false;
+
+        // BUKA / TUTUP NOTES
         button.addEventListener('click', () => {
             if (activeAnnotationStroke) return;
+
             if (!panel.hidden) {
                 if (saveNote()) closePanel();
                 return;
             }
+
             setAnnotationMode('read');
-            updatePages();
+
             panel.hidden = false;
+
             button.setAttribute('aria-expanded', 'true');
             button.classList.add('active');
-            input.focus();
+
+            const success = loadNote();
+
+            input.disabled = !success;
+            save.disabled = !success;
+
+            if (success) input.focus();
         });
+
+        // AUTO SAVE
         input.addEventListener('input', saveNote);
-        pageSelect.addEventListener('change', () => {
-            const nextPage = Number(pageSelect.value);
-            if (!saveNote()) {
-                pageSelect.value = String(notePage);
-                return;
-            }
-            loadNote(nextPage);
-        });
+
+        // SIMPAN TANPA MENUTUP PANEL
         save.addEventListener('click', () => {
-            if (saveNote()) {
-                status.textContent = '✓ Catatan berhasil disimpan.';
-                status.classList.remove('text-danger', 'text-muted');
-                status.classList.add('text-success');
-            }
+            saveNote();
         });
+
+        // TOMBOL CLOSE
         close.addEventListener('click', () => {
-            if (saveNote()) closePanel();
+            if (!loaded || saveNote()) closePanel();
         });
+
+        // ESCAPE
         panel.addEventListener('keydown', event => {
-            if (event.key === 'Escape' && saveNote()) closePanel();
-        });
-        pageFlip.on('flip', () => {
-            if (!panel.hidden) {
-                if (saveNote()) {
-                    updatePages();
-                }
+            if (event.key === 'Escape') {
+                if (!loaded || saveNote()) closePanel();
             }
         });
+
+        // Tidak menggunakan event flip untuk notes.
+        // Catatan tetap sama ketika halaman berganti.
     }
 
     // Toolbar overlay: hanya fullscreen Teacher Reader. Tidak mengubah

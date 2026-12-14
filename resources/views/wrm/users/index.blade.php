@@ -102,15 +102,10 @@
 
                 <option value="">Semua Role</option>
 
-                @foreach ([
-            'wrm' => 'WRM',
-            'aa' => 'Staff / AA',
-            'pengajar' => 'Pengajar',
-            'murid' => 'Murid',
-        ] as $value => $label)
+                @foreach ($allowedRoles as $value)
                     <option value="{{ $value }}" @selected(request('role') === $value)>
 
-                        {{ $label }}
+                        {{ ['wrm' => 'WRM', 'aa' => 'Staff / AA', 'pengajar' => 'Pengajar', 'murid' => 'Murid'][$value] }}
 
                     </option>
                 @endforeach
@@ -253,7 +248,7 @@
 
                             <td>
 
-                                {{ $account->language ?: '-' }}
+                                {{ $languageCodes[$account->language ?? ''] ?? ($account->language ?: '-') }}
 
                             </td>
 
@@ -368,12 +363,13 @@
 
                                             @method('PATCH')
 
-                                            <input type="hidden" name="is_active" value="{{ $account->is_active ? 0 : 1 }}">
+                                            <input type="hidden" name="is_active"
+                                                value="{{ $account->hasActiveAccess() ? 0 : 1 }}">
 
                                             <button type="submit"
-                                                class="user-btn {{ $account->is_active ? 'user-btn-warning' : 'user-btn-success' }}">
+                                                class="user-btn {{ $account->hasActiveAccess() ? 'user-btn-warning' : 'user-btn-success' }}">
 
-                                                <i class="bi {{ $account->is_active ? 'bi-lock' : 'bi-unlock' }}"></i>
+                                                <i class="bi {{ $account->hasActiveAccess() ? 'bi-lock' : 'bi-unlock' }}"></i>
 
                                                 {{ $account->hasActiveAccess() ? 'Cabut Akses' : 'Berikan Akses' }}
 
@@ -408,76 +404,76 @@
 
                         </tr>
 
-                    @empty
+                        @empty
 
-                        <tr>
+                            <tr>
 
-                            <td colspan="9" class="user-empty">
+                                <td colspan="9" class="user-empty">
 
-                                Tidak ada data pengguna.
+                                    Tidak ada data pengguna.
 
-                            </td>
+                                </td>
 
-                        </tr>
-                    @endforelse
+                            </tr>
+                        @endforelse
 
-                </tbody>
+                    </tbody>
 
-            </table>
+                </table>
 
-        </div>
+            </div>
 
 
-        {{-- PAGINATION --}}
+            {{-- PAGINATION --}}
 
-        <div class="user-pagination">
-
-            <span>
-
-                Total {{ $users->total() }} pengguna
-
-            </span>
-
-            <div class="user-actions">
-
-                @if ($users->onFirstPage())
-                    <span class="user-btn user-btn-disabled">
-                        Previous
-                    </span>
-                @else
-                    <a href="{{ $users->previousPageUrl() }}" class="user-btn user-btn-secondary">
-
-                        Previous
-
-                    </a>
-                @endif
-
+            <div class="user-pagination">
 
                 <span>
 
-                    {{ $users->currentPage() }}
-                    /
-                    {{ $users->lastPage() }}
+                    Total {{ $users->total() }} pengguna
 
                 </span>
 
+                <div class="user-actions">
 
-                @if ($users->hasMorePages())
-                    <a href="{{ $users->nextPageUrl() }}" class="user-btn user-btn-secondary">
+                    @if ($users->onFirstPage())
+                        <span class="user-btn user-btn-disabled">
+                            Previous
+                        </span>
+                    @else
+                        <a href="{{ $users->previousPageUrl() }}" class="user-btn user-btn-secondary">
 
-                        Next
+                            Previous
 
-                    </a>
-                @else
-                    <span class="user-btn user-btn-disabled">
-                        Next
+                        </a>
+                    @endif
+
+
+                    <span>
+
+                        {{ $users->currentPage() }}
+                        /
+                        {{ $users->lastPage() }}
+
                     </span>
-                @endif
+
+
+                    @if ($users->hasMorePages())
+                        <a href="{{ $users->nextPageUrl() }}" class="user-btn user-btn-secondary">
+
+                            Next
+
+                        </a>
+                    @else
+                        <span class="user-btn user-btn-disabled">
+                            Next
+                        </span>
+                    @endif
+
+                </div>
 
             </div>
 
         </div>
 
-    </div>
-
-@endsection
+    @endsection

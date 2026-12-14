@@ -36,17 +36,49 @@ class UserManagementController extends Controller
         'Jepang',
     ];
 
+    // Kode bahasa lama dari Assign Akses; nama bahasa tetap mengikuti Kelola Akses.
+    private const LANGUAGE_CODES = [
+        'de' => 'Jerman',
+        'ko' => 'Korea',
+        'es' => 'Spanyol',
+        'id' => 'Indonesia/BIPA',
+        'ru' => 'Rusia',
+        'zh' => 'Mandarin',
+        'ar' => 'Arab',
+        'fr' => 'Prancis',
+        'it' => 'Italia',
+        'nl' => 'Belanda',
+        'en' => 'Inggris',
+        'ja' => 'Jepang',
+    ];
+
+    private function allowedRoles(User $actor): array
+    {
+        abort_unless($actor->hasActiveAccess()
+            && in_array($actor->role, ['wrm', 'aa'], true), 403);
+
+        return $actor->role === 'wrm'
+            ? self::ROLES
+            : ['pengajar', 'murid'];
+    }
+
+    private function authorizeTarget(User $actor, User $target): void
+    {
+        abort_unless(in_array($target->role, $this->allowedRoles($actor), true), 403);
+    }
+
     // ==========================
     // LIST USERS
     // ==========================
 
     public function index(Request $request)
     {
+        $allowedRoles = $this->allowedRoles($request->user());
         $filters = $request->validate([
             'search' => 'nullable|string|max:255',
             'role' => [
                 'nullable',
-                Rule::in(self::ROLES),
+                Rule::in($allowedRoles),
             ],
             'language' => [
                 'nullable',
@@ -55,7 +87,8 @@ class UserManagementController extends Controller
             'status' => 'nullable|in:active,inactive',
         ]);
 
-        $users = User::query()
+        $base = User::query()->whereIn('role', $allowedRoles);
+        $users = (clone $base)
             ->when(
                 $filters['search'] ?? null,
                 function ($query, $search) {
@@ -65,10 +98,10 @@ class UserManagementController extends Controller
                             'like',
                             '%' . $search . '%'
                         )->orWhere(
-                            'email',
-                            'like',
-                            '%' . $search . '%'
-                        );
+                                'email',
+                                'like',
+                                '%' . $search . '%'
+                            );
                     });
                 }
             )
@@ -81,7 +114,8 @@ class UserManagementController extends Controller
             ->when(
                 $filters['language'] ?? null,
                 function ($query, $language) {
-                    $query->where('language', $language);
+                    $aliases = array_keys(self::LANGUAGE_CODES, $language, true);
+                    $query->whereIn('language', array_merge([$language], $aliases));
                 }
             )
             ->when(
@@ -109,9 +143,9 @@ class UserManagementController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        $totalUsers = User::count();
+        $totalUsers = (clone $base)->count();
 
-        $activeUsers = User::where('is_active', true)
+        $activeUsers = (clone $base)->where('is_active', true)
             ->where(function ($query) {
                 $query->whereNull('access_expires_at')
                     ->orWhere('access_expires_at', '>', now());
@@ -124,6 +158,8 @@ class UserManagementController extends Controller
             'totalUsers' => $totalUsers,
             'activeUsers' => $activeUsers,
             'inactiveUsers' => $inactiveUsers,
+            'allowedRoles' => $allowedRoles,
+            'languageCodes' => self::LANGUAGE_CODES,
             'languages' => self::LANGUAGES,
         ]);
     }
@@ -132,11 +168,13 @@ class UserManagementController extends Controller
     // CREATE FORM
     // ==========================
 
-    public function create()
+    public function create(Request $request)
     {
         return view('wrm.users.form', [
             'account' => null,
             'languages' => self::LANGUAGES,
+            'allowedRoles' => $this->allowedRoles($request->user()),
+            'languageCodes' => self::LANGUAGE_CODES,
         ]);
     }
 
@@ -146,13 +184,14 @@ class UserManagementController extends Controller
 
     public function store(Request $request)
     {
+        $allowedRoles = $this->allowedRoles($request->user());
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:users,email',
             'password' => 'required|string|min:8|max:72|confirmed',
             'role' => [
                 'required',
-                Rule::in(self::ROLES),
+                Rule::in($allowedRoles),
             ],
             'language' => [
                 Rule::requiredIf(
@@ -169,11 +208,8 @@ class UserManagementController extends Controller
                 ->lockForUpdate()
                 ->find($request->user()->id);
 
-            abort_unless(
-                $actor && $actor->is_active
-                && $actor->role === 'wrm',
-                403
-            );
+            abort_unless($actor, 403);
+            abort_unless(in_array($validated['role'], $this->allowedRoles($actor), true), 403);
 
             $account = new User();
 
@@ -198,11 +234,33 @@ class UserManagementController extends Controller
     // EDIT FORM
     // ==========================
 
-    public function edit(User $account)
+    public function edit(Request $request, User $account)
     {
+        $this->authorizeTarget($request->user(), $account);
+        $relatedUsers = collect();
+        $teachers = collect();
+
+        if ($account->role === 'murid') {
+            $relatedUsers = $account->assignedTeachers()
+                ->where('users.role', 'pengajar')->orderBy('users.name')->get();
+            $teachers = User::where('role', 'pengajar')->where('is_active', true)
+                ->where(function ($query) {
+                    $query->whereNull('access_expires_at')
+                        ->orWhere('access_expires_at', '>', now());
+                })->whereNotIn('id', $relatedUsers->pluck('id'))
+                ->orderBy('name')->get(['id', 'name', 'language']);
+        } elseif ($account->role === 'pengajar') {
+            $relatedUsers = $account->assignedStudents()
+                ->where('users.role', 'murid')->orderBy('users.name')->get();
+        }
+
         return view('wrm.users.form', [
             'account' => $account,
             'languages' => self::LANGUAGES,
+            'allowedRoles' => $this->allowedRoles($request->user()),
+            'languageCodes' => self::LANGUAGE_CODES,
+            'relatedUsers' => $relatedUsers,
+            'teachers' => $teachers,
         ]);
     }
 
@@ -214,6 +272,8 @@ class UserManagementController extends Controller
         Request $request,
         User $account
     ) {
+        $this->authorizeTarget($request->user(), $account);
+        $allowedRoles = $this->allowedRoles($request->user());
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => [
@@ -226,7 +286,7 @@ class UserManagementController extends Controller
             'password' => 'nullable|string|min:8|max:72|confirmed',
             'role' => [
                 'required',
-                Rule::in(self::ROLES),
+                Rule::in($allowedRoles),
             ],
             'language' => [
                 Rule::requiredIf(
@@ -255,6 +315,7 @@ class UserManagementController extends Controller
             $request,
             $account,
             function ($actor, $target) use ($validated) {
+                abort_unless(in_array($validated['role'], $this->allowedRoles($actor), true), 403);
                 $isSelf = $actor->is($target);
                 $action = $validated['access_action'];
 
@@ -343,6 +404,7 @@ class UserManagementController extends Controller
         Request $request,
         User $account
     ) {
+        $this->authorizeTarget($request->user(), $account);
         $request->validate([
             'is_active' => 'required|boolean',
         ]);
@@ -407,6 +469,49 @@ class UserManagementController extends Controller
             ->with('success', 'Akun berhasil diarsipkan.');
     }
 
+    // Relasi pembimbing dipindahkan dari Assign Akses ke Edit Akun.
+    public function assignTeacher(Request $request, User $account)
+    {
+        $this->authorizeTarget($request->user(), $account);
+        $validated = $request->validate(['teacher_id' => 'required|integer|min:1']);
+
+        $this->modifyAccount($request, $account, function ($actor, $target) use ($validated) {
+            abort_unless($target->role === 'murid', 403);
+            abort_unless($target->hasActiveAccess(), 422, 'Akun murid tidak aktif.');
+
+            $teacher = User::query()->where('role', 'pengajar')
+                ->lockForUpdate()->find($validated['teacher_id']);
+            if (!$teacher || !$teacher->hasActiveAccess()) {
+                throw ValidationException::withMessages([
+                    'teacher_id' => 'Pengajar tidak ditemukan atau tidak aktif.',
+                ]);
+            }
+
+            DB::table('teacher_students')->insertOrIgnore([
+                'teacher_id' => $teacher->id,
+                'student_id' => $target->id,
+                'assigned_by' => $actor->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+
+        return redirect()->route('wrm.users.edit', $account)
+            ->with('success', 'Relasi pengajar pembimbing berhasil disimpan.');
+    }
+
+    public function removeTeacher(Request $request, User $account, int $teacherId)
+    {
+        $this->modifyAccount($request, $account, function ($actor, $target) use ($teacherId) {
+            abort_unless($target->role === 'murid', 403);
+            DB::table('teacher_students')->where('student_id', $target->id)
+                ->where('teacher_id', $teacherId)->delete();
+        });
+
+        return redirect()->route('wrm.users.edit', $account)
+            ->with('success', 'Relasi pengajar pembimbing berhasil dicabut.');
+    }
+
     // ==========================
     // SECURE ACCOUNT MUTATION
     // ==========================
@@ -432,14 +537,9 @@ class UserManagementController extends Controller
             $actor = $accounts->get($actorId);
             $target = $accounts->get($account->id);
 
-            abort_unless(
-                $actor && $actor->is_active
-                && $actor->role === 'wrm',
-                403,
-                'Anda tidak memiliki hak akses.'
-            );
-
+            abort_unless($actor, 403);
             abort_unless($target, 404);
+            $this->authorizeTarget($actor, $target);
 
             $callback($actor, $target);
         }, 3);

@@ -433,11 +433,9 @@
                     <button type="button" id="teacherNotesClose" class="btn-close"
                         aria-label="Tutup catatan"></button>
                 </div>
-                <label for="teacherNotesPage" class="form-label small mb-1">Halaman</label>
-                <select id="teacherNotesPage" class="form-select form-select-sm mb-2"></select>
                 <label for="teacherNotesText" class="visually-hidden">Isi catatan</label>
-                <textarea id="teacherNotesText" class="form-control form-control-sm" rows="5" maxlength="4000"
-                    placeholder="Tulis catatan kecil di sini..."></textarea>
+                <textarea id="teacherNotesText" class="form-control form-control-sm" rows="8"
+                    placeholder="Tulis catatan pembelajaran di sini..."></textarea>
                 <div class="d-flex align-items-center justify-content-between gap-2 mt-2">
                     <small id="teacherNotesStatus" role="status" class="text-muted">Tersimpan di browser
                         ini.</small>

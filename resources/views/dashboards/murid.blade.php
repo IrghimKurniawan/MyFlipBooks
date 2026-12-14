@@ -182,13 +182,13 @@
                         'color' => 'purple',
                     ],
                     [
-                        'label' => 'Penilaian Selesai',
+                        'label' => 'Penilaian Akademik',
                         'value' => $totalGrades,
                         'icon' => 'bi-check-circle',
                         'color' => 'orange',
                     ],
                     [
-                        'label' => 'Rata-rata Nilai',
+                        'label' => 'Rata-rata Akademik',
                         'value' => $averageScore !== null ? number_format($averageScore, 1, ',', '.') : '-',
                         'icon' => 'bi-bar-chart-line',
                         'color' => 'green',
@@ -406,9 +406,9 @@
 
                         <div>
 
-                            <h5>Nilai Terbaru</h5>
+                            <h5>Nilai Akademik Terbaru</h5>
 
-                            <p>Hasil pembelajaran terakhir.</p>
+                            <p>Hasil tugas dan penilaian akademik.</p>
 
                         </div>
 
@@ -463,8 +463,7 @@
                             <h6>Belum ada nilai</h6>
 
                             <p>
-                                Selesaikan Quiz atau tugas
-                                untuk memperoleh nilai.
+                                Belum ada nilai tugas atau penilaian akademik yang diterbitkan.
                             </p>
 
                         </div>

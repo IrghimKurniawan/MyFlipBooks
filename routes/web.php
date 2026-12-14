@@ -25,7 +25,6 @@ use App\Http\Controllers\QuizEssayController;
 
 use App\Http\Controllers\BookAssignmentController;
 use App\Http\Controllers\LearningBookController;
-use App\Http\Controllers\AccessAssignmentController;
 
 use App\Http\Controllers\FlashcardController;
 use App\Http\Controllers\MuridDashboardController;
@@ -207,23 +206,20 @@ Route::middleware(['auth', 'active'])->group(function () {
                 'index'
             ])->name('library.dashboard');
 
-            // Update Akses Pengguna
-            Route::patch('/users/{account}/access', [
-                UserManagementController::class,
-                'updateAccess'
-            ])->name('users.access');
-
-            // Kelola Pengguna
-            Route::resource(
-                'users',
-                UserManagementController::class
-            )->except(['show'])
-                ->parameters([
-                    'users' => 'account'
-                ]);
-
         });
 
+
+    // Kelola Akses bersama; nama wrm.users.* dipertahankan untuk kompatibilitas.
+    Route::prefix('wrm')->name('wrm.')->middleware('role:wrm,aa')->group(function () {
+        Route::patch('/users/{account}/access', [UserManagementController::class, 'updateAccess'])
+            ->whereNumber('account')->name('users.access');
+        Route::post('/users/{account}/teachers', [UserManagementController::class, 'assignTeacher'])
+            ->whereNumber('account')->name('users.teacher.store');
+        Route::delete('/users/{account}/teachers/{teacherId}', [UserManagementController::class, 'removeTeacher'])
+            ->whereNumber(['account', 'teacherId'])->name('users.teacher.destroy');
+        Route::resource('users', UserManagementController::class)->except(['show'])
+            ->parameters(['users' => 'account']);
+    });
 
     /*
     |--------------------------------------------------------------------------
@@ -318,44 +314,15 @@ Route::middleware(['auth', 'active'])->group(function () {
     |--------------------------------------------------------------------------
     */
 
-    Route::prefix('access-assignments')
-        ->name('access-assignments.')
-        ->middleware('role:wrm,aa')
-        ->group(function () {
-
-            // Assign Pengajar
-            Route::get('/teachers', [
-                AccessAssignmentController::class,
-                'teachers'
-            ])->name('teachers');
-
-            // Assign Murid
-            Route::get('/students', [
-                AccessAssignmentController::class,
-                'students'
-            ])->name('students');
-
-            // Update Program Bahasa
-            Route::patch('/{account}/language', [
-                AccessAssignmentController::class,
-                'updateLanguage'
-            ])->whereNumber('account')
-                ->name('language');
-
-            // Assign Pengajar Pembimbing
-            Route::post('/{account}/teachers', [
-                AccessAssignmentController::class,
-                'assignTeacher'
-            ])->whereNumber('account')
-                ->name('teacher.store');
-
-            // Cabut Relasi Pengajar
-            Route::delete('/{account}/teachers/{teacherId}', [
-                AccessAssignmentController::class,
-                'removeTeacher'
-            ])->whereNumber(['account', 'teacherId'])
-                ->name('teacher.destroy');
-
+    // URL menu lama diarahkan ke Kelola Akses; endpoint mutasi lama dihentikan.
+    Route::prefix('access-assignments')->name('access-assignments.')
+        ->middleware('role:wrm,aa')->group(function () {
+            Route::get('/teachers', function () {
+                return redirect()->route('wrm.users.index', ['role' => 'pengajar']);
+            })->name('teachers');
+            Route::get('/students', function () {
+                return redirect()->route('wrm.users.index', ['role' => 'murid']);
+            })->name('students');
         });
     /*
     |--------------------------------------------------------------------------
@@ -468,6 +435,11 @@ Route::middleware(['auth', 'active'])->group(function () {
     | WRM, AA, PENGAJAR, MURID
     |--------------------------------------------------------------------------
     */
+
+    // Nilai quiz: halaman terpisah, hanya baca.
+    Route::get('/quiz-grades', [GradeController::class, 'quizIndex'])
+        ->middleware('role:wrm,aa,pengajar,murid')
+        ->name('quiz-grades.index');
 
     Route::prefix('grades')
         ->name('grades.')

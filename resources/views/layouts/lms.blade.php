@@ -581,6 +581,13 @@
                         </a>
                     @endif
 
+                    {{-- NILAI QUIZ: SEMUA ROLE --}}
+                    <a href="{{ route('quiz-grades.index', [], false) }}"
+                        class="menu-link {{ request()->routeIs('quiz-grades.*') ? 'active' : '' }}">
+                        <i class="bi bi-clipboard-check"></i>
+                        Nilai Quiz
+                    </a>
+
                 </div>
 
                 {{-- ============================
@@ -598,24 +605,16 @@
                     </a>
                 </div>
 
-                @if (in_array($role, ['wrm', 'aa', 'pengajar'], true))
-                    <div class="menu-title">Assign Akses</div>
-
+                @if (in_array($role, ['wrm', 'aa',], true))
+                    <div class="menu-title">Manajemen Akses</div>
                     <div class="submenu">
                         @if (in_array($role, ['wrm', 'aa'], true))
-                            <a href="{{ route('access-assignments.teachers', [], false) }}"
-                                class="menu-link {{ request()->routeIs('access-assignments.teachers') ? 'active' : '' }}">
-                                <i class="bi bi-person-workspace"></i>
-                                Assign Pengajar
-                            </a>
-
-                            <a href="{{ route('access-assignments.students', [], false) }}"
-                                class="menu-link {{ request()->routeIs('access-assignments.students') ? 'active' : '' }}">
-                                <i class="bi bi-people"></i>
-                                Assign Murid
+                            <a href="{{ route('wrm.users.index', [], false) }}"
+                                class="menu-link {{ request()->routeIs('wrm.users.*') ? 'active' : '' }}">
+                                <i class="bi bi-person-lock"></i>
+                                Kelola Akses
                             </a>
                         @endif
-
                         <a href="{{ route('book-assignments.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('book-assignments.*') ? 'active' : '' }}">
                             <i class="bi bi-bookmark-plus"></i>
@@ -624,27 +623,11 @@
                     </div>
                 @endif
 
-                {{-- ============================
-                     KELOLA AKSES: KHUSUS WRM
-                ============================ --}}
-
-                @if ($role === 'wrm')
-                    <div class="menu-title">Kelola Akses</div>
-
-                    <div class="submenu">
-                        <a href="{{ route('wrm.users.index', [], false) }}"
-                            class="menu-link {{ request()->routeIs('wrm.users.*') ? 'active' : '' }}">
-                            <i class="bi bi-person-lock"></i>
-                            Kelola Akses
-                        </a>
-                    </div>
-                @endif
-
             </nav>
 
 
 
-            
+
 
         </aside>
 

@@ -14,22 +14,14 @@
 
         $isSelf = $isEdit && (int) auth()->id() === (int) $account->id;
 
-        $languages = [
-            'Jerman',
-            'Korea',
-            'Spanyol',
-            'Indonesia/BIPA',
-            'Rusia',
-            'Mandarin',
-            'Arab',
-            'Prancis',
-            'Italia',
-            'Belanda',
-            'Inggris',
-            'Jepang',
-        ];
-
         $selectedRole = old('role', $account?->role ?? 'murid');
+        $roleLabels = [
+            'wrm' => 'WRM - Super Administrator',
+            'aa' => 'Staff / AA',
+            'pengajar' => 'Pengajar',
+            'murid' => 'Murid / Peserta',
+        ];
+        $selectedLanguage = old('language', $languageCodes[$account?->language ?? ''] ?? $account?->language);
 
     @endphp
 
@@ -136,15 +128,10 @@
                 @else
                     <select name="role" id="role" class="user-input" required>
 
-                        @foreach ([
-            'wrm' => 'WRM - Super Administrator',
-            'aa' => 'Staff / AA',
-            'pengajar' => 'Pengajar',
-            'murid' => 'Murid / Peserta',
-        ] as $value => $label)
+                        @foreach ($allowedRoles as $value)
                             <option value="{{ $value }}" @selected($selectedRole === $value)>
 
-                                {{ $label }}
+                                {{ $roleLabels[$value] }}
 
                             </option>
                         @endforeach
@@ -171,7 +158,7 @@
                     <option value="">-- Pilih Bahasa --</option>
 
                     @foreach ($languages as $lang)
-                        <option value="{{ $lang }}" @selected(old('language', $account?->language) === $lang)>
+                        <option value="{{ $lang }}" @selected($selectedLanguage === $lang)>
 
                             {{ $lang }}
 
@@ -439,6 +426,87 @@
 
     </div>
 
+    @if ($isEdit && in_array($account->role, ['pengajar', 'murid'], true))
+        <div class="card mt-3">
+            <h5 class="fw-bold mb-2">
+                <i class="bi bi-people me-2"></i>
+                {{ $account->role === 'murid' ? 'Pengajar Pembimbing' : 'Murid Bimbingan' }}
+            </h5>
+            <p class="text-muted small">Relasi pembimbing tidak memberikan akses buku secara otomatis.</p>
+
+            @if ($account->role === 'murid')
+                @if (!$account->hasActiveAccess())
+                    <div class="alert alert-warning">Aktifkan akun murid terlebih dahulu untuk menambah pembimbing.</div>
+                @elseif ($teachers->isEmpty())
+                    <p class="text-muted small">Tidak ada pengajar aktif lain yang tersedia.</p>
+                @else
+                    <form method="POST" action="{{ route('wrm.users.teacher.store', $account, false) }}"
+                        class="row g-2 align-items-end mb-3">
+                        @csrf
+                        <div class="col-md-8">
+                            <label for="teacher_id" class="form-label">Pilih Pengajar</label>
+                            <select id="teacher_id" name="teacher_id" class="form-select" required>
+                                <option value="">-- Pilih Pengajar --</option>
+                                @foreach ($teachers as $teacher)
+                                    <option value="{{ $teacher->id }}" @selected(old('teacher_id') == $teacher->id)>
+                                        {{ $teacher->name }} —
+                                        {{ $languageCodes[$teacher->language ?? ''] ?? ($teacher->language ?: '-') }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <button class="btn btn-primary w-100" type="submit"><i class="bi bi-person-plus me-1"></i>
+                                Tambah Pembimbing</button>
+                        </div>
+                    </form>
+                @endif
+            @endif
+
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Nama</th>
+                            <th>Bahasa</th>
+                            <th>Status</th>
+                            @if ($account->role === 'murid')
+                                <th>Aksi</th>
+                            @endif
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($relatedUsers as $related)
+                            <tr>
+                                <td>{{ $related->name }}<br><small class="text-muted">{{ $related->email }}</small></td>
+                                <td>{{ $languageCodes[$related->language ?? ''] ?? ($related->language ?: '-') }}</td>
+                                <td><span
+                                        class="badge {{ $related->hasActiveAccess() ? 'bg-success' : 'bg-secondary' }}">{{ $related->hasActiveAccess() ? 'Aktif' : 'Nonaktif' }}</span>
+                                </td>
+                                @if ($account->role === 'murid')
+                                    <td>
+                                        <form method="POST"
+                                            action="{{ route('wrm.users.teacher.destroy', ['account' => $account->id, 'teacherId' => $related->id], false) }}"
+                                            onsubmit="return confirm('Cabut relasi pembimbing ini?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-outline-danger btn-sm">Cabut</button>
+                                        </form>
+                                    </td>
+                                @endif
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="{{ $account->role === 'murid' ? 4 : 3 }}"
+                                    class="text-center text-muted py-3">Belum ada relasi pembimbing.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    @endif
+
 @endsection
 
 @push('scripts')
@@ -503,13 +571,14 @@
                 const needsLanguage = currentRole === 'pengajar' || currentRole === 'murid';
                 languageSelect.required = needsLanguage;
                 if (languageHint) {
-                    languageHint.textContent = needsLanguage
-                        ? 'Wajib diisi untuk Pengajar dan Murid.'
-                        : 'Opsional untuk WRM / Staff AA.';
+                    languageHint.textContent = needsLanguage ?
+                        'Wajib diisi untuk Pengajar dan Murid.' :
+                        'Opsional untuk WRM / Staff AA.';
                 }
             }
 
             syncLanguageRequirement();
+            role?.addEventListener('change', syncLanguageRequirement);
 
 
             // ==========================
@@ -623,10 +692,7 @@
             expiry.addEventListener('input', updatePreview);
 
             if (role) {
-                role.addEventListener('change', function() {
-                    syncLanguageRequirement();
-                    updateVisibility();
-                });
+                role.addEventListener('change', updateVisibility);
             }
 
             action.addEventListener('change', updateVisibility);
