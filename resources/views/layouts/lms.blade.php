@@ -389,6 +389,67 @@
                 gap: 8px;
             }
         }
+
+        /* ==========================
+   PROFILE DROPDOWN
+========================== */
+
+        .profile-dropdown-toggle {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: transparent;
+            border: none;
+            padding: 5px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+
+        .profile-dropdown-toggle:hover {
+            background: #f1f5f9;
+        }
+
+        .profile-chevron {
+            font-size: 12px;
+            color: #64748b;
+            transition: transform 0.2s ease;
+        }
+
+        .profile-dropdown-toggle[aria-expanded="true"] .profile-chevron {
+            transform: rotate(180deg);
+        }
+
+        .profile-dropdown-menu {
+            min-width: 220px;
+            padding: 8px;
+            margin-top: 10px !important;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+        }
+
+        .profile-logout {
+            padding: 10px 12px;
+            font-size: 14px;
+            border-radius: 8px;
+            transition: background 0.2s ease;
+        }
+
+        .profile-logout:hover {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+
+        @media (max-width: 768px) {
+            .profile-dropdown-toggle {
+                gap: 8px;
+            }
+
+            .profile-dropdown-menu {
+                min-width: 200px;
+            }
+        }
     </style>
 
     @stack('styles')
@@ -583,37 +644,7 @@
 
 
 
-            {{-- SIDEBAR FOOTER --}}
-
-            <div class="sidebar-footer">
-
-                {{-- <div class="sidebar-role">
-
-                    {{ $roleName }}
-
-                </div>
-
-                <div class="sidebar-user">
-
-                    {{ $user->name }}
-
-                </div> --}}
-
-                <form action="{{ route('logout', [], false) }}" method="POST">
-
-                    @csrf
-
-                    <button type="submit" class="logout-button">
-
-                        <i class="bi bi-box-arrow-right"></i>
-
-                        Logout
-
-                    </button>
-
-                </form>
-
-            </div>
+            
 
         </aside>
 
@@ -659,32 +690,67 @@
 
                 {{-- RIGHT HEADER PROFILE --}}
 
+                {{-- RIGHT HEADER PROFILE --}}
+
                 <div class="lms-header-profile">
 
-                    {{-- USER INFORMATION --}}
+                    <div class="dropdown">
 
-                    <div class="header-profile-info">
+                        <button type="button" class="profile-dropdown-toggle" data-bs-toggle="dropdown"
+                            aria-expanded="false">
 
-                        <div class="header-profile-name">
+                            <div class="header-profile-info">
 
-                            {{ $user->name }}
+                                <div class="header-profile-name">
+                                    {{ $user->name }}
+                                </div>
+
+                                <div class="header-profile-role">
+                                    {{ $roleName }}
+                                </div>
+
+                            </div>
+
+                            <div class="header-profile-avatar">
+                                <i class="bi bi-person-fill"></i>
+                            </div>
+
+                            <i class="bi bi-chevron-down profile-chevron"></i>
+
+                        </button>
+
+                        {{-- DROPDOWN MENU --}}
+
+                        <div class="dropdown-menu dropdown-menu-end profile-dropdown-menu">
+
+                            <div class="px-3 py-2">
+
+                                <div class="fw-semibold text-dark">
+                                    {{ $user->name }}
+                                </div>
+
+                                <small class="text-muted">
+                                    {{ $roleName }}
+                                </small>
+
+                            </div>
+
+                            <hr class="dropdown-divider">
+
+                            <form action="{{ route('logout', [], false) }}" method="POST" class="mb-0">
+
+                                @csrf
+
+                                <button type="submit" class="dropdown-item text-danger profile-logout">
+
+                                    <i class="bi bi-box-arrow-right me-2"></i>
+                                    Logout
+
+                                </button>
+
+                            </form>
 
                         </div>
-
-                        <div class="header-profile-role">
-
-                            {{ $roleName }}
-
-                        </div>
-
-                    </div>
-
-
-                    {{-- USER AVATAR --}}
-
-                    <div class="header-profile-avatar">
-
-                        <i class="bi bi-person-fill"></i>
 
                     </div>
 
