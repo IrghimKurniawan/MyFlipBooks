@@ -252,16 +252,36 @@
                             @endforeach
                         </div>
 
-                        {{-- 1. Pilih Penerima --}}
+                        {{-- Dropdown Bahasa di Section Assignment Baru --}}
                         <div class="mb-3">
                             <div class="d-flex align-items-center justify-content-between mb-1">
-                                <label class="form-label small fw-semibold text-dark mb-0">
-                                    Pilih Penerima <span class="text-danger">*</span>
+                                <label class="form-label small fw-semibold text-dark mb-0" for="assignmentLanguageFilter">
+                                    Bahasa
                                 </label>
                                 <span class="badge bg-primary-subtle text-primary" id="selectedBooksCountBadge">
                                     {{ count($oldBookIds) }} buku dipilih
                                 </span>
                             </div>
+                            <select id="assignmentLanguageFilter" class="form-select rounded-3 bg-light border">
+                                <option value="">Semua Bahasa</option>
+                                @foreach ($foldersList as $folder)
+                                    <option value="{{ $folder['name'] }}" data-folder-id="{{ $folder['id'] }}">
+                                        {{ $folder['name'] }}
+                                    </option>
+                                @endforeach
+                                @foreach ($fallbackLabels as $label)
+                                    @if (!$foldersList->pluck('name')->contains($label))
+                                        <option value="{{ $label }}">{{ $label }}</option>
+                                    @endif
+                                @endforeach
+                            </select>
+                        </div>
+
+                        {{-- 1. Pilih Penerima --}}
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold text-dark mb-1">
+                                Pilih Penerima <span class="text-danger">*</span>
+                            </label>
 
                             <div class="position-relative mb-2">
                                 <i class="bi bi-search text-muted position-absolute top-50 start-0 translate-middle-y ms-3 small"></i>
@@ -533,8 +553,20 @@
                             </p>
                         </div>
 
-                        <div class="d-flex align-items-center gap-2">
-                            <div class="position-relative" style="min-width: 190px;">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <select id="assignmentLanguageTableFilter" class="form-select form-select-sm rounded-3 bg-light border py-2" style="width: 165px;">
+                                <option value="">Semua Bahasa</option>
+                                @foreach ($foldersList as $folder)
+                                    <option value="{{ $folder['name'] }}">{{ $folder['name'] }}</option>
+                                @endforeach
+                                @foreach ($fallbackLabels as $label)
+                                    @if (!$foldersList->pluck('name')->contains($label))
+                                        <option value="{{ $label }}">{{ $label }}</option>
+                                    @endif
+                                @endforeach
+                            </select>
+
+                            <div class="position-relative" style="min-width: 180px;">
                                 <i class="bi bi-search text-muted position-absolute top-50 start-0 translate-middle-y ms-3 small"></i>
                                 <input type="text" id="assignmentSearchInput" class="form-control form-control-sm rounded-3 bg-light border ps-5 py-2" placeholder="Cari assignment...">
                             </div>
@@ -552,6 +584,7 @@
                             <thead class="table-light small text-muted">
                                 <tr>
                                     <th class="py-3">Buku</th>
+                                    <th class="py-3">Bahasa</th>
                                     <th class="py-3">Penerima</th>
                                     <th class="py-3">Diberikan oleh</th>
                                     <th class="py-3">Sumber</th>
@@ -564,12 +597,20 @@
                             <tbody>
                                 @forelse ($assignments as $assignment)
                                     @php
-                                        $expiry  = $assignment->expires_at ? Carbon::parse($assignment->expires_at) : null;
+                                        $expiry = $assignment->expires_at ? Carbon::parse($assignment->expires_at) : null;
                                         $expired = $expiry && $expiry->isPast();
+                                        $defaultEditDate = ($expiry && !$expired)
+                                            ? $expiry->copy()->timezone('Asia/Jakarta')->format('Y-m-d')
+                                            : now()->addDays(30)->format('Y-m-d');
+                                        $rowLangLabel = (string) ($assignment->book_language_label ?? '');
+                                        $sourceType = (string) ($assignment->source_type ?? 'staff');
+                                        $sourceLabel = (string) ($assignment->source_label ?? 'Staff');
+                                        $sourceName = (string) ($assignment->source_name ?? $assignment->grantor_name ?? '-');
                                     @endphp
                                     <tr
                                         class="assignment-row"
-                                        data-search="{{ strtolower($assignment->title . ' ' . $assignment->recipient_name . ' ' . $assignment->grantor_name) }}"
+                                        data-language="{{ $rowLangLabel }}"
+                                        data-search="{{ strtolower($assignment->title . ' ' . $rowLangLabel . ' ' . $assignment->recipient_name . ' ' . $assignment->grantor_name . ' ' . $sourceLabel . ' ' . $sourceName) }}"
                                         data-status="{{ $expired ? 'expired' : 'berlaku' }}"
                                     >
                                         <td class="py-3">
@@ -577,6 +618,12 @@
                                                 <div class="ab2-mini-cover" style="width: 30px; height: 40px; font-size: 0.5rem;">PDF</div>
                                                 <span class="fw-semibold text-dark small">{{ $assignment->title }}</span>
                                             </div>
+                                        </td>
+
+                                        <td class="py-3">
+                                            <span class="badge bg-light text-dark border fw-normal">
+                                                {{ $rowLangLabel !== '' ? $rowLangLabel : '-' }}
+                                            </span>
                                         </td>
 
                                         <td class="py-3">
@@ -591,9 +638,19 @@
                                         <td class="py-3 small text-dark">{{ $assignment->grantor_name }}</td>
 
                                         <td class="py-3">
-                                            <span class="badge bg-light text-dark border fw-normal">
-                                                {{ $assignment->parent_id ? 'Diteruskan Pengajar' : 'Staff' }}
-                                            </span>
+                                            @if ($sourceType === 'admin')
+                                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-normal">
+                                                    Admin
+                                                </span>
+                                            @elseif ($sourceType === 'pengajar')
+                                                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle fw-normal">
+                                                    {{ $sourceLabel }} ({{ $sourceName }})
+                                                </span>
+                                            @else
+                                                <span class="badge bg-light text-dark border fw-normal">
+                                                    Staff
+                                                </span>
+                                            @endif
                                         </td>
 
                                         <td class="py-3 small text-muted">
@@ -626,23 +683,38 @@
                                         </td>
 
                                         <td class="py-2 text-end">
-                                            <form
-                                                action="{{ route('book-assignments.destroy', ['assignmentId' => $assignment->id], false) }}"
-                                                method="POST"
-                                                class="d-inline"
-                                                onsubmit="return confirm('Cabut akses buku ini? Assignment turunannya juga akan dicabut.')"
-                                            >
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-outline-danger btn-sm rounded-3 py-1 px-2 text-nowrap">
-                                                    <i class="bi bi-trash me-1"></i>{{ $expired ? 'Hapus' : 'Cabut Akses' }}
+                                            <div class="d-inline-flex align-items-center gap-1">
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-outline-primary btn-sm rounded-3 py-1 px-2 text-nowrap edit-assignment-duration-btn"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#editAssignmentDurationModal"
+                                                    data-update-url="{{ route('book-assignments.update', ['assignmentId' => $assignment->id], false) }}"
+                                                    data-book-title="{{ $assignment->title }}"
+                                                    data-recipient-name="{{ $assignment->recipient_name }}"
+                                                    data-expires-date="{{ $defaultEditDate }}"
+                                                >
+                                                    <i class="bi bi-pencil-square me-1"></i>Edit Durasi
                                                 </button>
-                                            </form>
+
+                                                <form
+                                                    action="{{ route('book-assignments.destroy', ['assignmentId' => $assignment->id], false) }}"
+                                                    method="POST"
+                                                    class="d-inline"
+                                                    onsubmit="return confirm('Cabut akses buku ini? Assignment turunannya juga akan dicabut.')"
+                                                >
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm rounded-3 py-1 px-2 text-nowrap">
+                                                        <i class="bi bi-trash me-1"></i>{{ $expired ? 'Hapus' : 'Cabut Akses' }}
+                                                    </button>
+                                                </form>
+                                            </div>
                                         </td>
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="8" class="text-center text-muted py-5 small">
+                                        <td colspan="9" class="text-center text-muted py-5 small">
                                             Belum ada assignment buku.
                                         </td>
                                     </tr>
@@ -659,6 +731,60 @@
                 </div>
 
             </div>
+        </div>
+    </div>
+</div>
+
+{{-- Modal Edit Durasi Assignment --}}
+<div class="modal fade" id="editAssignmentDurationModal" tabindex="-1" aria-labelledby="editAssignmentDurationModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <form method="POST" id="editAssignmentDurationForm">
+                @csrf
+                @method('PATCH')
+
+                <div class="modal-header border-bottom-0 pb-2">
+                    <div>
+                        <h5 class="modal-title fw-bold fs-6 text-dark" id="editAssignmentDurationModalLabel">
+                            Edit Durasi Akses Buku
+                        </h5>
+                        <p class="text-muted small mb-0" id="editAssignmentMetaText">Perbarui tanggal berakhir akses</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+
+                <div class="modal-body pt-2">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                        <button type="button" class="ab2-preset-btn edit-duration-preset" data-days="7">7 Hari</button>
+                        <button type="button" class="ab2-preset-btn edit-duration-preset" data-days="14">14 Hari</button>
+                        <button type="button" class="ab2-preset-btn edit-duration-preset" data-days="30">30 Hari</button>
+                        <button type="button" class="ab2-preset-btn edit-duration-preset" data-days="90">90 Hari</button>
+                    </div>
+
+                    <label for="edit_expires_at" class="form-label small fw-semibold text-dark">
+                        Berlaku Sampai Tanggal <span class="text-danger">*</span>
+                    </label>
+                    <input
+                        type="date"
+                        id="edit_expires_at"
+                        name="expires_at"
+                        class="form-control rounded-3"
+                        min="{{ now()->addDay()->format('Y-m-d') }}"
+                        max="{{ now()->addDays(365)->format('Y-m-d') }}"
+                        required
+                    >
+                    <div class="form-text text-muted mt-2" id="edit-duration-helper" style="font-size: 0.75rem;">
+                        Akses berlaku hingga pukul 23:59 WIB pada tanggal yang dipilih (<span id="edit-duration-days-count" class="fw-semibold text-primary">30 hari</span> dari hari ini).
+                    </div>
+                </div>
+
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-light border rounded-3 btn-sm px-3" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary rounded-3 btn-sm px-3 fw-semibold text-white">
+                        Simpan Durasi
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
