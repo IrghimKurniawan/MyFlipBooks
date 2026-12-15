@@ -553,8 +553,20 @@
                             </p>
                         </div>
 
-                        <div class="d-flex align-items-center gap-2">
-                            <div class="position-relative" style="min-width: 190px;">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <select id="assignmentLanguageTableFilter" class="form-select form-select-sm rounded-3 bg-light border py-2" style="width: 165px;">
+                                <option value="">Semua Bahasa</option>
+                                @foreach ($foldersList as $folder)
+                                    <option value="{{ $folder['name'] }}">{{ $folder['name'] }}</option>
+                                @endforeach
+                                @foreach ($fallbackLabels as $label)
+                                    @if (!$foldersList->pluck('name')->contains($label))
+                                        <option value="{{ $label }}">{{ $label }}</option>
+                                    @endif
+                                @endforeach
+                            </select>
+
+                            <div class="position-relative" style="min-width: 180px;">
                                 <i class="bi bi-search text-muted position-absolute top-50 start-0 translate-middle-y ms-3 small"></i>
                                 <input type="text" id="assignmentSearchInput" class="form-control form-control-sm rounded-3 bg-light border ps-5 py-2" placeholder="Cari assignment...">
                             </div>
@@ -572,6 +584,7 @@
                             <thead class="table-light small text-muted">
                                 <tr>
                                     <th class="py-3">Buku</th>
+                                    <th class="py-3">Bahasa</th>
                                     <th class="py-3">Penerima</th>
                                     <th class="py-3">Diberikan oleh</th>
                                     <th class="py-3">Sumber</th>
@@ -589,10 +602,15 @@
                                         $defaultEditDate = ($expiry && !$expired)
                                             ? $expiry->copy()->timezone('Asia/Jakarta')->format('Y-m-d')
                                             : now()->addDays(30)->format('Y-m-d');
+                                        $rowLangLabel = (string) ($assignment->book_language_label ?? '');
+                                        $sourceType = (string) ($assignment->source_type ?? 'staff');
+                                        $sourceLabel = (string) ($assignment->source_label ?? 'Staff');
+                                        $sourceName = (string) ($assignment->source_name ?? $assignment->grantor_name ?? '-');
                                     @endphp
                                     <tr
                                         class="assignment-row"
-                                        data-search="{{ strtolower($assignment->title . ' ' . $assignment->recipient_name . ' ' . $assignment->grantor_name) }}"
+                                        data-language="{{ $rowLangLabel }}"
+                                        data-search="{{ strtolower($assignment->title . ' ' . $rowLangLabel . ' ' . $assignment->recipient_name . ' ' . $assignment->grantor_name . ' ' . $sourceLabel . ' ' . $sourceName) }}"
                                         data-status="{{ $expired ? 'expired' : 'berlaku' }}"
                                     >
                                         <td class="py-3">
@@ -600,6 +618,12 @@
                                                 <div class="ab2-mini-cover" style="width: 30px; height: 40px; font-size: 0.5rem;">PDF</div>
                                                 <span class="fw-semibold text-dark small">{{ $assignment->title }}</span>
                                             </div>
+                                        </td>
+
+                                        <td class="py-3">
+                                            <span class="badge bg-light text-dark border fw-normal">
+                                                {{ $rowLangLabel !== '' ? $rowLangLabel : '-' }}
+                                            </span>
                                         </td>
 
                                         <td class="py-3">
@@ -614,9 +638,19 @@
                                         <td class="py-3 small text-dark">{{ $assignment->grantor_name }}</td>
 
                                         <td class="py-3">
-                                            <span class="badge bg-light text-dark border fw-normal">
-                                                {{ $assignment->parent_id ? 'Diteruskan Pengajar' : 'Staff' }}
-                                            </span>
+                                            @if ($sourceType === 'admin')
+                                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-normal">
+                                                    Admin
+                                                </span>
+                                            @elseif ($sourceType === 'pengajar')
+                                                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle fw-normal">
+                                                    {{ $sourceLabel }} ({{ $sourceName }})
+                                                </span>
+                                            @else
+                                                <span class="badge bg-light text-dark border fw-normal">
+                                                    Staff
+                                                </span>
+                                            @endif
                                         </td>
 
                                         <td class="py-3 small text-muted">
@@ -680,7 +714,7 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="8" class="text-center text-muted py-5 small">
+                                        <td colspan="9" class="text-center text-muted py-5 small">
                                             Belum ada assignment buku.
                                         </td>
                                     </tr>

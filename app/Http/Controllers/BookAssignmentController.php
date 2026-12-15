@@ -116,25 +116,72 @@ class BookAssignmentController extends Controller
             ->orderBy('name')
             ->get($recipientColumns);
 
+        $assignmentSelects = [
+            'a.id',
+            'a.parent_id',
+            'a.created_at',
+            'a.expires_at',
+            'b.title',
+            'r.name as recipient_name',
+            'r.role as recipient_role',
+            'g.name as grantor_name',
+            'g.role as grantor_role',
+            'pg.name as parent_grantor_name',
+            'pg.role as parent_grantor_role',
+        ];
+        if ($bookFolderColumn) {
+            $assignmentSelects[] = DB::raw("b.{$bookFolderColumn} as book_folder_id");
+        }
+        if ($bookLangColumn) {
+            $assignmentSelects[] = DB::raw("b.{$bookLangColumn} as book_language");
+        }
+
         $assignments = DB::table('book_assignments as a')
             ->join('books as b', 'b.id', '=', 'a.book_id')
             ->join('users as r', 'r.id', '=', 'a.recipient_id')
             ->join('users as g', 'g.id', '=', 'a.assigned_by')
+            ->leftJoin('book_assignments as pa', 'pa.id', '=', 'a.parent_id')
+            ->leftJoin('users as pg', 'pg.id', '=', 'pa.assigned_by')
             ->when(!$admin, function ($q) use ($user) {
                 $q->where('a.assigned_by', $user->id);
             })
-            ->select(
-                'a.id',
-                'a.parent_id',
-                'a.created_at',
-                'a.expires_at',
-                'b.title',
-                'r.name as recipient_name',
-                'r.role as recipient_role',
-                'g.name as grantor_name'
-            )
+            ->select($assignmentSelects)
             ->orderByDesc('a.id')
-            ->paginate(15);
+            ->paginate(15)
+            ->through(function ($row) use ($folderMap) {
+                $fId = isset($row->book_folder_id) && $row->book_folder_id !== null
+                    ? (string) $row->book_folder_id
+                    : '';
+                $fName = $fId !== '' && $folderMap->has((int) $fId)
+                    ? (string) $folderMap->get((int) $fId)->name
+                    : '';
+                $row->book_language_label = $fName !== ''
+                    ? $fName
+                    : (string) ($row->book_language ?? '');
+
+                $rawRole = strtolower(trim((string) ($row->parent_id
+                    ? ($row->parent_grantor_role ?: $row->grantor_role)
+                    : $row->grantor_role)));
+
+                $effectiveName = (string) ($row->parent_id
+                    ? ($row->parent_grantor_name ?: $row->grantor_name)
+                    : $row->grantor_name);
+
+                if ($row->parent_id) {
+                    $row->source_type = 'pengajar';
+                    $row->source_label = 'Diteruskan Pengajar';
+                } elseif (in_array($rawRole, ['wrm', 'admin', 'superadmin'], true)) {
+                    $row->source_type = 'admin';
+                    $row->source_label = 'Admin';
+                } else {
+                    $row->source_type = 'staff';
+                    $row->source_label = 'Staff';
+                }
+
+                $row->source_name = $effectiveName !== '' ? $effectiveName : '-';
+
+                return $row;
+            });
 
         $folderOptions = $folderMap->values()->map(fn ($f) => [
             'id' => (string) $f->id,

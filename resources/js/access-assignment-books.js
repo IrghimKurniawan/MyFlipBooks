@@ -451,22 +451,27 @@ document.addEventListener('DOMContentLoaded', () => {
         editExpiresInput.addEventListener('change', syncEditDurationState);
     }
 
+    const assignLangTableFilter = document.getElementById('assignmentLanguageTableFilter');
     const assignSearch = document.getElementById('assignmentSearchInput');
     const assignStatus = document.getElementById('assignmentStatusFilter');
-    const assignRows = document.querySelectorAll('.assignment-row');
+    const assignRows = Array.from(document.querySelectorAll('.assignment-row'));
 
     if (assignRows.length > 0) {
         const filterAssignments = () => {
+            const langVal = (assignLangTableFilter?.value || '').trim();
             const kw = (assignSearch?.value || '').trim().toLowerCase();
             const st = assignStatus?.value || 'all';
 
             assignRows.forEach((row) => {
+                const rowLang = (row.dataset.language || '').trim();
+                const matchLang = langVal === '' || matchFilterValueToLang(langVal, rowLang);
                 const matchKw = !kw || (row.dataset.search || '').includes(kw);
                 const matchSt = st === 'all' || row.dataset.status === st;
-                row.style.display = matchKw && matchSt ? '' : 'none';
+                row.style.display = matchLang && matchKw && matchSt ? '' : 'none';
             });
         };
 
+        assignLangTableFilter?.addEventListener('change', filterAssignments);
         assignSearch?.addEventListener('input', filterAssignments);
         assignStatus?.addEventListener('change', filterAssignments);
     }
