@@ -6,6 +6,7 @@
     <meta charset="UTF-8">
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <title>@yield('title') - Kukche LMS</title>
 
@@ -269,7 +270,7 @@
         }
 
         /* ==========================
-   LMS HEADER PROFILE
+   LMS HEADER PROFILE & NOTIF
 ========================== */
 
         .lms-header {
@@ -303,15 +304,54 @@
             color: #1f2937;
         }
 
-        /* Profile */
-
         .lms-header-profile {
+            position: relative;
+            z-index: 200;
             display: flex;
             align-items: center;
             justify-content: flex-end;
             gap: 12px;
             margin-left: auto;
             min-width: 0;
+        }
+
+        .header-notif-btn {
+            position: relative;
+            width: 40px;
+            height: 40px;
+            flex-shrink: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+            color: #334155;
+            font-size: 18px;
+            cursor: pointer;
+            transition: background 0.2s ease, border-color 0.2s ease;
+        }
+
+        .header-notif-btn:hover {
+            background: #f1f5f9;
+            border-color: #cbd5e1;
+            color: #1e293b;
+        }
+
+        .header-notif-badge {
+            position: absolute;
+            top: -3px;
+            right: -3px;
+            min-width: 18px;
+            height: 18px;
+            padding: 0 5px;
+            border-radius: 999px;
+            background: #dc2626;
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: 700;
+            line-height: 18px;
+            text-align: center;
         }
 
         .header-profile-info {
@@ -356,8 +396,6 @@
             font-size: 27px;
         }
 
-        /* Responsive */
-
         @media (max-width: 768px) {
 
             .lms-header {
@@ -366,6 +404,12 @@
 
             .lms-page-title {
                 font-size: 14px;
+            }
+
+            .header-notif-btn {
+                width: 36px;
+                height: 36px;
+                font-size: 16px;
             }
 
             .header-profile-name {
@@ -451,6 +495,51 @@
                 min-width: 200px;
             }
         }
+
+        .notif-floating-popover {
+            position: absolute;
+            top: calc(100% + 10px);
+            right: 0;
+            width: 360px;
+            max-width: calc(100vw - 24px);
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14);
+            z-index: 1050;
+            overflow: hidden;
+        }
+
+        .notif-popover-header {
+            padding: 12px 16px;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: #f8fafc;
+        }
+
+        .notif-popover-body {
+            max-height: 340px;
+            overflow-y: auto;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .notif-popover-item {
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid #f1f5f9;
+            background: #ffffff;
+        }
+
+        .notif-popover-item.is-unread {
+            background: #eff6ff;
+            border-color: #bfdbfe;
+        }
     </style>
 
     @stack('styles')
@@ -533,7 +622,6 @@
                         </a>
                     @endif
 
-                    {{-- BUKU PEMBELAJARAN --}}
                     {{-- BUKU PEMBELAJARAN --}}
                     @if (in_array($role, ['aa', 'pengajar', 'murid'], true))
                         <a href="{{ route('learning.books.index', [], false) }}"
@@ -642,10 +730,6 @@
 
             </nav>
 
-
-
-
-
         </aside>
 
 
@@ -688,11 +772,76 @@
                 </div>
 
 
-                {{-- RIGHT HEADER PROFILE --}}
-
-                {{-- RIGHT HEADER PROFILE --}}
+                {{-- RIGHT HEADER PROFILE & NOTIF BUTTON --}}
+                @php
+                    $headerNotifService = app(\App\Services\DashboardNotificationService::class);
+                    $headerNotifList = $headerNotifService->getNotificationsForUser($user, 8);
+                    $headerUnreadNotifCount = $headerNotifList->where('is_unread', true)->count();
+                    $isStaffOrAdminHeader = $headerNotifService->isStaffOrAdminRole($role);
+                @endphp
 
                 <div class="lms-header-profile">
+                    <button type="button" id="layoutNotifBellBtn" class="header-notif-btn" title="Notifikasi"
+                        aria-label="Buka notifikasi" aria-expanded="false" aria-controls="notifFloatingPopover">
+                        <i class="bi bi-bell"></i>
+                        @if ($headerUnreadNotifCount > 0)
+                            <span class="header-notif-badge" id="layoutNotifBadge">{{ $headerUnreadNotifCount }}</span>
+                        @endif
+                    </button>
+
+                    <div id="notifFloatingPopover" class="notif-floating-popover" role="dialog"
+                        aria-label="Daftar Notifikasi" style="display: none;">
+                        <div class="notif-popover-header">
+                            <div>
+                                <div class="fw-bold text-dark small">Notifikasi</div>
+                                <div class="text-muted" style="font-size: 0.72rem;">
+                                    @if ($isStaffOrAdminHeader)
+                                        Pendaftaran akun baru &amp; chat Pengajar / Murid
+                                    @else
+                                        Jawaban / balasan chat dari Admin atau Staff
+                                    @endif
+                                </div>
+                            </div>
+                            @if ($headerUnreadNotifCount > 0)
+                                <form action="{{ route('notifications.read-all', [], false) }}" method="POST"
+                                    class="m-0">
+                                    @csrf
+                                    <button type="submit"
+                                        class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold"
+                                        style="font-size: 0.72rem;">
+                                        Tandai dibaca
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
+
+                        <div class="notif-popover-body">
+                            @forelse ($headerNotifList as $notif)
+                                <div class="notif-popover-item {{ $notif->is_unread ? 'is-unread' : '' }}">
+                                    <div class="d-flex align-items-start justify-content-between gap-2">
+                                        <div class="small fw-bold text-dark">{{ $notif->title }}</div>
+                                        <span class="text-muted flex-shrink-0" style="font-size: 0.68rem;">
+                                            {{ \Illuminate\Support\Carbon::parse($notif->created_at)->timezone('Asia/Jakarta')->diffForHumans() }}
+                                        </span>
+                                    </div>
+                                    <div class="text-muted mt-1" style="font-size: 0.76rem; line-height: 1.35;">
+                                        {{ $notif->body }}
+                                    </div>
+                                    @if (!empty($notif->target_url))
+                                        <a href="{{ $notif->target_url }}"
+                                            class="d-inline-block mt-1 fw-semibold text-primary"
+                                            style="font-size: 0.73rem;">
+                                            Buka halaman &rarr;
+                                        </a>
+                                    @endif
+                                </div>
+                            @empty
+                                <div class="text-center text-muted py-4" style="font-size: 0.78rem;">
+                                    Belum ada notifikasi baru.
+                                </div>
+                            @endforelse
+                        </div>
+                    </div>
 
                     <div class="dropdown">
 
@@ -759,7 +908,6 @@
             </header>
 
 
-
             <main class="lms-content">
 
                 @if (session('success'))
@@ -779,7 +927,7 @@
     </div>
 
 
-    {{-- MOBILE SIDEBAR SCRIPT --}}
+    {{-- MOBILE SIDEBAR & NOTIF POPOVER SCRIPT --}}
 
     <script>
         document.addEventListener('DOMContentLoaded', function() {
@@ -800,27 +948,60 @@
 
             }
 
-            toggle.addEventListener('click', function() {
+            if (toggle && sidebar && overlay) {
+                toggle.addEventListener('click', function() {
 
-                setSidebar(!sidebar.classList.contains('show'));
+                    setSidebar(!sidebar.classList.contains('show'));
 
-            });
+                });
 
-            overlay.addEventListener('click', function() {
+                overlay.addEventListener('click', function() {
 
-                setSidebar(false);
+                    setSidebar(false);
 
-            });
+                });
+            }
 
             document.addEventListener('keydown', function(event) {
 
                 if (event.key === 'Escape') {
 
                     setSidebar(false);
+                    closeNotifPopover();
 
                 }
 
             });
+
+            const bellBtn = document.getElementById('layoutNotifBellBtn');
+            const popover = document.getElementById('notifFloatingPopover');
+
+            function closeNotifPopover() {
+                if (!popover || !bellBtn) return;
+                popover.style.display = 'none';
+                bellBtn.setAttribute('aria-expanded', 'false');
+            }
+
+            if (bellBtn && popover) {
+                bellBtn.addEventListener('click', function(event) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const isOpen = popover.style.display === 'block';
+                    closeNotifPopover();
+                    if (!isOpen) {
+                        popover.style.display = 'block';
+                        bellBtn.setAttribute('aria-expanded', 'true');
+                    }
+                });
+
+                popover.addEventListener('click', function(event) {
+                    event.stopPropagation();
+                });
+
+                document.addEventListener('click', function() {
+                    closeNotifPopover();
+                });
+            }
 
         });
     </script>
