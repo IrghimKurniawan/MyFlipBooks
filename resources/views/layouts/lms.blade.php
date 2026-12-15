@@ -7,7 +7,7 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>@yield('title') - MyFlipbook LMS</title>
+    <title>@yield('title') - Kukche LMS</title>
 
     {{-- Bootstrap Icons --}}
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -493,9 +493,14 @@
 
             <div class="sidebar-brand">
 
-                <i class="bi bi-book"></i>
-
-                <span>MyFlipbook LMS</span>
+                <img src="{{ asset('images/header.png') }}" alt="Kukche Languages"
+                    style="
+        width: 170px !important;
+        height: 50px !important;
+        max-width: 100% !important;
+        object-fit: contain !important;
+        display: block;
+    ">
 
             </div>
 
