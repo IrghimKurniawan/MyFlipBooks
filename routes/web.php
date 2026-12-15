@@ -263,14 +263,6 @@ Route::middleware(['auth', 'active'])->group(function () {
     |--------------------------------------------------------------------------
     */
 
-    /*
-|--------------------------------------------------------------------------
-| JADWAL MENGAJAR (UPLOAD EXCEL/PDF & KELOLA KALENDER)
-|--------------------------------------------------------------------------
-| WRM & AA ONLY
-|--------------------------------------------------------------------------
-*/
-
     Route::prefix('schedules')
         ->name('schedules.')
         ->middleware('role:wrm,aa')
@@ -499,6 +491,13 @@ Route::middleware(['auth', 'active'])->group(function () {
                 BookAssignmentController::class,
                 'store'
             ])->name('store');
+
+            // Edit Durasi Assignment
+            Route::patch('/{assignmentId}', [
+                BookAssignmentController::class,
+                'update'
+            ])->whereNumber('assignmentId')
+                ->name('update');
 
             // Cabut Assignment
             Route::delete('/{assignmentId}', [
