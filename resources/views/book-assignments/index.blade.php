@@ -252,16 +252,36 @@
                             @endforeach
                         </div>
 
-                        {{-- 1. Pilih Penerima --}}
+                        {{-- Dropdown Bahasa di Section Assignment Baru --}}
                         <div class="mb-3">
                             <div class="d-flex align-items-center justify-content-between mb-1">
-                                <label class="form-label small fw-semibold text-dark mb-0">
-                                    Pilih Penerima <span class="text-danger">*</span>
+                                <label class="form-label small fw-semibold text-dark mb-0" for="assignmentLanguageFilter">
+                                    Bahasa
                                 </label>
                                 <span class="badge bg-primary-subtle text-primary" id="selectedBooksCountBadge">
                                     {{ count($oldBookIds) }} buku dipilih
                                 </span>
                             </div>
+                            <select id="assignmentLanguageFilter" class="form-select rounded-3 bg-light border">
+                                <option value="">Semua Bahasa</option>
+                                @foreach ($foldersList as $folder)
+                                    <option value="{{ $folder['name'] }}" data-folder-id="{{ $folder['id'] }}">
+                                        {{ $folder['name'] }}
+                                    </option>
+                                @endforeach
+                                @foreach ($fallbackLabels as $label)
+                                    @if (!$foldersList->pluck('name')->contains($label))
+                                        <option value="{{ $label }}">{{ $label }}</option>
+                                    @endif
+                                @endforeach
+                            </select>
+                        </div>
+
+                        {{-- 1. Pilih Penerima --}}
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold text-dark mb-1">
+                                Pilih Penerima <span class="text-danger">*</span>
+                            </label>
 
                             <div class="position-relative mb-2">
                                 <i class="bi bi-search text-muted position-absolute top-50 start-0 translate-middle-y ms-3 small"></i>

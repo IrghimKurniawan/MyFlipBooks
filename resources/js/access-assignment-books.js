@@ -2,6 +2,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const selectedBookIdsInputs = document.getElementById('selectedBookIdsInputs');
     const selectedBooksCountBadge = document.getElementById('selectedBooksCountBadge');
 
+    const assignmentLangFilter = document.getElementById('assignmentLanguageFilter');
     const catalogRows = Array.from(document.querySelectorAll('.catalog-book-row'));
     const catalogCheckboxes = Array.from(document.querySelectorAll('.catalog-book-checkbox'));
     const selectAllVisibleBooks = document.getElementById('selectAllVisibleBooks');
@@ -74,19 +75,36 @@ document.addEventListener('DOMContentLoaded', () => {
             || normFilter.includes(normTarget);
     };
 
-    const resolveMatchingFilterOptionValue = (memberLang) => {
-        if (!catalogLangFilter || !memberLang) return '';
-        const options = Array.from(catalogLangFilter.options).filter((o) => String(o.value || '').trim() !== '');
-        const normMember = normalizeLang(memberLang);
+    const resolveMatchingOptionValue = (selectEl, rawLang) => {
+        if (!selectEl || !rawLang) return '';
+        const options = Array.from(selectEl.options).filter((o) => String(o.value || '').trim() !== '');
+        const normTarget = normalizeLang(rawLang);
 
-        const exactMatch = options.find((o) => normalizeLang(o.value) === normMember);
+        const exactMatch = options.find((o) => normalizeLang(o.value) === normTarget);
         if (exactMatch) return exactMatch.value;
 
         const partialMatch = options.find((o) => {
             const normOpt = normalizeLang(o.value);
-            return normOpt.includes(normMember) || normMember.includes(normOpt);
+            return normOpt.includes(normTarget) || normTarget.includes(normOpt);
         });
         return partialMatch ? partialMatch.value : '';
+    };
+
+    const syncLanguageDropdowns = (sourceValue, sourceEl) => {
+        const matchedAssignmentVal = sourceEl === assignmentLangFilter
+            ? sourceValue
+            : resolveMatchingOptionValue(assignmentLangFilter, sourceValue);
+
+        const matchedCatalogVal = sourceEl === catalogLangFilter
+            ? sourceValue
+            : resolveMatchingOptionValue(catalogLangFilter, sourceValue);
+
+        if (assignmentLangFilter && assignmentLangFilter.value !== matchedAssignmentVal) {
+            assignmentLangFilter.value = matchedAssignmentVal;
+        }
+        if (catalogLangFilter && catalogLangFilter.value !== matchedCatalogVal) {
+            catalogLangFilter.value = matchedCatalogVal;
+        }
     };
 
     const syncRecipientGroupVisibility = () => {
@@ -100,26 +118,26 @@ document.addEventListener('DOMContentLoaded', () => {
     const filterRecipients = () => {
         if (!recipientItems.length) return;
         const kw = (recipientSearch?.value || '').trim().toLowerCase();
-        const selectedFilterLang = (catalogLangFilter?.value || '').trim();
+        const activeLang = (assignmentLangFilter?.value || catalogLangFilter?.value || '').trim();
 
         recipientItems.forEach((item) => {
             const matchKw = !kw || (item.dataset.search || '').includes(kw);
 
-            let matchFilterLang = true;
-            if (selectedFilterLang !== '') {
+            let matchLang = true;
+            if (activeLang !== '') {
                 const memberLang = (item.dataset.language || '').trim();
                 if (memberLang !== '') {
-                    matchFilterLang = matchFilterValueToLang(selectedFilterLang, memberLang);
+                    matchLang = matchFilterValueToLang(activeLang, memberLang);
                 } else {
                     const assignedList = String(item.dataset.assignedLanguages || '')
                         .split('|')
                         .map((s) => s.trim())
                         .filter((s) => s !== '');
-                    matchFilterLang = assignedList.some((lang) => matchFilterValueToLang(selectedFilterLang, lang));
+                    matchLang = assignedList.some((lang) => matchFilterValueToLang(activeLang, lang));
                 }
             }
 
-            item.style.display = matchKw && matchFilterLang ? 'flex' : 'none';
+            item.style.display = matchKw && matchLang ? 'flex' : 'none';
         });
 
         syncRecipientGroupVisibility();
@@ -127,9 +145,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const filterBookCatalog = () => {
         if (!catalogRows.length) return;
+        const activeLang = (catalogLangFilter?.value || assignmentLangFilter?.value || '').trim();
         const selectedOpt = catalogLangFilter?.options[catalogLangFilter.selectedIndex];
         const selectedFolderId = (selectedOpt?.dataset?.folderId || '').trim();
-        const selectedLang = (catalogLangFilter?.value || '').trim();
         const kw = (catalogSearchInput?.value || '').trim().toLowerCase();
 
         let visibleCount = 0;
@@ -141,7 +159,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const matchFolder = selectedFolderId !== ''
                 ? rowFolderId === selectedFolderId
-                : matchFilterValueToLang(selectedLang, rowLang);
+                : matchFilterValueToLang(activeLang, rowLang);
             const matchKw = kw === '' || rowSearch.includes(kw);
             const show = matchFolder && matchKw;
 
@@ -175,13 +193,9 @@ document.addEventListener('DOMContentLoaded', () => {
         filterRecipients();
     };
 
-    const applyRecipientLanguageToBookFilter = (memberLang) => {
-        if (!catalogLangFilter) return;
-        const matchedValue = resolveMatchingFilterOptionValue(memberLang);
-        if (matchedValue) {
-            catalogLangFilter.value = matchedValue;
-            filterBookCatalog();
-        }
+    const applyLanguageSelection = (rawLang, sourceEl = null) => {
+        syncLanguageDropdowns(rawLang, sourceEl);
+        filterBookCatalog();
     };
 
     if (catalogCheckboxes.length > 0) {
@@ -276,13 +290,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
         clearSelectedBooksBtn?.addEventListener('click', () => {
             selectedBookMap.clear();
-            if (catalogLangFilter) {
-                catalogLangFilter.value = '';
-            }
+            applyLanguageSelection('', null);
             syncMultiBookUI();
         });
 
-        catalogLangFilter?.addEventListener('change', filterBookCatalog);
+        assignmentLangFilter?.addEventListener('change', () => {
+            applyLanguageSelection(assignmentLangFilter.value, assignmentLangFilter);
+        });
+
+        catalogLangFilter?.addEventListener('change', () => {
+            applyLanguageSelection(catalogLangFilter.value, catalogLangFilter);
+        });
+
         catalogSearchInput?.addEventListener('input', filterBookCatalog);
 
         filterBookCatalog();
@@ -315,14 +334,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 renderSelectedPills();
                 if (cb.checked) {
                     const memberLang = (cb.dataset.language || '').trim();
-                    applyRecipientLanguageToBookFilter(memberLang);
+                    if (memberLang) {
+                        applyLanguageSelection(memberLang, null);
+                    }
                 } else {
                     const lastChecked = [...checkboxes].reverse().find((item) => item.checked && (item.dataset.language || '').trim() !== '');
                     if (lastChecked) {
-                        applyRecipientLanguageToBookFilter(lastChecked.dataset.language);
-                    } else if (catalogLangFilter) {
-                        catalogLangFilter.value = '';
-                        filterBookCatalog();
+                        applyLanguageSelection(lastChecked.dataset.language, null);
                     }
                 }
             });
@@ -331,7 +349,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderSelectedPills();
         const initialCheckedWithLang = [...checkboxes].reverse().find((item) => item.checked && (item.dataset.language || '').trim() !== '');
         if (initialCheckedWithLang) {
-            applyRecipientLanguageToBookFilter(initialCheckedWithLang.dataset.language);
+            applyLanguageSelection(initialCheckedWithLang.dataset.language, null);
         }
     }
 
