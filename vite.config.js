@@ -16,6 +16,7 @@ export default defineConfig({
                 'resources/js/virtual-keyboard.js',
                 'resources/js/support-chat.js',
                 'resources/js/quiz-essay-grading.js',
+                'resources/js/unified-support-chat.js',
             ],
             refresh: true,
         }),

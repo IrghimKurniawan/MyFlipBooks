@@ -829,7 +829,13 @@
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     @auth
-        @include('components.support-chat')
+
+        @if (in_array(auth()->user()->role, ['wrm', 'aa'], true) && !request()->routeIs('guest-chat.admin.index'))
+            @include('components.unified-support-chat')
+        @else
+            @include('components.support-chat')
+        @endif
+
     @endauth
 
     @vite('resources/js/support-chat.js')
