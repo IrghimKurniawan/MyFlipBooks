@@ -16,6 +16,7 @@
 
     <!-- Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('css/support-chat.css') }}">
 
     <style>
         * {
@@ -605,7 +606,7 @@
                     </a>
                 </div>
 
-                @if (in_array($role, ['wrm', 'aa',], true))
+                @if (in_array($role, ['wrm', 'aa'], true))
                     <div class="menu-title">Manajemen Akses</div>
                     <div class="submenu">
                         @if (in_array($role, ['wrm', 'aa'], true))
@@ -622,6 +623,17 @@
                         </a>
                     </div>
                 @endif
+                @if (in_array($role, ['wrm', 'aa'], true))
+                    <a href="{{ route('guest-chat.admin.index', [], false) }}"
+                        class="menu-link {{ request()->routeIs('guest-chat.admin.*') ? 'active' : '' }}">
+
+                        <i class="bi bi-chat-dots"></i>
+
+                        Chat Aktivasi Akun
+
+                    </a>
+                @endif
+
 
             </nav>
 
@@ -811,7 +823,11 @@
     @stack('scripts')
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    @auth
+        @include('components.support-chat')
+    @endauth
 
+    @vite('resources/js/support-chat.js')
 </body>
 
 </html>

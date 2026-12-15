@@ -34,6 +34,8 @@ use App\Http\Controllers\MatchUpController;
 use App\Http\Controllers\UnjumbleController;
 use App\Http\Controllers\HomeworkController;
 
+use App\Http\Controllers\SupportChatController;
+use App\Http\Controllers\GuestSupportChatController;
 
 
 /*
@@ -66,7 +68,70 @@ Route::middleware('guest')->group(function () {
 | AUTHENTICATED ROUTES
 |--------------------------------------------------------------------------
 */
+Route::prefix('guest-chat')
+    ->name('guest-chat.')
+    ->group(function () {
 
+        // Pengunjung sebelum login
+    
+        Route::get('/', [
+            GuestSupportChatController::class,
+            'state'
+        ])->name('state');
+
+        Route::post('/start', [
+            GuestSupportChatController::class,
+            'start'
+        ])->middleware('throttle:5,1')
+            ->name('start');
+
+        Route::post('/message', [
+            GuestSupportChatController::class,
+            'guestSend'
+        ])->middleware('throttle:30,1')
+            ->name('send');
+
+        Route::post('/auth', [
+            GuestSupportChatController::class,
+            'authGuest'
+        ])->middleware('throttle:30,1')
+            ->name('auth');
+
+        // WRM dan AA
+    
+        Route::prefix('admin')
+            ->name('admin.')
+            ->middleware(['auth', 'active', 'role:wrm,aa'])
+            ->group(function () {
+
+                Route::view('/', 'guest-chat.index')
+                    ->name('index');
+
+                Route::get('/inbox', [
+                    GuestSupportChatController::class,
+                    'inbox'
+                ])->name('inbox');
+
+                Route::post('/auth', [
+                    GuestSupportChatController::class,
+                    'authAdmin'
+                ])->middleware('throttle:30,1')
+                    ->name('auth');
+
+                Route::get('/{conversation}/messages', [
+                    GuestSupportChatController::class,
+                    'adminMessages'
+                ])->whereUuid('conversation')
+                    ->name('messages');
+
+                Route::post('/{conversation}/messages', [
+                    GuestSupportChatController::class,
+                    'adminSend'
+                ])->whereUuid('conversation')
+                    ->middleware('throttle:30,1')
+                    ->name('send');
+            });
+    });
 Route::middleware(['auth', 'active'])->group(function () {
     /*
 |--------------------------------------------------------------------------
@@ -74,7 +139,54 @@ Route::middleware(['auth', 'active'])->group(function () {
 |--------------------------------------------------------------------------
 | MURID & PENGAJAR
 |--------------------------------------------------------------------------
+*/  /*
+|--------------------------------------------------------------------------
+| LIVE CHAT BANTUAN
+|--------------------------------------------------------------------------
 */
+
+    Route::prefix('support-chat')
+        ->name('support-chat.')
+        ->middleware('role:wrm,aa,pengajar,murid')
+        ->group(function () {
+
+            // Inbox WRM & AA
+    
+            Route::get('/', [
+                SupportChatController::class,
+                'inbox'
+            ])->middleware('role:wrm,aa')
+                ->name('inbox');
+
+
+            // Private WebSocket Authorization
+    
+            Route::post('/auth', [
+                SupportChatController::class,
+                'authorizeChannel'
+            ])->middleware('throttle:30,1')
+                ->name('auth');
+
+
+            // Ambil pesan
+    
+            Route::get('/{owner}', [
+                SupportChatController::class,
+                'messages'
+            ])->whereNumber('owner')
+                ->name('messages');
+
+
+            // Kirim pesan
+    
+            Route::post('/{owner}', [
+                SupportChatController::class,
+                'store'
+            ])->whereNumber('owner')
+                ->middleware('throttle:30,1')
+                ->name('store');
+
+        });
 
     Route::prefix('homework')
         ->name('homework.')

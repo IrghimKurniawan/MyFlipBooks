@@ -14,7 +14,7 @@ export default defineConfig({
                 'resources/js/quiz-editor.js',
                 'resources/js/flashcard-game.js',
                 'resources/js/virtual-keyboard.js',
-
+                'resources/js/support-chat.js',
                 'resources/js/quiz-essay-grading.js',
             ],
             refresh: true,
