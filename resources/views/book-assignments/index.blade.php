@@ -584,8 +584,11 @@
                             <tbody>
                                 @forelse ($assignments as $assignment)
                                     @php
-                                        $expiry  = $assignment->expires_at ? Carbon::parse($assignment->expires_at) : null;
+                                        $expiry = $assignment->expires_at ? Carbon::parse($assignment->expires_at) : null;
                                         $expired = $expiry && $expiry->isPast();
+                                        $defaultEditDate = ($expiry && !$expired)
+                                            ? $expiry->copy()->timezone('Asia/Jakarta')->format('Y-m-d')
+                                            : now()->addDays(30)->format('Y-m-d');
                                     @endphp
                                     <tr
                                         class="assignment-row"
@@ -646,18 +649,33 @@
                                         </td>
 
                                         <td class="py-2 text-end">
-                                            <form
-                                                action="{{ route('book-assignments.destroy', ['assignmentId' => $assignment->id], false) }}"
-                                                method="POST"
-                                                class="d-inline"
-                                                onsubmit="return confirm('Cabut akses buku ini? Assignment turunannya juga akan dicabut.')"
-                                            >
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-outline-danger btn-sm rounded-3 py-1 px-2 text-nowrap">
-                                                    <i class="bi bi-trash me-1"></i>{{ $expired ? 'Hapus' : 'Cabut Akses' }}
+                                            <div class="d-inline-flex align-items-center gap-1">
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-outline-primary btn-sm rounded-3 py-1 px-2 text-nowrap edit-assignment-duration-btn"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#editAssignmentDurationModal"
+                                                    data-update-url="{{ route('book-assignments.update', ['assignmentId' => $assignment->id], false) }}"
+                                                    data-book-title="{{ $assignment->title }}"
+                                                    data-recipient-name="{{ $assignment->recipient_name }}"
+                                                    data-expires-date="{{ $defaultEditDate }}"
+                                                >
+                                                    <i class="bi bi-pencil-square me-1"></i>Edit Durasi
                                                 </button>
-                                            </form>
+
+                                                <form
+                                                    action="{{ route('book-assignments.destroy', ['assignmentId' => $assignment->id], false) }}"
+                                                    method="POST"
+                                                    class="d-inline"
+                                                    onsubmit="return confirm('Cabut akses buku ini? Assignment turunannya juga akan dicabut.')"
+                                                >
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm rounded-3 py-1 px-2 text-nowrap">
+                                                        <i class="bi bi-trash me-1"></i>{{ $expired ? 'Hapus' : 'Cabut Akses' }}
+                                                    </button>
+                                                </form>
+                                            </div>
                                         </td>
                                     </tr>
                                 @empty
@@ -679,6 +697,60 @@
                 </div>
 
             </div>
+        </div>
+    </div>
+</div>
+
+{{-- Modal Edit Durasi Assignment --}}
+<div class="modal fade" id="editAssignmentDurationModal" tabindex="-1" aria-labelledby="editAssignmentDurationModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <form method="POST" id="editAssignmentDurationForm">
+                @csrf
+                @method('PATCH')
+
+                <div class="modal-header border-bottom-0 pb-2">
+                    <div>
+                        <h5 class="modal-title fw-bold fs-6 text-dark" id="editAssignmentDurationModalLabel">
+                            Edit Durasi Akses Buku
+                        </h5>
+                        <p class="text-muted small mb-0" id="editAssignmentMetaText">Perbarui tanggal berakhir akses</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+
+                <div class="modal-body pt-2">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                        <button type="button" class="ab2-preset-btn edit-duration-preset" data-days="7">7 Hari</button>
+                        <button type="button" class="ab2-preset-btn edit-duration-preset" data-days="14">14 Hari</button>
+                        <button type="button" class="ab2-preset-btn edit-duration-preset" data-days="30">30 Hari</button>
+                        <button type="button" class="ab2-preset-btn edit-duration-preset" data-days="90">90 Hari</button>
+                    </div>
+
+                    <label for="edit_expires_at" class="form-label small fw-semibold text-dark">
+                        Berlaku Sampai Tanggal <span class="text-danger">*</span>
+                    </label>
+                    <input
+                        type="date"
+                        id="edit_expires_at"
+                        name="expires_at"
+                        class="form-control rounded-3"
+                        min="{{ now()->addDay()->format('Y-m-d') }}"
+                        max="{{ now()->addDays(365)->format('Y-m-d') }}"
+                        required
+                    >
+                    <div class="form-text text-muted mt-2" id="edit-duration-helper" style="font-size: 0.75rem;">
+                        Akses berlaku hingga pukul 23:59 WIB pada tanggal yang dipilih (<span id="edit-duration-days-count" class="fw-semibold text-primary">30 hari</span> dari hari ini).
+                    </div>
+                </div>
+
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-light border rounded-3 btn-sm px-3" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary rounded-3 btn-sm px-3 fw-semibold text-white">
+                        Simpan Durasi
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 </div>

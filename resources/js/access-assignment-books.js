@@ -355,18 +355,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
     recipientSearch?.addEventListener('input', filterRecipients);
 
+    const formatDateInput = (dateObj) => {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const d = String(dateObj.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    };
+
     const expiresInput = document.getElementById('expires_at');
     const daysCountEl = document.getElementById('duration-days-count');
-    const presetBtns = document.querySelectorAll('.ab2-preset-btn');
+    const presetBtns = document.querySelectorAll('.ab2-preset-btn:not(.edit-duration-preset)');
 
     if (expiresInput) {
-        const formatDateInput = (dateObj) => {
-            const y = dateObj.getFullYear();
-            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-            const d = String(dateObj.getDate()).padStart(2, '0');
-            return `${y}-${m}-${d}`;
-        };
-
         const syncDurationState = () => {
             if (!expiresInput.value) return;
             const today = new Date();
@@ -398,6 +398,59 @@ document.addEventListener('DOMContentLoaded', () => {
         syncDurationState();
     }
 
+    const editDurationForm = document.getElementById('editAssignmentDurationForm');
+    const editExpiresInput = document.getElementById('edit_expires_at');
+    const editMetaText = document.getElementById('editAssignmentMetaText');
+    const editDaysCountEl = document.getElementById('edit-duration-days-count');
+    const editPresetBtns = document.querySelectorAll('.edit-duration-preset');
+    const editTriggers = document.querySelectorAll('.edit-assignment-duration-btn');
+
+    if (editDurationForm && editExpiresInput) {
+        const syncEditDurationState = () => {
+            if (!editExpiresInput.value) return;
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const selectedDate = new Date(editExpiresInput.value + 'T00:00:00');
+            const diffDays = Math.round((selectedDate - today) / (1000 * 60 * 60 * 24));
+
+            if (editDaysCountEl) {
+                editDaysCountEl.textContent = diffDays > 0 ? `${diffDays} hari` : 'tanggal tidak valid';
+            }
+
+            editPresetBtns.forEach((btn) => {
+                btn.classList.toggle('active', parseInt(btn.dataset.days, 10) === diffDays);
+            });
+        };
+
+        editTriggers.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                editDurationForm.action = btn.dataset.updateUrl || '';
+                if (editMetaText) {
+                    const bookTitle = btn.dataset.bookTitle || '-';
+                    const recipientName = btn.dataset.recipientName || '-';
+                    editMetaText.textContent = `${bookTitle} — Penerima: ${recipientName}`;
+                }
+                if (btn.dataset.expiresDate) {
+                    editExpiresInput.value = btn.dataset.expiresDate;
+                }
+                syncEditDurationState();
+            });
+        });
+
+        editPresetBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const days = parseInt(btn.dataset.days, 10);
+                const targetDate = new Date();
+                targetDate.setDate(targetDate.getDate() + days);
+                editExpiresInput.value = formatDateInput(targetDate);
+                syncEditDurationState();
+            });
+        });
+
+        editExpiresInput.addEventListener('change', syncEditDurationState);
+    }
+
     const assignSearch = document.getElementById('assignmentSearchInput');
     const assignStatus = document.getElementById('assignmentStatusFilter');
     const assignRows = document.querySelectorAll('.assignment-row');
@@ -416,104 +469,5 @@ document.addEventListener('DOMContentLoaded', () => {
 
         assignSearch?.addEventListener('input', filterAssignments);
         assignStatus?.addEventListener('change', filterAssignments);
-    }
-
-    const panel = document.getElementById('assignableBooksPanel');
-    const panelSelect = document.getElementById('assignBookSelect');
-    const panelLangFilter = document.getElementById('bookLanguageFilter');
-    const panelTitleSearch = document.getElementById('bookTitleSearch');
-    const resetAccountLangBtn = document.getElementById('resetBookLangToAccount');
-    const noFilteredRow = document.getElementById('noFilteredBooksRow');
-
-    if (panel && panelSelect) {
-        const rows = Array.from(panel.querySelectorAll('.assignable-book-row'));
-        const selectOptions = Array.from(panelSelect.options);
-
-        const syncPanelSelection = (bookId, scrollToForm = false) => {
-            const normalizedId = String(bookId || '');
-
-            if (normalizedId && panelSelect.value !== normalizedId) {
-                const hasOption = selectOptions.some((opt) => String(opt.value) === normalizedId);
-                if (hasOption) {
-                    panelSelect.value = normalizedId;
-                }
-            }
-
-            rows.forEach((row) => {
-                const isSelected = normalizedId !== '' && String(row.dataset.bookId) === normalizedId;
-                row.classList.toggle('table-active', isSelected);
-
-                const radio = row.querySelector('.book-row-radio');
-                if (radio) {
-                    radio.checked = isSelected;
-                }
-            });
-
-            if (scrollToForm && normalizedId) {
-                panelSelect.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }
-        };
-
-        const applyPanelFilters = () => {
-            const selectedLang = (panelLangFilter?.value || '').trim();
-            const query = (panelTitleSearch?.value || '').trim().toLowerCase();
-
-            let visibleCount = 0;
-
-            rows.forEach((row) => {
-                const rowLang = (row.dataset.language || '').trim();
-                const rowTitle = (row.dataset.title || '').trim();
-
-                const matchLang = selectedLang === '' || rowLang === selectedLang;
-                const matchTitle = query === '' || rowTitle.includes(query);
-                const shouldShow = matchLang && matchTitle;
-
-                row.style.display = shouldShow ? '' : 'none';
-                if (shouldShow) {
-                    visibleCount++;
-                }
-            });
-
-            if (noFilteredRow) {
-                noFilteredRow.style.display = visibleCount === 0 ? '' : 'none';
-            }
-        };
-
-        rows.forEach((row) => {
-            const bookId = row.dataset.bookId;
-            const radio = row.querySelector('.book-row-radio');
-            const btn = row.querySelector('.select-book-btn');
-
-            radio?.addEventListener('change', () => {
-                if (radio.checked) {
-                    syncPanelSelection(bookId, false);
-                }
-            });
-
-            btn?.addEventListener('click', () => {
-                syncPanelSelection(bookId, true);
-            });
-        });
-
-        panelSelect.addEventListener('change', () => {
-            syncPanelSelection(panelSelect.value, false);
-        });
-
-        panelLangFilter?.addEventListener('change', applyPanelFilters);
-        panelTitleSearch?.addEventListener('input', applyPanelFilters);
-
-        resetAccountLangBtn?.addEventListener('click', () => {
-            const accountLang = (panel.dataset.accountLanguage || '').trim();
-            if (panelLangFilter && accountLang) {
-                panelLangFilter.value = accountLang;
-                applyPanelFilters();
-            }
-        });
-
-        if (panelSelect.value) {
-            syncPanelSelection(panelSelect.value, false);
-        }
-
-        applyPanelFilters();
     }
 });

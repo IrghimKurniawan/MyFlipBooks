@@ -366,3 +366,72 @@ class BookAssignmentController extends Controller
         return back()->with('success', 'Akses buku dicabut. Assignment turunannya ikut dicabut.');
     }
 }
+    public function update(Request $request, int $assignmentId)
+    {
+        $user = $request->user();
+        $admin = $this->access->isAdmin($user);
+        abort_unless($admin || $user->role === 'pengajar', 403);
+
+        $minDate = now()->addDay()->toDateString();
+        $maxDate = now()->addDays(365)->toDateString();
+
+        $data = $request->validate([
+            'expires_at' => [
+                'required',
+                'date',
+                "after_or_equal:{$minDate}",
+                "before_or_equal:{$maxDate}",
+            ],
+        ], [
+            'expires_at.required' => 'Silakan pilih tanggal berakhir akses buku.',
+            'expires_at.date' => 'Format tanggal berakhir tidak valid.',
+            'expires_at.after_or_equal' => 'Tanggal berakhir minimal besok (1 hari dari sekarang).',
+            'expires_at.before_or_equal' => 'Tanggal berakhir maksimal 365 hari dari sekarang.',
+        ]);
+
+        $durationLimited = false;
+
+        DB::transaction(function () use ($user, $admin, $assignmentId, $data, &$durationLimited) {
+            $assignment = DB::table('book_assignments')
+                ->where('id', $assignmentId)
+                ->lockForUpdate()
+                ->first();
+
+            abort_unless($assignment, 404);
+            abort_unless($admin || (int) $assignment->assigned_by === (int) $user->id, 403);
+
+            Book::query()->lockForUpdate()->findOrFail($assignment->book_id);
+
+            $newExpiresAt = Carbon::parse($data['expires_at'])->endOfDay();
+
+            if (!$admin && $assignment->parent_id) {
+                $parent = DB::table('book_assignments')
+                    ->where('id', $assignment->parent_id)
+                    ->first(['expires_at']);
+
+                if ($parent && $parent->expires_at !== null) {
+                    $parentExpiry = Carbon::parse($parent->expires_at);
+                    if ($newExpiresAt->greaterThan($parentExpiry)) {
+                        $newExpiresAt = $parentExpiry;
+                        $durationLimited = true;
+                    }
+                }
+            }
+
+            abort_unless($newExpiresAt->greaterThan(now()), 422, 'Tanggal berakhir harus lebih besar dari waktu saat ini.');
+
+            DB::table('book_assignments')
+                ->where('id', $assignmentId)
+                ->update([
+                    'expires_at' => $newExpiresAt,
+                    'updated_at' => now(),
+                ]);
+        });
+
+        $message = 'Durasi akses buku berhasil diperbarui.';
+        if ($durationLimited) {
+            $message .= ' Tanggal berakhir disesuaikan dengan masa akses buku pengajar.';
+        }
+
+        return back()->with('success', $message);
+    }
