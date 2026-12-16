@@ -17,6 +17,7 @@ class UserManagementController extends Controller
     private const ROLES = [
         'wrm',
         'aa',
+        'princecpp',
         'pengajar',
         'murid',
     ];
@@ -194,10 +195,10 @@ class UserManagementController extends Controller
                 Rule::in($allowedRoles),
             ],
             'language' => [
-                Rule::requiredIf(
-                    in_array($request->input('role'), ['pengajar', 'murid'], true)
+                Rule::excludeIf(
+                    !in_array($request->input('role'), ['pengajar', 'murid'], true)
                 ),
-                'nullable',
+                'required',
                 'string',
                 Rule::in(self::LANGUAGES),
             ],
@@ -217,7 +218,9 @@ class UserManagementController extends Controller
             $account->email = $validated['email'];
             $account->password = Hash::make($validated['password']);
             $account->role = $validated['role'];
-            $account->language = $validated['language'] ?? null;
+            $account->language = in_array($account->role, ['pengajar', 'murid'], true)
+                ? $validated['language']
+                : null;
 
             $account->is_active = $account->role === 'wrm';
             $account->access_expires_at = null;
@@ -289,10 +292,10 @@ class UserManagementController extends Controller
                 Rule::in($allowedRoles),
             ],
             'language' => [
-                Rule::requiredIf(
-                    in_array($request->input('role'), ['pengajar', 'murid'], true)
+                Rule::excludeIf(
+                    !in_array($request->input('role'), ['pengajar', 'murid'], true)
                 ),
-                'nullable',
+                'required',
                 'string',
                 Rule::in(self::LANGUAGES),
             ],
@@ -345,7 +348,9 @@ class UserManagementController extends Controller
                 $target->name = $validated['name'];
                 $target->email = $validated['email'];
                 $target->role = $validated['role'];
-                $target->language = $validated['language'] ?? null;
+                $target->language = in_array($target->role, ['pengajar', 'murid'], true)
+                    ? $validated['language']
+                    : null;
 
                 // Update password jika diisi
                 if (!empty($validated['password'])) {

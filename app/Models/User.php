@@ -18,7 +18,7 @@ class User extends Authenticatable
      *
      * @var array<int, string>
      */
-    protected $fillable = ['name', 'email', 'password','language'];
+    protected $fillable = ['name', 'email', 'password', 'language'];
 
     /**
      * The attributes that should be hidden for serialization.
@@ -50,6 +50,10 @@ class User extends Authenticatable
     public function isAa(): bool
     {
         return $this->role === 'aa';
+    }
+    public function isPrincecpp(): bool
+    {
+        return $this->role === 'princecpp';
     }
 
     public function isPengajar(): bool

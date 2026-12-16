@@ -14,6 +14,7 @@ return new class extends Migration
             $table->enum('role', [
                 'wrm',
                 'aa',
+                'princecpp',
                 'pengajar',
                 'murid'
             ])->default('murid')->after('password');

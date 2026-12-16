@@ -1,197 +1,135 @@
 @extends('layouts.lms')
 
-@section('title', $role === 'pengajar' ? 'Assign Pengajar' : 'Assign Murid')
+@section('title', 'Assign Pengajar')
 
 @section('content')
 
     @php
         $isTeacher = $role === 'pengajar';
 
-        $pageTitle = $isTeacher ? 'Assign Pengajar' : 'Assign Murid';
-
         $indexRoute = $isTeacher ? 'access-assignments.teachers' : 'access-assignments.students';
-
-        $languageOptions = $languages ?? [
-            'Jerman' => 'Jerman',
-            'Korea' => 'Korea',
-            'Spanyol' => 'Spanyol',
-            'Indonesia/BIPA' => 'Indonesia/BIPA',
-            'Rusia' => 'Rusia',
-            'Mandarin' => 'Mandarin',
-            'Arab' => 'Arab',
-            'Prancis' => 'Prancis',
-            'Italia' => 'Italia',
-            'Belanda' => 'Belanda',
-            'Inggris' => 'Inggris',
-            'Jepang' => 'Jepang',
-        ];
-
-        $resolveBookLanguage = function ($book) use ($languageOptions) {
-            $rawLang = $book->language ?? ($book->program_language ?? ($book->bahasa ?? null));
-
-            if (!$rawLang) {
-                return '';
-            }
-
-            if (array_key_exists($rawLang, $languageOptions)) {
-                return (string) $rawLang;
-            }
-
-            $matchedKey = array_search($rawLang, $languageOptions, true);
-            return $matchedKey !== false ? (string) $matchedKey : (string) $rawLang;
-        };
-
-        $selectedAccountLang = $selectedAccount?->language ?? '';
-        $defaultBookFilterLang = array_key_exists($selectedAccountLang, $languageOptions) ? $selectedAccountLang : '';
     @endphp
 
-    <div class="container-fluid py-3">
-
-        {{-- HEADER --}}
+    <div class="container-fluid py-4">
 
         <div class="mb-4">
-            <h3 class="fw-bold text-dark">
-                {{ $pageTitle }}
-            </h3>
-
+            <h3 class="fw-bold">Assign Pengajar</h3>
             <p class="text-muted">
-                Kelola distribusi buku dan akses pembelajaran.
+                Kelola hubungan pengajar dan murid.
             </p>
         </div>
 
-
-        {{-- NOTIFICATION --}}
-
         @if (session('success'))
             <div class="alert alert-success">
-                <i class="bi bi-check-circle me-2"></i>
                 {{ session('success') }}
             </div>
         @endif
 
         @if ($errors->any())
             <div class="alert alert-danger">
-                @foreach ($errors->all() as $error)
-                    <div>{{ $error }}</div>
-                @endforeach
+                {{ $errors->first() }}
             </div>
         @endif
 
+        {{-- TABS --}}
+        <div class="nav nav-pills gap-2 mb-4">
+
+            <a href="{{ route('access-assignments.students', [], false) }}"
+                class="nav-link {{ !$isTeacher ? 'active' : '' }}">
+                <i class="bi bi-mortarboard me-2"></i>
+                Daftar Murid
+            </a>
+
+            <a href="{{ route('access-assignments.teachers', [], false) }}"
+                class="nav-link {{ $isTeacher ? 'active' : '' }}">
+                <i class="bi bi-person-video3 me-2"></i>
+                Daftar Pengajar
+            </a>
+
+        </div>
 
         <div class="row g-4">
 
-            {{-- =====================================
-                DAFTAR PENGGUNA
-            ====================================== --}}
-
-            <div class="col-lg-4">
+            {{-- DAFTAR PENGGUNA --}}
+            <div class="col-xl-4">
 
                 <div class="card border-0 shadow-sm rounded-4">
 
-                    <div class="card-header bg-white p-3">
+                    <div class="card-body">
 
                         <h6 class="fw-bold mb-3">
-                            <i class="bi bi-people me-2"></i>
-
-                            Daftar {{ $isTeacher ? 'Pengajar' : 'Murid' }}
+                            {{ $isTeacher ? 'Pengajar' : 'Murid' }}
                         </h6>
 
-                        <form method="GET" action="{{ route($indexRoute, [], false) }}">
+                        <form method="GET" action="{{ route($indexRoute, [], false) }}" class="mb-3">
 
                             <div class="input-group">
 
-                                <input type="text" name="search" class="form-control" value="{{ request('search') }}"
+                                <input type="text" name="search" value="{{ request('search') }}" class="form-control"
                                     placeholder="Cari nama atau email...">
 
-                                <button type="submit" class="btn btn-outline-primary">
-
+                                <button class="btn btn-outline-primary">
                                     <i class="bi bi-search"></i>
-
                                 </button>
 
                             </div>
 
                         </form>
 
-                    </div>
+                        <div class="list-group list-group-flush">
 
+                            @forelse ($accounts as $account)
+                                <a href="{{ route($indexRoute, array_merge(request()->only(['search', 'page']), ['user_id' => $account->id]), false) }}"
+                                    class="list-group-item list-group-item-action rounded-3 mb-1
+                                    {{ $selectedAccount?->id === $account->id ? 'bg-primary-subtle' : '' }}">
 
-                    {{-- ACCOUNT LIST --}}
+                                    <div class="d-flex align-items-center gap-3">
 
-                    <div class="list-group list-group-flush">
+                                        <i class="bi bi-person-circle fs-3"></i>
 
-                        @forelse ($accounts as $account)
-                            @php
-                                $selected = $selectedAccount && $selectedAccount->id === $account->id;
-                            @endphp
+                                        <div class="text-break">
 
-                            <a href="{{ route($indexRoute, array_merge(request()->only(['search', 'page']), ['user_id' => $account->id]), false) }}"
-                                class="list-group-item list-group-item-action
-                                p-3 {{ $selected ? 'bg-primary-subtle' : '' }}">
+                                            <div class="fw-semibold">
+                                                {{ $account->name }}
+                                            </div>
 
-                                <div class="d-flex align-items-center gap-3">
+                                            <small class="text-muted">
+                                                {{ $account->email }}
+                                            </small>
 
-                                    <i class="bi bi-person-circle fs-3 text-secondary"></i>
+                                            <div class="small">
+                                                {{ $languages[$account->language] ?? ($account->language ?? '-') }}
+                                            </div>
 
-                                    <div class="flex-grow-1 overflow-hidden">
-
-                                        <div class="fw-semibold text-dark">
-                                            {{ $account->name }}
                                         </div>
-
-                                        <small class="text-muted d-block text-truncate">
-                                            {{ $account->email }}
-                                        </small>
-
-                                        <small class="text-muted">
-                                            {{ $languageOptions[$account->language] ?? ($account->language ?? 'Belum ada bahasa') }}
-                                        </small>
 
                                     </div>
 
-                                    @if ($account->hasActiveAccess())
-                                        <span class="badge bg-success">
-                                            Aktif
-                                        </span>
-                                    @else
-                                        <span class="badge bg-secondary">
-                                            Nonaktif
-                                        </span>
-                                    @endif
+                                </a>
 
-                                </div>
+                            @empty
 
-                            </a>
+                                <p class="text-muted text-center">
+                                    Tidak ada pengguna.
+                                </p>
+                            @endforelse
 
-                        @empty
+                        </div>
 
-                            <div class="text-center text-muted p-4">
-                                Belum ada pengguna.
-                            </div>
-                        @endforelse
-
-                    </div>
-
-                    @if ($accounts->hasPages())
-                        <div class="card-footer bg-white">
+                        <div class="mt-3">
                             {{ $accounts->links() }}
                         </div>
-                    @endif
+
+                    </div>
 
                 </div>
 
             </div>
 
-
-            {{-- =====================================
-                DETAIL PENGGUNA
-            ====================================== --}}
-
-            <div class="col-lg-8">
+            {{-- DETAIL ASSIGNMENT --}}
+            <div class="col-xl-8">
 
                 @if ($selectedAccount)
-
-                    {{-- PROFILE --}}
 
                     <div class="card border-0 shadow-sm rounded-4 mb-4">
 
@@ -199,55 +137,22 @@
 
                             <div class="d-flex align-items-center gap-3">
 
-                                <div
-                                    class="bg-primary-subtle text-primary
-                                    rounded-3 p-3">
+                                <i class="bi bi-person-circle fs-1 text-primary"></i>
 
-                                    <i class="bi bi-person-fill fs-3"></i>
-
-                                </div>
-
-                                <div class="flex-grow-1">
-
+                                <div>
                                     <h5 class="fw-bold mb-1">
                                         {{ $selectedAccount->name }}
                                     </h5>
 
-                                    <p class="text-muted mb-1">
+                                    <div class="text-muted">
                                         {{ $selectedAccount->email }}
-                                    </p>
+                                    </div>
 
-                                    <span class="badge bg-primary">
-                                        {{ ucfirst($role) }}
+                                    <span
+                                        class="badge bg-{{ $selectedAccount->hasActiveAccess() ? 'success' : 'secondary' }}">
+                                        {{ $selectedAccount->hasActiveAccess() ? 'Aktif' : 'Tidak Aktif' }}
                                     </span>
-
-                                    <span class="badge bg-info text-dark ms-1">
-                                        {{ $languageOptions[$selectedAccount->language] ?? ($selectedAccount->language ?? 'Belum ada bahasa') }}
-                                    </span>
-
                                 </div>
-
-                                @if ($selectedAccount->hasActiveAccess())
-                                    <span class="badge bg-success">
-                                        Aktif
-                                    </span>
-                                @else
-                                    <span class="badge bg-danger">
-                                        Akses Nonaktif
-                                    </span>
-                                @endif
-
-                            </div>
-
-                            <hr>
-
-                            <small class="text-muted">
-                                Masa berlaku akun
-                            </small>
-
-                            <div class="fw-semibold">
-
-                                {{ $selectedAccount->access_expires_at ? $selectedAccount->access_expires_at->format('d M Y') : 'Tanpa batas' }}
 
                             </div>
 
@@ -255,99 +160,24 @@
 
                     </div>
 
-
-                    {{-- =====================================
-                        PROGRAM BAHASA
-                    ====================================== --}}
-
-                    <div class="card border-0 shadow-sm rounded-4 mb-4">
-
-                        <div class="card-body p-4">
-
-                            <h6 class="fw-bold mb-3">
-                                <i class="bi bi-translate me-2"></i>
-                                Program Bahasa
-                            </h6>
-
-                            <form method="POST"
-                                action="{{ route(
-                                    'access-assignments.language',
-                                    [
-                                        'account' => $selectedAccount->id,
-                                    ],
-                                    false,
-                                ) }}">
-
-                                @csrf
-                                @method('PATCH')
-
-                                <div class="row g-3">
-
-                                    <div class="col-md-8">
-
-                                        <select name="language" class="form-select">
-
-                                            <option value="">
-                                                Pilih program bahasa
-                                            </option>
-
-                                            @foreach ($languageOptions as $code => $language)
-                                                <option value="{{ $code }}" @selected(old('language', $selectedAccount->language) === $code)>
-
-                                                    {{ $language }}
-
-                                                </option>
-                                            @endforeach
-
-                                        </select>
-
-                                    </div>
-
-                                    <div class="col-md-4">
-
-                                        <button type="submit" class="btn btn-primary w-100">
-
-                                            <i class="bi bi-save me-1"></i>
-                                            Simpan
-
-                                        </button>
-
-                                    </div>
-
-                                </div>
-
-                            </form>
-
-                        </div>
-
-                    </div>
-
-
-                    {{-- =====================================
-                        ASSIGN PENGAJAR PEMBIMBING
-                        KHUSUS HALAMAN MURID
-                    ====================================== --}}
-
+                    {{-- FORM ASSIGN PENGAJAR --}}
                     @unless ($isTeacher)
+                        @php
+                            $availableTeachers = $teachers->reject(
+                                fn($teacher) => $relatedUsers->contains('id', $teacher->id),
+                            );
+                        @endphp
+
                         <div class="card border-0 shadow-sm rounded-4 mb-4">
 
                             <div class="card-body p-4">
 
                                 <h6 class="fw-bold mb-3">
-
-                                    <i class="bi bi-person-plus me-2"></i>
                                     Assign Pengajar Pembimbing
-
                                 </h6>
 
                                 <form method="POST"
-                                    action="{{ route(
-                                        'access-assignments.teacher.store',
-                                        [
-                                            'account' => $selectedAccount->id,
-                                        ],
-                                        false,
-                                    ) }}">
+                                    action="{{ route('access-assignments.teacher.store', ['account' => $selectedAccount->id], false) }}">
 
                                     @csrf
 
@@ -361,19 +191,16 @@
                                                     Pilih pengajar
                                                 </option>
 
-                                                @foreach ($teachers as $teacher)
-                                                    @unless ($relatedUsers->contains('id', $teacher->id))
-                                                        <option value="{{ $teacher->id }}" @selected(old('teacher_id') == $teacher->id)>
+                                                @foreach ($availableTeachers as $teacher)
+                                                    <option value="{{ $teacher->id }}">
 
-                                                            {{ $teacher->name }}
+                                                        {{ $teacher->name }}
 
-                                                            @if ($teacher->language)
-                                                                —
-                                                                {{ $languageOptions[$teacher->language] ?? $teacher->language }}
-                                                            @endif
+                                                        @if ($teacher->language)
+                                                            — {{ $languages[$teacher->language] ?? $teacher->language }}
+                                                        @endif
 
-                                                        </option>
-                                                    @endunless
+                                                    </option>
                                                 @endforeach
 
                                             </select>
@@ -382,7 +209,7 @@
 
                                         <div class="col-md-4">
 
-                                            <button type="submit" class="btn btn-primary w-100" @disabled(!$selectedAccount->hasActiveAccess())>
+                                            <button type="submit" class="btn btn-primary w-100" @disabled(!$selectedAccount->hasActiveAccess() || $availableTeachers->isEmpty())>
 
                                                 <i class="bi bi-person-plus me-1"></i>
                                                 Assign
@@ -395,374 +222,25 @@
 
                                 </form>
 
+                                @if ($availableTeachers->isEmpty())
+                                    <small class="text-muted d-block mt-3">
+                                        Tidak ada pengajar aktif tambahan yang tersedia.
+                                    </small>
+                                @endif
+
                             </div>
 
                         </div>
                     @endunless
 
-
-                    {{-- =====================================
-                        ASSIGN BUKU
-                    ====================================== --}}
-
-                    <div class="card border-0 shadow-sm rounded-4 mb-4">
+                    {{-- DAFTAR RELASI --}}
+                    <div class="card border-0 shadow-sm rounded-4">
 
                         <div class="card-body p-4">
 
-                            <h6 class="fw-bold mb-3">
+                            <h6 class="fw-bold mb-4">
 
-                                <i class="bi bi-bookmark-plus me-2"></i>
-                                Assign Buku
-
-                            </h6>
-
-                            <form method="POST" action="{{ route('book-assignments.store', [], false) }}">
-
-                                @csrf
-
-                                <input type="hidden" name="recipient_ids[]" value="{{ $selectedAccount->id }}">
-
-                                <div class="row g-3">
-
-                                    <div class="col-md-7">
-
-                                        <label for="assignBookSelect" class="form-label">
-                                            Pilih Buku
-                                        </label>
-
-                                        <select name="book_id" id="assignBookSelect" class="form-select" required>
-
-                                            <option value="">
-                                                Pilih buku pembelajaran
-                                            </option>
-
-                                            @foreach ($books as $book)
-                                                @php
-                                                    $bookLangKey = $resolveBookLanguage($book);
-                                                    $bookLangLabel =
-                                                        $languageOptions[$bookLangKey] ?? ($bookLangKey ?: '-');
-                                                @endphp
-                                                <option value="{{ $book->id }}" data-language="{{ $bookLangKey }}"
-                                                    @selected((string) old('book_id') === (string) $book->id)>
-
-                                                    {{ $book->title }} ({{ $bookLangLabel }})
-
-                                                </option>
-                                            @endforeach
-
-                                        </select>
-
-                                    </div>
-
-                                    <div class="col-md-5">
-
-                                        <label class="form-label">
-                                            Tanggal Berakhir
-                                        </label>
-
-                                        <input type="date" name="expires_at" class="form-control"
-                                            min="{{ now()->addDay()->toDateString() }}"
-                                            max="{{ now()->addDays(365)->toDateString() }}"
-                                            value="{{ old('expires_at', now()->addDays(30)->toDateString()) }}" required>
-
-                                    </div>
-
-                                </div>
-
-                                <div class="mt-3 text-end">
-
-                                    <button type="submit" class="btn btn-primary" @disabled(!$selectedAccount->hasActiveAccess())>
-
-                                        <i class="bi bi-plus-circle me-1"></i>
-                                        Assign Buku
-
-                                    </button>
-
-                                </div>
-
-                            </form>
-
-                        </div>
-
-                    </div>
-
-
-                    {{-- =====================================
-                        TABEL LIST BUKU (FILTER BAHASA & SELECT)
-                    ====================================== --}}
-
-                    <div class="card border-0 shadow-sm rounded-4 mb-4" id="assignableBooksPanel"
-                        data-account-language="{{ $selectedAccountLang }}">
-
-                        <div class="card-header bg-white p-4">
-
-                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-
-                                <div>
-
-                                    <h6 class="fw-bold mb-1">
-
-                                        <i class="bi bi-collection me-2"></i>
-                                        List Buku Pembelajaran
-
-                                    </h6>
-
-                                    <small class="text-muted">
-
-                                        Pilih buku dari tabel untuk mengisi form Assign Buku di atas.
-
-                                    </small>
-
-                                </div>
-
-                                <div class="d-flex flex-wrap align-items-center gap-2">
-
-                                    <select id="bookLanguageFilter" class="form-select form-select-sm"
-                                        style="width: auto; min-width: 170px;">
-
-                                        <option value="">Semua Bahasa</option>
-
-                                        @foreach ($languageOptions as $code => $language)
-                                            <option value="{{ $code }}" @selected($defaultBookFilterLang === $code)>
-
-                                                {{ $language }}
-
-                                            </option>
-                                        @endforeach
-
-                                    </select>
-
-                                    <input type="search" id="bookTitleSearch" class="form-control form-control-sm"
-                                        placeholder="Cari judul buku..." style="width: auto; min-width: 180px;">
-
-                                    @if ($defaultBookFilterLang !== '')
-                                        <button type="button" id="resetBookLangToAccount"
-                                            class="btn btn-outline-secondary btn-sm">
-                                            Sesuai Akun
-                                            ({{ $languageOptions[$defaultBookFilterLang] ?? $defaultBookFilterLang }})
-                                        </button>
-                                    @endif
-
-                                </div>
-
-                            </div>
-
-                        </div>
-
-                        <div class="table-responsive">
-
-                            <table class="table table-hover align-middle mb-0" id="assignableBooksTable">
-
-                                <thead class="table-light">
-
-                                    <tr>
-                                        <th style="width: 64px;">Pilih</th>
-                                        <th>Judul Buku</th>
-                                        <th>Bahasa</th>
-                                        <th class="text-end">Aksi</th>
-                                    </tr>
-
-                                </thead>
-
-                                <tbody>
-
-                                    @forelse ($books as $book)
-                                        @php
-                                            $bookLangKey = $resolveBookLanguage($book);
-                                            $bookLangLabel = $languageOptions[$bookLangKey] ?? ($bookLangKey ?: '-');
-                                        @endphp
-
-                                        <tr class="assignable-book-row" data-book-id="{{ $book->id }}"
-                                            data-language="{{ $bookLangKey }}"
-                                            data-title="{{ mb_strtolower($book->title) }}">
-
-                                            <td>
-
-                                                <input type="radio" name="selected_book_row"
-                                                    class="form-check-input book-row-radio" value="{{ $book->id }}"
-                                                    aria-label="Pilih {{ $book->title }}">
-
-                                            </td>
-
-                                            <td class="fw-semibold">
-                                                {{ $book->title }}
-                                            </td>
-
-                                            <td>
-                                                <span class="badge bg-light text-dark border">
-                                                    {{ $bookLangLabel }}
-                                                </span>
-                                            </td>
-
-                                            <td class="text-end">
-
-                                                <button type="button"
-                                                    class="btn btn-outline-primary btn-sm select-book-btn"
-                                                    data-book-id="{{ $book->id }}">
-                                                    Pilih Buku
-                                                </button>
-
-                                            </td>
-
-                                        </tr>
-
-                                    @empty
-
-                                        <tr>
-
-                                            <td colspan="4" class="text-center text-muted py-4">
-                                                Belum ada data buku.
-                                            </td>
-
-                                        </tr>
-                                    @endforelse
-
-                                    <tr id="noFilteredBooksRow" style="display: none;">
-
-                                        <td colspan="4" class="text-center text-muted py-4">
-                                            Tidak ada buku yang cocok dengan filter bahasa/pencarian.
-                                        </td>
-
-                                    </tr>
-
-                                </tbody>
-
-                            </table>
-
-                        </div>
-
-                    </div>
-
-
-                    {{-- =====================================
-                        DAFTAR BUKU ASSIGNMENT
-                    ====================================== --}}
-
-                    <div class="card border-0 shadow-sm rounded-4 mb-4">
-
-                        <div class="card-header bg-white p-4">
-
-                            <h6 class="fw-bold mb-0">
-
-                                <i class="bi bi-bookshelf me-2"></i>
-                                Buku yang Di-assign
-
-                            </h6>
-
-                        </div>
-
-                        <div class="table-responsive">
-
-                            <table class="table align-middle mb-0">
-
-                                <thead class="table-light">
-
-                                    <tr>
-                                        <th>Judul Buku</th>
-                                        <th>Assigned By</th>
-                                        <th>Berakhir</th>
-                                        <th>Status</th>
-                                        <th>Aksi</th>
-                                    </tr>
-
-                                </thead>
-
-                                <tbody>
-
-                                    @forelse ($assignments as $assignment)
-                                        <tr>
-
-                                            <td class="fw-semibold">
-                                                {{ $assignment->title }}
-                                            </td>
-
-                                            <td>
-                                                {{ $assignment->grantor_name }}
-                                            </td>
-
-                                            <td class="text-nowrap">
-
-                                                {{ $assignment->expires_at ? \Carbon\Carbon::parse($assignment->expires_at)->format('d M Y') : 'Tanpa batas' }}
-
-                                            </td>
-
-                                            <td>
-
-                                                @if ($activeAssignmentIds->contains($assignment->id))
-                                                    <span class="badge bg-success">
-                                                        Aktif
-                                                    </span>
-                                                @else
-                                                    <span class="badge bg-secondary">
-                                                        Tidak Aktif
-                                                    </span>
-                                                @endif
-
-                                            </td>
-
-                                            <td>
-
-                                                <form method="POST"
-                                                    action="{{ route(
-                                                        'book-assignments.destroy',
-                                                        [
-                                                            'assignmentId' => $assignment->id,
-                                                        ],
-                                                        false,
-                                                    ) }}"
-                                                    onsubmit="return confirm('Cabut akses buku ini beserta assignment turunannya?')">
-
-                                                    @csrf
-                                                    @method('DELETE')
-
-                                                    <button type="submit" class="btn btn-outline-danger btn-sm"
-                                                        title="Cabut akses buku">
-
-                                                        <i class="bi bi-trash"></i>
-
-                                                    </button>
-
-                                                </form>
-
-                                            </td>
-
-                                        </tr>
-
-                                    @empty
-
-                                        <tr>
-
-                                            <td colspan="5" class="text-center text-muted py-4">
-
-                                                Belum ada buku yang di-assign.
-
-                                            </td>
-
-                                        </tr>
-                                    @endforelse
-
-                                </tbody>
-
-                            </table>
-
-                        </div>
-
-                    </div>
-
-
-                    {{-- =====================================
-                        RELASI PENGAJAR DAN MURID
-                    ====================================== --}}
-
-                    <div class="card border-0 shadow-sm rounded-4 mb-4">
-
-                        <div class="card-header bg-white p-4">
-
-                            <h6 class="fw-bold mb-0">
-
-                                <i class="bi bi-diagram-3 me-2"></i>
-
-                                {{ $isTeacher ? 'Daftar Murid Bimbingan' : 'Daftar Pengajar Pembimbing' }}
+                                {{ $isTeacher ? 'Murid Bimbingan' : 'Pengajar Pembimbing' }}
 
                                 <span class="badge bg-primary ms-2">
                                     {{ $relatedUsers->count() }}
@@ -770,131 +248,99 @@
 
                             </h6>
 
-                        </div>
+                            <div class="table-responsive">
 
-                        <div class="table-responsive">
+                                <table class="table align-middle">
 
-                            <table class="table align-middle mb-0">
-
-                                <thead class="table-light">
-
-                                    <tr>
-                                        <th>Nama</th>
-                                        <th>Bahasa</th>
-                                        <th>Status</th>
-
-                                        @unless ($isTeacher)
-                                            <th>Aksi</th>
-                                        @endunless
-                                    </tr>
-
-                                </thead>
-
-                                <tbody>
-
-                                    @forelse ($relatedUsers as $related)
+                                    <thead>
                                         <tr>
-
-                                            <td>
-
-                                                <div class="fw-semibold">
-                                                    {{ $related->name }}
-                                                </div>
-
-                                                <small class="text-muted">
-                                                    {{ $related->email }}
-                                                </small>
-
-                                            </td>
-
-                                            <td>
-
-                                                {{ $languageOptions[$related->language] ?? ($related->language ?? '-') }}
-
-                                            </td>
-
-                                            <td>
-
-                                                @if ($related->hasActiveAccess())
-                                                    <span class="badge bg-success">
-                                                        Aktif
-                                                    </span>
-                                                @else
-                                                    <span class="badge bg-secondary">
-                                                        Nonaktif
-                                                    </span>
-                                                @endif
-
-                                            </td>
+                                            <th>Nama</th>
+                                            <th>Bahasa</th>
+                                            <th>Status</th>
 
                                             @unless ($isTeacher)
+                                                <th>Aksi</th>
+                                            @endunless
+                                        </tr>
+                                    </thead>
+
+                                    <tbody>
+
+                                        @forelse ($relatedUsers as $related)
+                                            <tr>
+
                                                 <td>
+                                                    <div class="fw-semibold">
+                                                        {{ $related->name }}
+                                                    </div>
 
-                                                    <form method="POST"
-                                                        action="{{ route(
-                                                            'access-assignments.teacher.destroy',
-                                                            [
-                                                                'account' => $selectedAccount->id,
-                                                                'teacherId' => $related->id,
-                                                            ],
-                                                            false,
-                                                        ) }}"
-                                                        onsubmit="return confirm('Cabut relasi pengajar ini?')">
+                                                    <small class="text-muted">
+                                                        {{ $related->email }}
+                                                    </small>
+                                                </td>
 
-                                                        @csrf
-                                                        @method('DELETE')
+                                                <td>
+                                                    {{ $languages[$related->language] ?? ($related->language ?? '-') }}
+                                                </td>
 
-                                                        <button type="submit" class="btn btn-outline-danger btn-sm">
+                                                <td>
+                                                    <span
+                                                        class="badge bg-{{ $related->hasActiveAccess() ? 'success' : 'secondary' }}">
+                                                        {{ $related->hasActiveAccess() ? 'Aktif' : 'Tidak Aktif' }}
+                                                    </span>
+                                                </td>
 
-                                                            <i class="bi bi-person-dash"></i>
+                                                @unless ($isTeacher)
+                                                    <td>
 
-                                                        </button>
+                                                        <form method="POST"
+                                                            action="{{ route(
+                                                                'access-assignments.teacher.destroy',
+                                                                [
+                                                                    'account' => $selectedAccount->id,
+                                                                    'teacherId' => $related->id,
+                                                                ],
+                                                                false,
+                                                            ) }}"
+                                                            onsubmit="return confirm('Cabut hubungan pengajar dan murid ini?')">
 
-                                                    </form>
+                                                            @csrf
+                                                            @method('DELETE')
+
+                                                            <button class="btn btn-outline-danger btn-sm">
+                                                                <i class="bi bi-trash"></i>
+                                                            </button>
+
+                                                        </form>
+
+                                                    </td>
+                                                @endunless
+
+                                            </tr>
+
+                                        @empty
+
+                                            <tr>
+                                                <td colspan="{{ $isTeacher ? 3 : 4 }}" class="text-center text-muted py-4">
+
+                                                    Belum ada pengguna yang di-assign.
 
                                                 </td>
-                                            @endunless
+                                            </tr>
+                                        @endforelse
 
-                                        </tr>
+                                    </tbody>
 
-                                    @empty
+                                </table>
 
-                                        <tr>
-
-                                            <td colspan="{{ $isTeacher ? 3 : 4 }}" class="text-center text-muted py-4">
-
-                                                Belum ada
-                                                {{ $isTeacher ? 'murid bimbingan' : 'pengajar pembimbing' }}.
-
-                                            </td>
-
-                                        </tr>
-                                    @endforelse
-
-                                </tbody>
-
-                            </table>
+                            </div>
 
                         </div>
 
                     </div>
                 @else
-                    <div class="card border-0 shadow-sm rounded-4">
-
-                        <div class="card-body text-center py-5">
-
-                            <i class="bi bi-people display-4 text-muted"></i>
-
-                            <h5 class="mt-3">
-                                Belum Ada Pengguna yang Dipilih
-                            </h5>
-
-                            <p class="text-muted">
-                                Pilih pengguna untuk mengatur akses pembelajaran.
-                            </p>
-
-                        </div>
-
+                    <div class="card border-0 shadow-sm rounded-4 p-5 text-center text-muted">
+                        Pilih pengguna terlebih dahulu.
                     </div>
 
                 @endif
@@ -906,7 +352,3 @@
     </div>
 
 @endsection
-
-@push('scripts')
-    @vite('resources/js/access-assignment-books.js')
-@endpush
