@@ -652,6 +652,15 @@
 
                         </a>
                     @endif
+                    @if (in_array(auth()->user()->role, ['wrm', 'aa']))
+                        <a href="{{ route('schedules.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('schedules.*') ? 'active' : '' }}">
+
+                            <i class="bi bi-calendar-week"></i>
+                            <span>Jadwal Mengajar</span>
+
+                        </a>
+                    @endif
 
 
                     {{-- REKAPITULASI NILAI --}}
