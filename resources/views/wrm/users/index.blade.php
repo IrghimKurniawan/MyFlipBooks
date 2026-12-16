@@ -102,10 +102,20 @@
 
                 <option value="">Semua Role</option>
 
+                @php
+                    $roleLabels = [
+                        'wrm' => 'WRM',
+                        'aa' => 'Staff / AA',
+                        'princecpp' => 'CPP',
+                        'pengajar' => 'Pengajar',
+                        'murid' => 'Murid',
+                    ];
+                @endphp
+
                 @foreach ($allowedRoles as $value)
                     <option value="{{ $value }}" @selected(request('role') === $value)>
 
-                        {{ ['wrm' => 'WRM', 'aa' => 'Staff / AA', 'pengajar' => 'Pengajar', 'murid' => 'Murid'][$value] }}
+                        {{ $roleLabels[$value] ?? strtoupper($value) }}
 
                     </option>
                 @endforeach
@@ -237,7 +247,7 @@
 
                                 <span class="user-role role-{{ $account->role }}">
 
-                                    {{ strtoupper($account->role) }}
+                                    {{ $account->role === 'princecpp' ? 'CPP' : strtoupper($account->role) }}
 
                                 </span>
 
