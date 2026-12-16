@@ -115,8 +115,26 @@
         ];
     }
 
+    // Gabungkan jadwal tambahan yang disimpan di session jika belum ada tabel teaching_schedules
+    foreach (session('pengajar_schedules_' . $tId, []) as $s) {
+        if (!empty($s['schedule_date'])) {
+            $dKey = Carbon::parse($s['schedule_date'])->format('Y-m-d');
+            $schedulesPayload[$dKey][] = [
+                'time' => substr((string) ($s['start_time'] ?? '09:00'), 0, 5) . ' - ' . substr((string) ($s['end_time'] ?? '10:30'), 0, 5),
+                'class_name' => $s['class_name'] ?? 'Kelas Pembelajaran',
+                'topic' => $s['topic'] ?? '-',
+                'book_title' => $s['book_title'] ?? '-',
+                'student_count' => $s['student_count'] ?? 1,
+                'valid_until' => null,
+            ];
+        }
+    }
+
     $assignBukuUrl = Route::has('book-assignments.index') ? route('book-assignments.index', [], false) : '#';
     $learningBooksUrl = Route::has('learning.books.index') ? route('learning.books.index', [], false) : '#';
+    $schedulePageUrl = Route::has('pengajar.schedules.index')
+        ? route('pengajar.schedules.index', [], false)
+        : url('/pengajar/jadwal');
 @endphp
 
 @section('content')
@@ -183,19 +201,15 @@
                     </div>
                 </div>
             </div>
+
             {{-- MURID BIMBINGAN --}}
-
             <div class="td-card p-4 mb-4">
-
-                <div class="d-flex align-items-center
-                justify-content-between mb-3">
-
+                <div class="d-flex align-items-center justify-content-between mb-3">
                     <div>
                         <h5 class="fw-bold text-dark fs-6 mb-1">
                             <i class="bi bi-people me-2"></i>
                             Murid Bimbingan Saya
                         </h5>
-
                         <p class="small text-muted mb-0">
                             Daftar murid yang di-assign oleh WRM atau AA.
                         </p>
@@ -204,13 +218,10 @@
                     <span class="badge bg-primary">
                         {{ $assignedStudents->count() }} Murid
                     </span>
-
                 </div>
 
                 <div class="table-responsive">
-
                     <table class="table table-hover align-middle mb-0 td-table">
-
                         <thead class="table-light">
                             <tr>
                                 <th>Nama Murid</th>
@@ -222,10 +233,8 @@
                         </thead>
 
                         <tbody>
-
                             @forelse ($assignedStudents as $student)
                                 <tr>
-
                                     <td class="fw-semibold">
                                         <i class="bi bi-person-circle me-2"></i>
                                         {{ $student->name }}
@@ -244,7 +253,6 @@
                                     </td>
 
                                     <td>
-
                                         @if ($student->hasActiveAccess())
                                             <span class="badge bg-success-subtle text-success">
                                                 Aktif
@@ -254,30 +262,19 @@
                                                 Nonaktif
                                             </span>
                                         @endif
-
                                     </td>
-
                                 </tr>
-
                             @empty
-
                                 <tr>
                                     <td colspan="5" class="text-center text-muted py-4">
-
                                         <i class="bi bi-people fs-3 d-block mb-2"></i>
-
                                         Belum ada murid bimbingan yang di-assign.
-
                                     </td>
                                 </tr>
                             @endforelse
-
                         </tbody>
-
                     </table>
-
                 </div>
-
             </div>
 
             {{-- 3. KALENDER JADWAL MENGAJAR & DETAIL JADWAL PER JAM --}}
@@ -285,22 +282,28 @@
                 {{-- Kalender --}}
                 <div class="col-12 col-lg-7">
                     <div class="td-card p-4 h-100">
-                        <div class="d-flex align-items-center justify-content-between mb-3">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                             <div>
                                 <h5 class="fw-bold text-dark fs-6 mb-1">Kalender Jadwal Mengajar</h5>
                                 <div id="tdCalMonthLabel" class="fw-bold small" style="color: #120D54;"></div>
                             </div>
-                            <div class="d-flex align-items-center gap-1">
-                                <button type="button" id="tdPrevMonth"
-                                    class="btn btn-sm bg-white border rounded-3 px-2 py-1 text-dark"
-                                    title="Bulan Sebelumnya">
-                                    <i class="bi bi-chevron-left"></i>
-                                </button>
-                                <button type="button" id="tdNextMonth"
-                                    class="btn btn-sm bg-white border rounded-3 px-2 py-1 text-dark"
-                                    title="Bulan Berikutnya">
-                                    <i class="bi bi-chevron-right"></i>
-                                </button>
+                            <div class="d-flex align-items-center gap-2">
+                                <a href="{{ $schedulePageUrl }}"
+                                    class="btn btn-sm btn-primary rounded-3 px-3 py-1 fw-semibold text-white text-nowrap">
+                                    <i class="bi bi-calendar-plus me-1"></i> Kelola Jadwal
+                                </a>
+                                <div class="d-flex align-items-center gap-1">
+                                    <button type="button" id="tdPrevMonth"
+                                        class="btn btn-sm bg-white border rounded-3 px-2 py-1 text-dark"
+                                        title="Bulan Sebelumnya">
+                                        <i class="bi bi-chevron-left"></i>
+                                    </button>
+                                    <button type="button" id="tdNextMonth"
+                                        class="btn btn-sm bg-white border rounded-3 px-2 py-1 text-dark"
+                                        title="Bulan Berikutnya">
+                                        <i class="bi bi-chevron-right"></i>
+                                    </button>
+                                </div>
                             </div>
                         </div>
 

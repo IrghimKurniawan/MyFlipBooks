@@ -30,6 +30,9 @@ use App\Http\Controllers\UnjumbleController;
 use App\Http\Controllers\Wrm\UserManagementController;
 use App\Http\Controllers\Wrm\WrmDashboardController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\PengajarDashboardController;
+use App\Http\Controllers\PengajarScheduleController;
+
 
 /*
 |--------------------------------------------------------------------------
@@ -349,7 +352,23 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::view('/dashboard', 'dashboards.pengajar')
                 ->name('dashboard');
 
+            Route::get('/jadwal', [
+                TeachingScheduleController::class,
+                'teacherIndex',
+            ])->name('schedules.index');
+
+            Route::post('/jadwal', [
+                TeachingScheduleController::class,
+                'teacherStore',
+            ])->name('schedules.store');
+
+            Route::delete('/jadwal/{scheduleId}', [
+                TeachingScheduleController::class,
+                'teacherDestroy',
+            ])->name('schedules.destroy');
+
         });
+
 
     /*
     |--------------------------------------------------------------------------
