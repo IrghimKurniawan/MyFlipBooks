@@ -1071,3 +1071,8 @@ Route::group([
     ])->name('download');
 
 });
+Route::middleware(['auth'])->group(function () {
+    Route::get('/murid/surveys/create', [\App\Http\Controllers\TeacherSurveyController::class, 'create'])->name('murid.surveys.create');
+    Route::post('/murid/surveys', [\App\Http\Controllers\TeacherSurveyController::class, 'store'])->name('murid.surveys.store');
+    Route::get('/surveys', [\App\Http\Controllers\TeacherSurveyController::class, 'index'])->name('surveys.index');
+});
