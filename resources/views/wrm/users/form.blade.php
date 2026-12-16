@@ -18,10 +18,12 @@
         $roleLabels = [
             'wrm' => 'WRM - Super Administrator',
             'aa' => 'Staff / AA',
+            'princecpp' => 'CPP',
             'pengajar' => 'Pengajar',
             'murid' => 'Murid / Peserta',
         ];
         $selectedLanguage = old('language', $languageCodes[$account?->language ?? ''] ?? $account?->language);
+        $requiresLanguage = !$isSelf && in_array($selectedRole, ['pengajar', 'murid'], true);
 
     @endphp
 
@@ -131,7 +133,7 @@
                         @foreach ($allowedRoles as $value)
                             <option value="{{ $value }}" @selected($selectedRole === $value)>
 
-                                {{ $roleLabels[$value] }}
+                                {{ $roleLabels[$value] ?? strtoupper($value) }}
 
                             </option>
                         @endforeach
@@ -145,7 +147,7 @@
 
             {{-- BAHASA --}}
 
-            <div class="user-form-group" id="languageGroup">
+            <div class="user-form-group" id="languageGroup" @if (!$requiresLanguage) style="display: none;" @endif>
 
                 <label for="language">
 
@@ -153,7 +155,7 @@
 
                 </label>
 
-                <select name="language" id="language" class="user-input">
+                <select name="language" id="language" class="user-input" @required($requiresLanguage) @disabled(!$requiresLanguage)>
 
                     <option value="">-- Pilih Bahasa --</option>
 
@@ -169,7 +171,7 @@
 
                 <small id="languageHint">
 
-                    Wajib diisi untuk Pengajar dan Murid (opsional untuk WRM / Staff AA).
+                    Wajib diisi untuk Pengajar dan Murid.
 
                 </small>
 
@@ -563,17 +565,20 @@
 
             const role = document.getElementById('role');
             const languageSelect = document.getElementById('language');
-            const languageHint = document.getElementById('languageHint');
+            const languageGroup = document.getElementById('languageGroup');
 
             function syncLanguageRequirement() {
-                if (!languageSelect) return;
-                const currentRole = role ? role.value : @json($selectedRole);
-                const needsLanguage = currentRole === 'pengajar' || currentRole === 'murid';
+                if (!languageGroup || !languageSelect) return;
+
+                const currentRole = role ? role.value : @json($isSelf ? 'wrm' : $selectedRole);
+                const needsLanguage = ['pengajar', 'murid'].includes(currentRole);
+
+                languageGroup.style.display = needsLanguage ? '' : 'none';
                 languageSelect.required = needsLanguage;
-                if (languageHint) {
-                    languageHint.textContent = needsLanguage ?
-                        'Wajib diisi untuk Pengajar dan Murid.' :
-                        'Opsional untuk WRM / Staff AA.';
+                languageSelect.disabled = !needsLanguage;
+
+                if (!needsLanguage) {
+                    languageSelect.value = '';
                 }
             }
 

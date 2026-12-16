@@ -29,6 +29,7 @@ use App\Http\Controllers\TeachingScheduleController;
 use App\Http\Controllers\UnjumbleController;
 use App\Http\Controllers\Wrm\UserManagementController;
 use App\Http\Controllers\Wrm\WrmDashboardController;
+use App\Http\Controllers\AccessAssignmentController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PengajarDashboardController;
 use App\Http\Controllers\PengajarScheduleController;
@@ -68,7 +69,7 @@ Route::prefix('guest-chat')
     ->group(function () {
 
         // Pengunjung sebelum login
-
+    
         Route::get('/', [
             GuestSupportChatController::class,
             'state',
@@ -93,7 +94,7 @@ Route::prefix('guest-chat')
             ->name('auth');
 
         // WRM dan AA
-
+    
         Route::prefix('admin')
             ->name('admin.')
             ->middleware(['auth', 'active', 'role:wrm,aa'])
@@ -138,7 +139,24 @@ Route::middleware(['auth', 'active'])->group(function () {
 |--------------------------------------------------------------------------
 | LIVE CHAT BANTUAN
 |--------------------------------------------------------------------------
+*/  
+
+
+    /*
+|--------------------------------------------------------------------------
+| PRINCECPP ROUTES
+|--------------------------------------------------------------------------
 */
+
+Route::prefix('princecpp')
+    ->name('princecpp.')
+    ->middleware('role:princecpp')
+    ->group(function () {
+
+        Route::view('/dashboard', 'dashboards.princecpp')
+            ->name('dashboard');
+
+    });
 
     Route::post('/notifications/{notificationId}/read', [DashboardNotificationController::class, 'read'])
         ->name('notifications.read');
@@ -151,7 +169,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->group(function () {
 
             // Inbox WRM & AA
-
+    
             Route::get('/', [
                 SupportChatController::class,
                 'inbox',
@@ -159,7 +177,7 @@ Route::middleware(['auth', 'active'])->group(function () {
                 ->name('inbox');
 
             // Private WebSocket Authorization
-
+    
             Route::post('/auth', [
                 SupportChatController::class,
                 'authorizeChannel',
@@ -167,7 +185,7 @@ Route::middleware(['auth', 'active'])->group(function () {
                 ->name('auth');
 
             // Ambil pesan
-
+    
             Route::get('/{owner}', [
                 SupportChatController::class,
                 'messages',
@@ -175,7 +193,7 @@ Route::middleware(['auth', 'active'])->group(function () {
                 ->name('messages');
 
             // Kirim pesan
-
+    
             Route::post('/{owner}', [
                 SupportChatController::class,
                 'store',
@@ -192,7 +210,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             // ================================
             // ROLE MURID
             // ================================
-
+    
             Route::middleware('role:murid')
                 ->group(function () {
 
@@ -213,7 +231,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             // ================================
             // ROLE PENGAJAR
             // ================================
-
+    
             Route::middleware('role:pengajar')
                 ->group(function () {
 
@@ -242,7 +260,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             // ================================
             // DOWNLOAD FILE TUGAS
             // ================================
-
+    
             Route::get('/{submission}/download', [
                 HomeworkController::class,
                 'download',
@@ -269,6 +287,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             'pengajar' => redirect()->route('pengajar.dashboard'),
 
             'murid' => redirect()->route('murid.dashboard'),
+            'princecpp' => redirect()->route('princecpp.dashboard'),
 
             default => abort(403, 'Role tidak dikenali.'),
 
@@ -429,6 +448,28 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/students', function () {
                 return redirect()->route('wrm.users.index', ['role' => 'murid']);
             })->name('students');
+
+            Route::get('/teachers', [
+                AccessAssignmentController::class,
+                'teachers'
+            ])->name('teachers');
+
+            Route::get('/students', [
+                AccessAssignmentController::class,
+                'students'
+            ])->name('students');
+
+            Route::post('/{account}/teachers', [
+                AccessAssignmentController::class,
+                'assignTeacher'
+            ])->whereNumber('account')
+                ->name('teacher.store');
+
+            Route::delete('/{account}/teachers/{teacherId}', [
+                AccessAssignmentController::class,
+                'removeTeacher'
+            ])->whereNumber(['account', 'teacherId'])
+                ->name('teacher.destroy');
         });
     /*
     |--------------------------------------------------------------------------
