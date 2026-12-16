@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -9,11 +8,11 @@
 </head>
 <body class="bg-light">
 
-<div class="container min-vh-100 d-flex align-items-center justify-content-center">
+<div class="container min-vh-100 d-flex align-items-center justify-content-center py-4">
     <div class="card border-0 shadow-sm p-4" style="width: 100%; max-width: 420px; border-radius: 16px;">
         <div class="text-center mb-4">
             <h3 class="fw-bold">MyFlipbook</h3>
-            <p class="text-muted">Buat akun baru</p>
+            <p class="text-muted mb-0">Buat akun baru</p>
         </div>
 
         @if($errors->any())
@@ -25,6 +24,23 @@
                 </ul>
             </div>
         @endif
+
+        @php
+            $languages = [
+                'Jerman',
+                'Korea',
+                'Spanyol',
+                'Indonesia/BIPA',
+                'Rusia',
+                'Mandarin',
+                'Arab',
+                'Prancis',
+                'Italia',
+                'Belanda',
+                'Inggris',
+                'Jepang',
+            ];
+        @endphp
 
         <form action="{{ route('register.process') }}" method="POST">
             @csrf
@@ -41,6 +57,18 @@
                 <input type="email" name="email"
                     class="form-control"
                     value="{{ old('email') }}" required>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Bahasa</label>
+                <select name="language" class="form-select" required>
+                    <option value="">-- Pilih Bahasa --</option>
+                    @foreach($languages as $lang)
+                        <option value="{{ $lang }}" {{ old('language') === $lang ? 'selected' : '' }}>
+                            {{ $lang }}
+                        </option>
+                    @endforeach
+                </select>
             </div>
 
             <div class="mb-3">

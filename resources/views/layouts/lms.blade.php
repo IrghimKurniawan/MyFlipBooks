@@ -6,8 +6,9 @@
     <meta charset="UTF-8">
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>@yield('title') - MyFlipbook LMS</title>
+    <title>@yield('title') - Kukche LMS</title>
 
     {{-- Bootstrap Icons --}}
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -16,6 +17,7 @@
 
     <!-- Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('css/support-chat.css') }}">
 
     <style>
         * {
@@ -193,8 +195,12 @@
             margin-bottom: 0;
         }
 
-        .card a {
+        .card a:not(.btn) {
             color: #2563eb;
+        }
+
+        .card .btn-primary {
+            color: #ffffff;
         }
 
         .status {
@@ -264,7 +270,7 @@
         }
 
         /* ==========================
-   LMS HEADER PROFILE
+   LMS HEADER PROFILE & NOTIF
 ========================== */
 
         .lms-header {
@@ -298,15 +304,54 @@
             color: #1f2937;
         }
 
-        /* Profile */
-
         .lms-header-profile {
+            position: relative;
+            z-index: 200;
             display: flex;
             align-items: center;
             justify-content: flex-end;
             gap: 12px;
             margin-left: auto;
             min-width: 0;
+        }
+
+        .header-notif-btn {
+            position: relative;
+            width: 40px;
+            height: 40px;
+            flex-shrink: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+            color: #334155;
+            font-size: 18px;
+            cursor: pointer;
+            transition: background 0.2s ease, border-color 0.2s ease;
+        }
+
+        .header-notif-btn:hover {
+            background: #f1f5f9;
+            border-color: #cbd5e1;
+            color: #1e293b;
+        }
+
+        .header-notif-badge {
+            position: absolute;
+            top: -3px;
+            right: -3px;
+            min-width: 18px;
+            height: 18px;
+            padding: 0 5px;
+            border-radius: 999px;
+            background: #dc2626;
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: 700;
+            line-height: 18px;
+            text-align: center;
         }
 
         .header-profile-info {
@@ -351,8 +396,6 @@
             font-size: 27px;
         }
 
-        /* Responsive */
-
         @media (max-width: 768px) {
 
             .lms-header {
@@ -361,6 +404,12 @@
 
             .lms-page-title {
                 font-size: 14px;
+            }
+
+            .header-notif-btn {
+                width: 36px;
+                height: 36px;
+                font-size: 16px;
             }
 
             .header-profile-name {
@@ -384,6 +433,112 @@
             .lms-header-profile {
                 gap: 8px;
             }
+        }
+
+        /* ==========================
+   PROFILE DROPDOWN
+========================== */
+
+        .profile-dropdown-toggle {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: transparent;
+            border: none;
+            padding: 5px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+
+        .profile-dropdown-toggle:hover {
+            background: #f1f5f9;
+        }
+
+        .profile-chevron {
+            font-size: 12px;
+            color: #64748b;
+            transition: transform 0.2s ease;
+        }
+
+        .profile-dropdown-toggle[aria-expanded="true"] .profile-chevron {
+            transform: rotate(180deg);
+        }
+
+        .profile-dropdown-menu {
+            min-width: 220px;
+            padding: 8px;
+            margin-top: 10px !important;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+        }
+
+        .profile-logout {
+            padding: 10px 12px;
+            font-size: 14px;
+            border-radius: 8px;
+            transition: background 0.2s ease;
+        }
+
+        .profile-logout:hover {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+
+        @media (max-width: 768px) {
+            .profile-dropdown-toggle {
+                gap: 8px;
+            }
+
+            .profile-dropdown-menu {
+                min-width: 200px;
+            }
+        }
+
+        .notif-floating-popover {
+            position: absolute;
+            top: calc(100% + 10px);
+            right: 0;
+            width: 360px;
+            max-width: calc(100vw - 24px);
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14);
+            z-index: 1050;
+            overflow: hidden;
+        }
+
+        .notif-popover-header {
+            padding: 12px 16px;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: #f8fafc;
+        }
+
+        .notif-popover-body {
+            max-height: 340px;
+            overflow-y: auto;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .notif-popover-item {
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid #f1f5f9;
+            background: #ffffff;
+        }
+
+        .notif-popover-item.is-unread {
+            background: #eff6ff;
+            border-color: #bfdbfe;
         }
     </style>
 
@@ -427,14 +582,19 @@
 
             <div class="sidebar-brand">
 
-                <i class="bi bi-book"></i>
-
-                <span>MyFlipbook LMS</span>
+                <img src="{{ asset('images/header.png') }}" alt="Kukche Languages"
+                    style="
+        width: 170px !important;
+        height: 50px !important;
+        max-width: 100% !important;
+        object-fit: contain !important;
+        display: block;
+    ">
 
             </div>
 
 
-                        <nav class="sidebar-menu">
+            <nav class="sidebar-menu">
 
                 {{-- ============================
                      DASHBOARD: SEMUA ROLE
@@ -466,11 +626,49 @@
                     @if (in_array($role, ['aa', 'pengajar', 'murid'], true))
                         <a href="{{ route('learning.books.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('learning.books.*') ? 'active' : '' }}">
+
                             <i class="bi bi-book-half"></i>
                             Buku Pembelajaran
+
                         </a>
                     @endif
 
+
+                    {{-- HOMEWORK --}}
+                    @if ($role === 'murid')
+                        <a href="{{ route('homework.student.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('homework.student.*') ? 'active' : '' }}">
+
+                            <i class="bi bi-journal-arrow-up"></i>
+                            Tugas Saya
+
+                        </a>
+                    @elseif ($role === 'pengajar')
+                        <a href="{{ route('homework.teacher.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('homework.teacher.*') ? 'active' : '' }}">
+
+                            <i class="bi bi-clipboard-check"></i>
+                            Pemeriksaan Tugas
+
+                        </a>
+                    @endif
+                    @if (in_array(auth()->user()->role, ['wrm', 'aa']))
+                        <a href="{{ route('schedules.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('schedules.*') ? 'active' : '' }}">
+
+                            <i class="bi bi-calendar-week"></i>
+                            <span>Jadwal Mengajar</span>
+
+                        </a>
+                    @endif
+
+
+                    {{-- REKAPITULASI NILAI --}}
+                    <a href="{{ route('grades.index', [], false) }}"
+                        class="menu-link {{ request()->routeIs('grades.*') ? 'active' : '' }}">
+                        <i class="bi bi-bar-chart-line"></i>
+                        Rekapitulasi Nilai
+                    </a>
                     {{-- DAFTAR QUIZ --}}
                     @if (in_array($role, ['wrm', 'aa', 'pengajar'], true))
                         <a href="{{ route('quizzes.index', [], false) }}"
@@ -486,13 +684,22 @@
                         </a>
                     @endif
 
-                    {{-- REKAPITULASI NILAI --}}
-                    <a href="{{ route('grades.index', [], false) }}"
-                        class="menu-link {{ request()->routeIs('grades.*') ? 'active' : '' }}">
-                        <i class="bi bi-bar-chart-line"></i>
-                        Rekapitulasi Nilai
+                    {{-- NILAI QUIZ: SEMUA ROLE --}}
+                    <a href="{{ route('quiz-grades.index', [], false) }}"
+                        class="menu-link {{ request()->routeIs('quiz-grades.*') ? 'active' : '' }}">
+                        <i class="bi bi-clipboard-check"></i>
+                        Nilai Quiz
                     </a>
 
+                </div>
+
+                {{-- ============================
+                     ASSIGN AKSES: WRM, AA, PENGAJAR
+                ============================ --}}
+                <div class="menu-title">
+                    Games
+                </div>
+                <div class="submenu">
                     {{-- MINI GAMES --}}
                     <a href="{{ route('minigames.index', [], false) }}"
                         class="menu-link {{ request()->routeIs('minigames.*') ? 'active' : '' }}">
@@ -501,28 +708,16 @@
                     </a>
                 </div>
 
-                {{-- ============================
-                     ASSIGN AKSES: WRM, AA, PENGAJAR
-                ============================ --}}
-
-                @if (in_array($role, ['wrm', 'aa', 'pengajar'], true))
-                    <div class="menu-title">Assign Akses</div>
-
+                @if (in_array($role, ['wrm', 'aa'], true))
+                    <div class="menu-title">Manajemen Akses</div>
                     <div class="submenu">
                         @if (in_array($role, ['wrm', 'aa'], true))
-                            <a href="{{ route('access-assignments.teachers', [], false) }}"
-                                class="menu-link {{ request()->routeIs('access-assignments.teachers') ? 'active' : '' }}">
-                                <i class="bi bi-person-workspace"></i>
-                                Assign Pengajar
-                            </a>
-
-                            <a href="{{ route('access-assignments.students', [], false) }}"
-                                class="menu-link {{ request()->routeIs('access-assignments.students') ? 'active' : '' }}">
-                                <i class="bi bi-people"></i>
-                                Assign Murid
+                            <a href="{{ route('wrm.users.index', [], false) }}"
+                                class="menu-link {{ request()->routeIs('wrm.users.*') ? 'active' : '' }}">
+                                <i class="bi bi-person-lock"></i>
+                                Kelola Akses
                             </a>
                         @endif
-
                         <a href="{{ route('book-assignments.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('book-assignments.*') ? 'active' : '' }}">
                             <i class="bi bi-bookmark-plus"></i>
@@ -530,58 +725,19 @@
                         </a>
                     </div>
                 @endif
+                @if (in_array($role, ['wrm', 'aa'], true))
+                    <a href="{{ route('guest-chat.admin.index', [], false) }}"
+                        class="menu-link {{ request()->routeIs('guest-chat.admin.*') ? 'active' : '' }}">
 
-                {{-- ============================
-                     KELOLA AKSES: KHUSUS WRM
-                ============================ --}}
+                        <i class="bi bi-chat-dots"></i>
 
-                @if ($role === 'wrm')
-                    <div class="menu-title">Kelola Akses</div>
+                        Chat Aktivasi Akun
 
-                    <div class="submenu">
-                        <a href="{{ route('wrm.users.index', [], false) }}"
-                            class="menu-link {{ request()->routeIs('wrm.users.*') ? 'active' : '' }}">
-                            <i class="bi bi-person-lock"></i>
-                            Kelola Akses
-                        </a>
-                    </div>
+                    </a>
                 @endif
 
+
             </nav>
-
-
-
-            {{-- SIDEBAR FOOTER --}}
-
-            <div class="sidebar-footer">
-
-                {{-- <div class="sidebar-role">
-
-                    {{ $roleName }}
-
-                </div>
-
-                <div class="sidebar-user">
-
-                    {{ $user->name }}
-
-                </div> --}}
-
-                <form action="{{ route('logout', [], false) }}" method="POST">
-
-                    @csrf
-
-                    <button type="submit" class="logout-button">
-
-                        <i class="bi bi-box-arrow-right"></i>
-
-                        Logout
-
-                    </button>
-
-                </form>
-
-            </div>
 
         </aside>
 
@@ -625,41 +781,140 @@
                 </div>
 
 
-                {{-- RIGHT HEADER PROFILE --}}
+                {{-- RIGHT HEADER PROFILE & NOTIF BUTTON --}}
+                @php
+                    $headerNotifService = app(\App\Services\DashboardNotificationService::class);
+                    $headerNotifList = $headerNotifService->getNotificationsForUser($user, 8);
+                    $headerUnreadNotifCount = $headerNotifList->where('is_unread', true)->count();
+                    $isStaffOrAdminHeader = $headerNotifService->isStaffOrAdminRole($role);
+                @endphp
 
                 <div class="lms-header-profile">
+                    <button type="button" id="layoutNotifBellBtn" class="header-notif-btn" title="Notifikasi"
+                        aria-label="Buka notifikasi" aria-expanded="false" aria-controls="notifFloatingPopover">
+                        <i class="bi bi-bell"></i>
+                        @if ($headerUnreadNotifCount > 0)
+                            <span class="header-notif-badge" id="layoutNotifBadge">{{ $headerUnreadNotifCount }}</span>
+                        @endif
+                    </button>
 
-                    {{-- USER INFORMATION --}}
-
-                    <div class="header-profile-info">
-
-                        <div class="header-profile-name">
-
-                            {{ $user->name }}
-
+                    <div id="notifFloatingPopover" class="notif-floating-popover" role="dialog"
+                        aria-label="Daftar Notifikasi" style="display: none;">
+                        <div class="notif-popover-header">
+                            <div>
+                                <div class="fw-bold text-dark small">Notifikasi</div>
+                                <div class="text-muted" style="font-size: 0.72rem;">
+                                    @if ($isStaffOrAdminHeader)
+                                        Pendaftaran akun baru &amp; chat Pengajar / Murid
+                                    @else
+                                        Jawaban / balasan chat dari Admin atau Staff
+                                    @endif
+                                </div>
+                            </div>
+                            @if ($headerUnreadNotifCount > 0)
+                                <form action="{{ route('notifications.read-all', [], false) }}" method="POST"
+                                    class="m-0">
+                                    @csrf
+                                    <button type="submit"
+                                        class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold"
+                                        style="font-size: 0.72rem;">
+                                        Tandai dibaca
+                                    </button>
+                                </form>
+                            @endif
                         </div>
 
-                        <div class="header-profile-role">
-
-                            {{ $roleName }}
-
+                        <div class="notif-popover-body">
+                            @forelse ($headerNotifList as $notif)
+                                <div class="notif-popover-item {{ $notif->is_unread ? 'is-unread' : '' }}">
+                                    <div class="d-flex align-items-start justify-content-between gap-2">
+                                        <div class="small fw-bold text-dark">{{ $notif->title }}</div>
+                                        <span class="text-muted flex-shrink-0" style="font-size: 0.68rem;">
+                                            {{ \Illuminate\Support\Carbon::parse($notif->created_at)->timezone('Asia/Jakarta')->diffForHumans() }}
+                                        </span>
+                                    </div>
+                                    <div class="text-muted mt-1" style="font-size: 0.76rem; line-height: 1.35;">
+                                        {{ $notif->body }}
+                                    </div>
+                                    @if (!empty($notif->target_url))
+                                        <a href="{{ $notif->target_url }}"
+                                            class="d-inline-block mt-1 fw-semibold text-primary"
+                                            style="font-size: 0.73rem;">
+                                            Buka halaman &rarr;
+                                        </a>
+                                    @endif
+                                </div>
+                            @empty
+                                <div class="text-center text-muted py-4" style="font-size: 0.78rem;">
+                                    Belum ada notifikasi baru.
+                                </div>
+                            @endforelse
                         </div>
-
                     </div>
 
+                    <div class="dropdown">
 
-                    {{-- USER AVATAR --}}
+                        <button type="button" class="profile-dropdown-toggle" data-bs-toggle="dropdown"
+                            aria-expanded="false">
 
-                    <div class="header-profile-avatar">
+                            <div class="header-profile-info">
 
-                        <i class="bi bi-person-fill"></i>
+                                <div class="header-profile-name">
+                                    {{ $user->name }}
+                                </div>
+
+                                <div class="header-profile-role">
+                                    {{ $roleName }}
+                                </div>
+
+                            </div>
+
+                            <div class="header-profile-avatar">
+                                <i class="bi bi-person-fill"></i>
+                            </div>
+
+                            <i class="bi bi-chevron-down profile-chevron"></i>
+
+                        </button>
+
+                        {{-- DROPDOWN MENU --}}
+
+                        <div class="dropdown-menu dropdown-menu-end profile-dropdown-menu">
+
+                            <div class="px-3 py-2">
+
+                                <div class="fw-semibold text-dark">
+                                    {{ $user->name }}
+                                </div>
+
+                                <small class="text-muted">
+                                    {{ $roleName }}
+                                </small>
+
+                            </div>
+
+                            <hr class="dropdown-divider">
+
+                            <form action="{{ route('logout', [], false) }}" method="POST" class="mb-0">
+
+                                @csrf
+
+                                <button type="submit" class="dropdown-item text-danger profile-logout">
+
+                                    <i class="bi bi-box-arrow-right me-2"></i>
+                                    Logout
+
+                                </button>
+
+                            </form>
+
+                        </div>
 
                     </div>
 
                 </div>
 
             </header>
-
 
 
             <main class="lms-content">
@@ -681,7 +936,7 @@
     </div>
 
 
-    {{-- MOBILE SIDEBAR SCRIPT --}}
+    {{-- MOBILE SIDEBAR & NOTIF POPOVER SCRIPT --}}
 
     <script>
         document.addEventListener('DOMContentLoaded', function() {
@@ -702,27 +957,60 @@
 
             }
 
-            toggle.addEventListener('click', function() {
+            if (toggle && sidebar && overlay) {
+                toggle.addEventListener('click', function() {
 
-                setSidebar(!sidebar.classList.contains('show'));
+                    setSidebar(!sidebar.classList.contains('show'));
 
-            });
+                });
 
-            overlay.addEventListener('click', function() {
+                overlay.addEventListener('click', function() {
 
-                setSidebar(false);
+                    setSidebar(false);
 
-            });
+                });
+            }
 
             document.addEventListener('keydown', function(event) {
 
                 if (event.key === 'Escape') {
 
                     setSidebar(false);
+                    closeNotifPopover();
 
                 }
 
             });
+
+            const bellBtn = document.getElementById('layoutNotifBellBtn');
+            const popover = document.getElementById('notifFloatingPopover');
+
+            function closeNotifPopover() {
+                if (!popover || !bellBtn) return;
+                popover.style.display = 'none';
+                bellBtn.setAttribute('aria-expanded', 'false');
+            }
+
+            if (bellBtn && popover) {
+                bellBtn.addEventListener('click', function(event) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const isOpen = popover.style.display === 'block';
+                    closeNotifPopover();
+                    if (!isOpen) {
+                        popover.style.display = 'block';
+                        bellBtn.setAttribute('aria-expanded', 'true');
+                    }
+                });
+
+                popover.addEventListener('click', function(event) {
+                    event.stopPropagation();
+                });
+
+                document.addEventListener('click', function() {
+                    closeNotifPopover();
+                });
+            }
 
         });
     </script>
@@ -730,7 +1018,17 @@
     @stack('scripts')
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    @auth
 
+        @if (in_array(auth()->user()->role, ['wrm', 'aa'], true) && !request()->routeIs('guest-chat.admin.index'))
+            @include('components.unified-support-chat')
+        @else
+            @include('components.support-chat')
+        @endif
+
+    @endauth
+
+    @vite('resources/js/support-chat.js')
 </body>
 
 </html>

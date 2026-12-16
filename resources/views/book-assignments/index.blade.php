@@ -11,6 +11,28 @@
     $pengajarCount = $recipients->where('role', 'pengajar')->count();
     $muridCount    = $recipients->where('role', '!=', 'pengajar')->count();
     $oldRecipients = array_map('strval', (array) old('recipient_ids', []));
+
+    $oldBookIds = array_values(array_unique(array_filter(array_map(
+        'strval',
+        array_merge((array) old('book_ids', []), old('book_id') ? [(string) old('book_id')] : [])
+    ))));
+
+    $foldersList = collect($folderOptions ?? []);
+    if ($foldersList->isEmpty()) {
+        $foldersList = $books
+            ->filter(fn ($b) => !empty($b->folder_id) && !empty($b->folder_name))
+            ->map(fn ($b) => ['id' => (string) $b->folder_id, 'name' => (string) $b->folder_name])
+            ->unique('id')
+            ->values();
+    }
+
+    $fallbackLabels = $books
+        ->filter(fn ($b) => empty($b->folder_id) && !empty($b->display_language))
+        ->pluck('display_language')
+        ->unique()
+        ->values();
+
+    $assignedLangsMap = $recipientAssignedLanguagesMap ?? [];
 @endphp
 
 @section('content')
@@ -44,12 +66,6 @@
         justify-content: center;
         font-size: 1.1rem;
         margin-bottom: 12px;
-    }
-    .ab2-book-preview {
-        background: #F8FAFC;
-        border: 1px solid #E2E8F0;
-        border-radius: 0.75rem;
-        padding: 10px 12px;
     }
     .ab2-mini-cover {
         width: 38px;
@@ -142,18 +158,24 @@
         color: #FFFFFF !important;
     }
     #assignmentsTable th,
-    #assignmentsTable td {
+    #assignmentsTable td,
+    #bookCatalogTable th,
+    #bookCatalogTable td {
         white-space: nowrap !important;
         padding-left: 0.65rem !important;
         padding-right: 0.65rem !important;
         font-size: 0.8rem;
     }
     #assignmentsTable th:first-child,
-    #assignmentsTable td:first-child {
+    #assignmentsTable td:first-child,
+    #bookCatalogTable th:first-child,
+    #bookCatalogTable td:first-child {
         padding-left: 0.85rem !important;
     }
     #assignmentsTable th:last-child,
-    #assignmentsTable td:last-child {
+    #assignmentsTable td:last-child,
+    #bookCatalogTable th:last-child,
+    #bookCatalogTable td:last-child {
         padding-right: 0.85rem !important;
     }
 </style>
@@ -202,7 +224,7 @@
             </div>
         @endif
 
-        {{-- GRID UTAMA: KIRI (FORM ASSIGNMENT BARU) & KANAN (3 STAT CARDS + DAFTAR ASSIGNMENT) --}}
+        {{-- GRID UTAMA: KIRI (FORM ASSIGNMENT BARU) & KANAN (3 STAT CARDS + LIST BUKU + DAFTAR ASSIGNMENT) --}}
         <div class="row g-4 align-items-start">
 
             {{-- KOLOM KIRI: ASSIGNMENT BARU --}}
@@ -221,45 +243,46 @@
                         </div>
                     @endif
 
-                    <form action="{{ route('book-assignments.store', [], false) }}" method="POST">
+                    <form action="{{ route('book-assignments.store', [], false) }}" method="POST" id="assignmentCreateForm">
                         @csrf
 
-                        {{-- 1. Pilih Buku --}}
-                        <div class="mb-3">
-                            <label class="form-label small fw-semibold text-dark" for="book_id">
-                                Pilih Buku <span class="text-danger">*</span>
-                            </label>
-                            <select class="form-select rounded-3 bg-light border" name="book_id" id="book_id" required>
-                                <option value="">-- Pilih buku --</option>
-                                @foreach ($books as $book)
-                                    <option
-                                        value="{{ $book->id }}"
-                                        data-title="{{ $book->title }}"
-                                        data-desc="{{ $book->description ?? 'Tidak ada deskripsi untuk flipbook ini.' }}"
-                                        @selected((string) old('book_id') === (string) $book->id)
-                                    >
-                                        {{ $book->title }}
-                                    </option>
-                                @endforeach
-                            </select>
-
-                            {{-- Kartu Pratinjau Buku Terpilih --}}
-                            <div id="selectedBookCard" class="ab2-book-preview d-flex align-items-center gap-3 mt-2 d-none">
-                                <div class="ab2-mini-cover">PDF</div>
-                                <div class="min-w-0 flex-grow-1">
-                                    <div id="selectedBookTitle" class="fw-bold text-dark small text-truncate"></div>
-                                    <div id="selectedBookDesc" class="text-muted text-truncate" style="font-size: 0.74rem;"></div>
-                                </div>
-                            </div>
+                        <div id="selectedBookIdsInputs">
+                            @foreach ($oldBookIds as $oldBookId)
+                                <input type="hidden" name="book_ids[]" value="{{ $oldBookId }}">
+                            @endforeach
                         </div>
 
-                        {{-- 2. Pilih Penerima --}}
+                        {{-- Dropdown Bahasa di Section Assignment Baru --}}
+                        <div class="mb-3">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <label class="form-label small fw-semibold text-dark mb-0" for="assignmentLanguageFilter">
+                                    Bahasa
+                                </label>
+                                <span class="badge bg-primary-subtle text-primary" id="selectedBooksCountBadge">
+                                    {{ count($oldBookIds) }} buku dipilih
+                                </span>
+                            </div>
+                            <select id="assignmentLanguageFilter" class="form-select rounded-3 bg-light border">
+                                <option value="">Semua Bahasa</option>
+                                @foreach ($foldersList as $folder)
+                                    <option value="{{ $folder['name'] }}" data-folder-id="{{ $folder['id'] }}">
+                                        {{ $folder['name'] }}
+                                    </option>
+                                @endforeach
+                                @foreach ($fallbackLabels as $label)
+                                    @if (!$foldersList->pluck('name')->contains($label))
+                                        <option value="{{ $label }}">{{ $label }}</option>
+                                    @endif
+                                @endforeach
+                            </select>
+                        </div>
+
+                        {{-- 1. Pilih Penerima --}}
                         <div class="mb-3">
                             <label class="form-label small fw-semibold text-dark mb-1">
                                 Pilih Penerima <span class="text-danger">*</span>
                             </label>
 
-                            {{-- Input Search Penerima --}}
                             <div class="position-relative mb-2">
                                 <i class="bi bi-search text-muted position-absolute top-50 start-0 translate-middle-y ms-3 small"></i>
                                 <input
@@ -270,10 +293,8 @@
                                 >
                             </div>
 
-                            {{-- Pills Penerima Terpilih --}}
                             <div id="selectedPillsContainer" class="d-flex flex-wrap gap-1 mb-2"></div>
 
-                            {{-- Daftar Checkbox Penerima --}}
                             <div class="ab2-recipient-box" id="recipientsListBox">
                                 @foreach ($recipients->groupBy('role') as $role => $members)
                                     @php
@@ -283,10 +304,17 @@
                                     <div class="recipient-group mb-2">
                                         <div class="ab2-group-title">{{ $groupHeading }}</div>
                                         @foreach ($members as $member)
+                                            @php
+                                                $memberLang = (string) ($member->language ?? '');
+                                                $assignedLangs = $assignedLangsMap[$member->id] ?? [];
+                                                $assignedLangsStr = implode('|', $assignedLangs);
+                                            @endphp
                                             <label
                                                 class="ab2-recipient-row recipient-item"
                                                 for="recipient-{{ $member->id }}"
-                                                data-search="{{ strtolower($member->name . ' ' . $roleLabel) }}"
+                                                data-search="{{ strtolower($member->name . ' ' . $roleLabel . ' ' . $memberLang . ' ' . $assignedLangsStr) }}"
+                                                data-language="{{ $memberLang }}"
+                                                data-assigned-languages="{{ $assignedLangsStr }}"
                                             >
                                                 <span class="d-flex align-items-center gap-2">
                                                     <input
@@ -297,9 +325,15 @@
                                                         id="recipient-{{ $member->id }}"
                                                         data-name="{{ $member->name }}"
                                                         data-role="{{ $roleLabel }}"
+                                                        data-language="{{ $memberLang }}"
                                                         @checked(in_array((string) $member->id, $oldRecipients, true))
                                                     >
-                                                    <span class="small fw-medium text-dark">{{ $member->name }}</span>
+                                                    <span class="small fw-medium text-dark">
+                                                        {{ $member->name }}
+                                                        @if ($memberLang !== '')
+                                                            <span class="text-muted fw-normal">({{ $memberLang }})</span>
+                                                        @endif
+                                                    </span>
                                                 </span>
                                                 <span class="badge bg-white text-secondary border fw-normal" style="font-size: 0.68rem;">
                                                     {{ $roleLabel }}
@@ -318,7 +352,7 @@
                             </div>
                         </div>
 
-                        {{-- 3. Durasi Akses Buku (Preset Hari + Kalender) --}}
+                        {{-- 2. Durasi Akses Buku (Preset Hari + Kalender) --}}
                         <div class="mb-4">
                             <label for="expires_at" class="form-label small fw-semibold text-dark">
                                 Durasi Akses Buku <span class="text-danger">*</span>
@@ -361,7 +395,7 @@
                 </div>
             </div>
 
-            {{-- KOLOM KANAN: 3 STAT CARDS & DAFTAR ASSIGNMENT --}}
+            {{-- KOLOM KANAN: 3 STAT CARDS + LIST BUKU + DAFTAR ASSIGNMENT --}}
             <div class="col-12 col-lg-7 col-xl-8 d-flex flex-column gap-4">
 
                 {{-- 3 Kartu Statistik --}}
@@ -400,6 +434,115 @@
                     </div>
                 </div>
 
+                {{-- Tabel List Buku (Multi-Select Checkbox + Folder/Bahasa dari Library) --}}
+                <div class="ab2-card p-4" id="bookCatalogCard">
+                    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-3">
+                        <div>
+                            <h5 class="fw-bold text-dark fs-6 mb-1">List Buku</h5>
+                            <p class="small text-muted mb-0">
+                                Filter berdasarkan folder bahasa di Library lalu centang satu atau beberapa buku untuk di-assign.
+                            </p>
+                        </div>
+
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <select id="bookCatalogLanguageFilter" class="form-select form-select-sm rounded-3 bg-light border py-2" style="width: 175px;">
+                                <option value="">Semua Folder / Bahasa</option>
+                                @foreach ($foldersList as $folder)
+                                    <option value="{{ $folder['name'] }}" data-folder-id="{{ $folder['id'] }}">
+                                        {{ $folder['name'] }}
+                                    </option>
+                                @endforeach
+                                @foreach ($fallbackLabels as $label)
+                                    @if (!$foldersList->pluck('name')->contains($label))
+                                        <option value="{{ $label }}">{{ $label }}</option>
+                                    @endif
+                                @endforeach
+                            </select>
+
+                            <div class="position-relative" style="min-width: 185px;">
+                                <i class="bi bi-search text-muted position-absolute top-50 start-0 translate-middle-y ms-3 small"></i>
+                                <input type="text" id="bookCatalogSearchInput" class="form-control form-control-sm rounded-3 bg-light border ps-5 py-2" placeholder="Cari judul buku...">
+                            </div>
+
+                            <button type="button" id="clearSelectedBooksBtn" class="btn btn-outline-secondary btn-sm rounded-3 py-2 px-2">
+                                Bersihkan Pilihan
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive" style="max-height: 290px; overflow-y: auto;">
+                        <table class="table table-hover align-middle mb-0" id="bookCatalogTable">
+                            <thead class="table-light small text-muted">
+                                <tr>
+                                    <th class="py-2" style="width: 48px;">
+                                        <input
+                                            type="checkbox"
+                                            id="selectAllVisibleBooks"
+                                            class="form-check-input"
+                                            title="Pilih semua buku yang tampil"
+                                        >
+                                    </th>
+                                    <th class="py-2">Buku</th>
+                                    <th class="py-2">Folder / Bahasa</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse ($books as $book)
+                                    @php
+                                        $folderId = (string) ($book->folder_id ?? '');
+                                        $bookBadgeLabel = (string) ($book->display_language ?? $book->folder_name ?? $book->language ?? '');
+                                        $isPreselected = in_array((string) $book->id, $oldBookIds, true);
+                                    @endphp
+                                    <tr
+                                        class="catalog-book-row {{ $isPreselected ? 'table-active' : '' }}"
+                                        data-book-id="{{ $book->id }}"
+                                        data-book-title="{{ $book->title }}"
+                                        data-folder-id="{{ $folderId }}"
+                                        data-language="{{ $bookBadgeLabel }}"
+                                        data-search="{{ strtolower($book->title . ' ' . $bookBadgeLabel) }}"
+                                    >
+                                        <td class="py-2">
+                                            <input
+                                                type="checkbox"
+                                                class="form-check-input catalog-book-checkbox"
+                                                value="{{ $book->id }}"
+                                                data-book-id="{{ $book->id }}"
+                                                data-book-title="{{ $book->title }}"
+                                                data-folder-id="{{ $folderId }}"
+                                                data-book-language="{{ $bookBadgeLabel }}"
+                                                aria-label="Pilih {{ $book->title }}"
+                                                @checked($isPreselected)
+                                            >
+                                        </td>
+                                        <td class="py-2">
+                                            <label class="d-flex align-items-center gap-2 mb-0" style="cursor: pointer;">
+                                                <div class="ab2-mini-cover" style="width: 28px; height: 38px; font-size: 0.48rem;">PDF</div>
+                                                <span class="fw-semibold text-dark small">{{ $book->title }}</span>
+                                            </label>
+                                        </td>
+                                        <td class="py-2">
+                                            <span class="badge bg-light text-dark border fw-normal">
+                                                {{ $bookBadgeLabel !== '' ? $bookBadgeLabel : '-' }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="3" class="text-center text-muted py-4 small">
+                                            Belum ada data buku.
+                                        </td>
+                                    </tr>
+                                @endforelse
+                                <tr id="catalogNoMatchRow" style="display: none;">
+                                    <td colspan="3" class="text-center text-muted py-4 small">
+                                        Tidak ada buku yang sesuai dengan filter folder/bahasa atau pencarian.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
                 {{-- Tabel Daftar Assignment --}}
                 <div class="ab2-card p-4">
                     <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-3">
@@ -410,8 +553,20 @@
                             </p>
                         </div>
 
-                        <div class="d-flex align-items-center gap-2">
-                            <div class="position-relative" style="min-width: 190px;">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <select id="assignmentLanguageTableFilter" class="form-select form-select-sm rounded-3 bg-light border py-2" style="width: 165px;">
+                                <option value="">Semua Bahasa</option>
+                                @foreach ($foldersList as $folder)
+                                    <option value="{{ $folder['name'] }}">{{ $folder['name'] }}</option>
+                                @endforeach
+                                @foreach ($fallbackLabels as $label)
+                                    @if (!$foldersList->pluck('name')->contains($label))
+                                        <option value="{{ $label }}">{{ $label }}</option>
+                                    @endif
+                                @endforeach
+                            </select>
+
+                            <div class="position-relative" style="min-width: 180px;">
                                 <i class="bi bi-search text-muted position-absolute top-50 start-0 translate-middle-y ms-3 small"></i>
                                 <input type="text" id="assignmentSearchInput" class="form-control form-control-sm rounded-3 bg-light border ps-5 py-2" placeholder="Cari assignment...">
                             </div>
@@ -429,6 +584,7 @@
                             <thead class="table-light small text-muted">
                                 <tr>
                                     <th class="py-3">Buku</th>
+                                    <th class="py-3">Bahasa</th>
                                     <th class="py-3">Penerima</th>
                                     <th class="py-3">Diberikan oleh</th>
                                     <th class="py-3">Sumber</th>
@@ -441,12 +597,20 @@
                             <tbody>
                                 @forelse ($assignments as $assignment)
                                     @php
-                                        $expiry  = $assignment->expires_at ? Carbon::parse($assignment->expires_at) : null;
+                                        $expiry = $assignment->expires_at ? Carbon::parse($assignment->expires_at) : null;
                                         $expired = $expiry && $expiry->isPast();
+                                        $defaultEditDate = ($expiry && !$expired)
+                                            ? $expiry->copy()->timezone('Asia/Jakarta')->format('Y-m-d')
+                                            : now()->addDays(30)->format('Y-m-d');
+                                        $rowLangLabel = (string) ($assignment->book_language_label ?? '');
+                                        $sourceType = (string) ($assignment->source_type ?? 'staff');
+                                        $sourceLabel = (string) ($assignment->source_label ?? 'Staff');
+                                        $sourceName = (string) ($assignment->source_name ?? $assignment->grantor_name ?? '-');
                                     @endphp
                                     <tr
                                         class="assignment-row"
-                                        data-search="{{ strtolower($assignment->title . ' ' . $assignment->recipient_name . ' ' . $assignment->grantor_name) }}"
+                                        data-language="{{ $rowLangLabel }}"
+                                        data-search="{{ strtolower($assignment->title . ' ' . $rowLangLabel . ' ' . $assignment->recipient_name . ' ' . $assignment->grantor_name . ' ' . $sourceLabel . ' ' . $sourceName) }}"
                                         data-status="{{ $expired ? 'expired' : 'berlaku' }}"
                                     >
                                         <td class="py-3">
@@ -454,6 +618,12 @@
                                                 <div class="ab2-mini-cover" style="width: 30px; height: 40px; font-size: 0.5rem;">PDF</div>
                                                 <span class="fw-semibold text-dark small">{{ $assignment->title }}</span>
                                             </div>
+                                        </td>
+
+                                        <td class="py-3">
+                                            <span class="badge bg-light text-dark border fw-normal">
+                                                {{ $rowLangLabel !== '' ? $rowLangLabel : '-' }}
+                                            </span>
                                         </td>
 
                                         <td class="py-3">
@@ -468,9 +638,19 @@
                                         <td class="py-3 small text-dark">{{ $assignment->grantor_name }}</td>
 
                                         <td class="py-3">
-                                            <span class="badge bg-light text-dark border fw-normal">
-                                                {{ $assignment->parent_id ? 'Diteruskan Pengajar' : 'Staff' }}
-                                            </span>
+                                            @if ($sourceType === 'admin')
+                                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-normal">
+                                                    Admin
+                                                </span>
+                                            @elseif ($sourceType === 'pengajar')
+                                                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle fw-normal">
+                                                    {{ $sourceLabel }} ({{ $sourceName }})
+                                                </span>
+                                            @else
+                                                <span class="badge bg-light text-dark border fw-normal">
+                                                    Staff
+                                                </span>
+                                            @endif
                                         </td>
 
                                         <td class="py-3 small text-muted">
@@ -503,23 +683,38 @@
                                         </td>
 
                                         <td class="py-2 text-end">
-                                            <form
-                                                action="{{ route('book-assignments.destroy', ['assignmentId' => $assignment->id], false) }}"
-                                                method="POST"
-                                                class="d-inline"
-                                                onsubmit="return confirm('Cabut akses buku ini? Assignment turunannya juga akan dicabut.')"
-                                            >
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-outline-danger btn-sm rounded-3 py-1 px-2 text-nowrap">
-                                                    <i class="bi bi-trash me-1"></i>{{ $expired ? 'Hapus' : 'Cabut Akses' }}
+                                            <div class="d-inline-flex align-items-center gap-1">
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-outline-primary btn-sm rounded-3 py-1 px-2 text-nowrap edit-assignment-duration-btn"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#editAssignmentDurationModal"
+                                                    data-update-url="{{ route('book-assignments.update', ['assignmentId' => $assignment->id], false) }}"
+                                                    data-book-title="{{ $assignment->title }}"
+                                                    data-recipient-name="{{ $assignment->recipient_name }}"
+                                                    data-expires-date="{{ $defaultEditDate }}"
+                                                >
+                                                    <i class="bi bi-pencil-square me-1"></i>Edit Durasi
                                                 </button>
-                                            </form>
+
+                                                <form
+                                                    action="{{ route('book-assignments.destroy', ['assignmentId' => $assignment->id], false) }}"
+                                                    method="POST"
+                                                    class="d-inline"
+                                                    onsubmit="return confirm('Cabut akses buku ini? Assignment turunannya juga akan dicabut.')"
+                                                >
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm rounded-3 py-1 px-2 text-nowrap">
+                                                        <i class="bi bi-trash me-1"></i>{{ $expired ? 'Hapus' : 'Cabut Akses' }}
+                                                    </button>
+                                                </form>
+                                            </div>
                                         </td>
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="8" class="text-center text-muted py-5 small">
+                                        <td colspan="9" class="text-center text-muted py-5 small">
                                             Belum ada assignment buku.
                                         </td>
                                     </tr>
@@ -540,125 +735,61 @@
     </div>
 </div>
 
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    // 1. Kartu Pratinjau Buku Terpilih
-    const bookSelect = document.getElementById('book_id');
-    const bookCard = document.getElementById('selectedBookCard');
-    const bookTitleEl = document.getElementById('selectedBookTitle');
-    const bookDescEl = document.getElementById('selectedBookDesc');
+{{-- Modal Edit Durasi Assignment --}}
+<div class="modal fade" id="editAssignmentDurationModal" tabindex="-1" aria-labelledby="editAssignmentDurationModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <form method="POST" id="editAssignmentDurationForm">
+                @csrf
+                @method('PATCH')
 
-    const updateBookPreview = () => {
-        const opt = bookSelect?.options[bookSelect.selectedIndex];
-        if (opt && opt.value) {
-            bookTitleEl.textContent = opt.dataset.title || opt.textContent.trim();
-            bookDescEl.textContent = opt.dataset.desc || '';
-            bookCard.classList.remove('d-none');
-        } else {
-            bookCard?.classList.add('d-none');
-        }
-    };
-    bookSelect?.addEventListener('change', updateBookPreview);
-    updateBookPreview();
+                <div class="modal-header border-bottom-0 pb-2">
+                    <div>
+                        <h5 class="modal-title fw-bold fs-6 text-dark" id="editAssignmentDurationModalLabel">
+                            Edit Durasi Akses Buku
+                        </h5>
+                        <p class="text-muted small mb-0" id="editAssignmentMetaText">Perbarui tanggal berakhir akses</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
 
-    // 2. Pencarian Penerima & Render Pill Tags Terpilih
-    const recipientSearch = document.getElementById('recipientSearchInput');
-    const recipientItems = document.querySelectorAll('.recipient-item');
-    const checkboxes = document.querySelectorAll('.recipient-checkbox');
-    const pillsContainer = document.getElementById('selectedPillsContainer');
+                <div class="modal-body pt-2">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                        <button type="button" class="ab2-preset-btn edit-duration-preset" data-days="7">7 Hari</button>
+                        <button type="button" class="ab2-preset-btn edit-duration-preset" data-days="14">14 Hari</button>
+                        <button type="button" class="ab2-preset-btn edit-duration-preset" data-days="30">30 Hari</button>
+                        <button type="button" class="ab2-preset-btn edit-duration-preset" data-days="90">90 Hari</button>
+                    </div>
 
-    const renderSelectedPills = () => {
-        if (!pillsContainer) return;
-        const checked = Array.from(checkboxes).filter(cb => cb.checked);
-        pillsContainer.innerHTML = checked.map(cb => `
-            <span class="ab2-pill">
-                <span>${cb.dataset.name} (${cb.dataset.role})</span>
-                <button type="button" data-target-id="${cb.id}" title="Hapus">&times;</button>
-            </span>
-        `).join('');
+                    <label for="edit_expires_at" class="form-label small fw-semibold text-dark">
+                        Berlaku Sampai Tanggal <span class="text-danger">*</span>
+                    </label>
+                    <input
+                        type="date"
+                        id="edit_expires_at"
+                        name="expires_at"
+                        class="form-control rounded-3"
+                        min="{{ now()->addDay()->format('Y-m-d') }}"
+                        max="{{ now()->addDays(365)->format('Y-m-d') }}"
+                        required
+                    >
+                    <div class="form-text text-muted mt-2" id="edit-duration-helper" style="font-size: 0.75rem;">
+                        Akses berlaku hingga pukul 23:59 WIB pada tanggal yang dipilih (<span id="edit-duration-days-count" class="fw-semibold text-primary">30 hari</span> dari hari ini).
+                    </div>
+                </div>
 
-        pillsContainer.querySelectorAll('button').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const target = document.getElementById(btn.dataset.targetId);
-                if (target) {
-                    target.checked = false;
-                    renderSelectedPills();
-                }
-            });
-        });
-    };
-
-    checkboxes.forEach(cb => cb.addEventListener('change', renderSelectedPills));
-    renderSelectedPills();
-
-    recipientSearch?.addEventListener('input', (e) => {
-        const kw = e.target.value.trim().toLowerCase();
-        recipientItems.forEach(item => {
-            const match = !kw || item.dataset.search.includes(kw);
-            item.style.display = match ? 'flex' : 'none';
-        });
-    });
-
-    // 3. Preset Hari & Kalender Durasi Akses Buku
-    const expiresInput = document.getElementById('expires_at');
-    const daysCountEl = document.getElementById('duration-days-count');
-    const presetBtns = document.querySelectorAll('.ab2-preset-btn');
-
-    const formatDateInput = (dateObj) => {
-        const y = dateObj.getFullYear();
-        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-        const d = String(dateObj.getDate()).padStart(2, '0');
-        return `${y}-${m}-${d}`;
-    };
-
-    const syncDurationState = () => {
-        if (!expiresInput || !expiresInput.value) return;
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-
-        const selectedDate = new Date(expiresInput.value + 'T00:00:00');
-        const diffDays = Math.round((selectedDate - today) / (1000 * 60 * 60 * 24));
-
-        if (daysCountEl) {
-            daysCountEl.textContent = diffDays > 0 ? `${diffDays} hari` : 'tanggal tidak valid';
-        }
-
-        presetBtns.forEach(btn => {
-            btn.classList.toggle('active', parseInt(btn.dataset.days, 10) === diffDays);
-        });
-    };
-
-    presetBtns.forEach(btn => {
-        btn.addEventListener('click', () => {
-            const days = parseInt(btn.dataset.days, 10);
-            const targetDate = new Date();
-            targetDate.setDate(targetDate.getDate() + days);
-            expiresInput.value = formatDateInput(targetDate);
-            syncDurationState();
-        });
-    });
-
-    expiresInput?.addEventListener('change', syncDurationState);
-    syncDurationState();
-
-    // 4. Filter & Live Search Tabel Daftar Assignment
-    const assignSearch = document.getElementById('assignmentSearchInput');
-    const assignStatus = document.getElementById('assignmentStatusFilter');
-    const assignRows = document.querySelectorAll('.assignment-row');
-
-    const filterAssignments = () => {
-        const kw = (assignSearch?.value || '').trim().toLowerCase();
-        const st = assignStatus?.value || 'all';
-
-        assignRows.forEach(row => {
-            const matchText = !kw || row.dataset.search.includes(kw);
-            const matchStatus = st === 'all' || row.dataset.status === st;
-            row.style.display = (matchText && matchStatus) ? '' : 'none';
-        });
-    };
-
-    assignSearch?.addEventListener('input', filterAssignments);
-    assignStatus?.addEventListener('change', filterAssignments);
-});
-</script>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-light border rounded-3 btn-sm px-3" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary rounded-3 btn-sm px-3 fw-semibold text-white">
+                        Simpan Durasi
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 @endsection
+
+@push('scripts')
+    @vite('resources/js/access-assignment-books.js')
+@endpush

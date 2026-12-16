@@ -8,6 +8,26 @@
 
 @section('content')
 
+    @php
+
+        $filterLanguages = $languages ?? [
+            'Jerman',
+            'Korea',
+            'Spanyol',
+            'Indonesia/BIPA',
+            'Rusia',
+            'Mandarin',
+            'Arab',
+            'Prancis',
+            'Italia',
+            'Belanda',
+            'Inggris',
+            'Jepang',
+        ];
+
+    @endphp
+
+
     <div class="user-page-heading">
 
         <div>
@@ -82,15 +102,25 @@
 
                 <option value="">Semua Role</option>
 
-                @foreach ([
-            'wrm' => 'WRM',
-            'aa' => 'Staff / AA',
-            'pengajar' => 'Pengajar',
-            'murid' => 'Murid',
-        ] as $value => $label)
+                @foreach ($allowedRoles as $value)
                     <option value="{{ $value }}" @selected(request('role') === $value)>
 
-                        {{ $label }}
+                        {{ ['wrm' => 'WRM', 'aa' => 'Staff / AA', 'pengajar' => 'Pengajar', 'murid' => 'Murid'][$value] }}
+
+                    </option>
+                @endforeach
+
+            </select>
+
+
+            <select name="language" class="user-input">
+
+                <option value="">Semua Bahasa</option>
+
+                @foreach ($filterLanguages as $lang)
+                    <option value="{{ $lang }}" @selected(request('language') === $lang)>
+
+                        {{ $lang }}
 
                     </option>
                 @endforeach
@@ -163,6 +193,7 @@
                         <th>Nama</th>
                         <th>Email</th>
                         <th>Role</th>
+                        <th>Bahasa</th>
                         <th>Status</th>
                         <th>Masa Berlaku</th>
                         <th>Sisa Akses</th>
@@ -209,6 +240,15 @@
                                     {{ strtoupper($account->role) }}
 
                                 </span>
+
+                            </td>
+
+
+                            {{-- BAHASA --}}
+
+                            <td>
+
+                                {{ $languageCodes[$account->language ?? ''] ?? ($account->language ?: '-') }}
 
                             </td>
 
@@ -323,12 +363,13 @@
 
                                             @method('PATCH')
 
-                                            <input type="hidden" name="is_active" value="{{ $account->is_active ? 0 : 1 }}">
+                                            <input type="hidden" name="is_active"
+                                                value="{{ $account->hasActiveAccess() ? 0 : 1 }}">
 
                                             <button type="submit"
-                                                class="user-btn {{ $account->is_active ? 'user-btn-warning' : 'user-btn-success' }}">
+                                                class="user-btn {{ $account->hasActiveAccess() ? 'user-btn-warning' : 'user-btn-success' }}">
 
-                                                <i class="bi {{ $account->is_active ? 'bi-lock' : 'bi-unlock' }}"></i>
+                                                <i class="bi {{ $account->hasActiveAccess() ? 'bi-lock' : 'bi-unlock' }}"></i>
 
                                                 {{ $account->hasActiveAccess() ? 'Cabut Akses' : 'Berikan Akses' }}
 
@@ -367,7 +408,7 @@
 
                             <tr>
 
-                                <td colspan="6" class="user-empty">
+                                <td colspan="9" class="user-empty">
 
                                     Tidak ada data pengguna.
 

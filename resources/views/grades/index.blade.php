@@ -12,10 +12,6 @@
     $gradeCollection = collect($grades instanceof \Illuminate\Pagination\AbstractPaginator ? $grades->items() : $grades);
     $groupedByStudent = $gradeCollection->groupBy(fn ($g) => $g->student_id ?? 'unknown');
 
-    $selectedStudentFilter = (string) request('student_id', '');
-    if ($selectedStudentFilter !== '') {
-        $groupedByStudent = $groupedByStudent->filter(fn ($items, $sId) => (string) $sId === $selectedStudentFilter);
-    }
 
     // Helper predikat sesuai standar Kukche Languages (KKM 75)
     $getPredikat = function ($avg) {
@@ -34,10 +30,13 @@
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
             <div>
                 <h3 class="fw-bold text-dark mb-1">Rekapitulasi Nilai</h3>
-                <p class="text-muted small mb-0">Pantau hasil pembelajaran dan unduh raport PDF per peserta.</p>
+                <p class="text-muted small mb-0">Pantau nilai tugas dan penilaian akademik manual. Nilai quiz tersedia di halaman Nilai Quiz.</p>
             </div>
 
-            <div class="d-flex align-items-center gap-2">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+                <a href="{{ route('quiz-grades.index', [], false) }}" class="btn btn-outline-primary rounded-3">
+                    <i class="bi bi-clipboard-check me-1"></i> Nilai Quiz
+                </a>
                 @if ($isAdmin)
                     <button type="button" class="btn btn-primary rounded-3 fw-semibold" data-bs-toggle="modal" data-bs-target="#createGradeModal">
                         <i class="bi bi-plus-lg me-1"></i> Tambah Nilai
@@ -118,13 +117,7 @@
                         </select>
                     </div>
 
-                    <div class="col-md-2">
-                        <select name="type" class="form-select bg-light rounded-3">
-                            <option value="">Semua Jenis</option>
-                            <option value="quiz" @selected(request('type') === 'quiz')>Quiz</option>
-                            <option value="tugas" @selected(request('type') === 'tugas')>Tugas</option>
-                        </select>
-                    </div>
+                    <input type="hidden" name="type" value="tugas">
 
                     <div class="col-md-3 d-flex gap-2">
                         <button type="submit" class="btn btn-dark rounded-3 flex-grow-1 fw-semibold">
@@ -223,7 +216,7 @@
                                     <td class="fw-semibold text-dark">{{ $grade->title }}</td>
                                     <td class="text-muted small">{{ $grade->teacher->name ?? '-' }}</td>
                                     <td>
-                                        <span class="badge {{ $grade->type === 'quiz' ? 'bg-primary' : 'bg-secondary' }}">
+                                        <span class="badge bg-secondary">
                                             {{ ucfirst($grade->type) }}
                                         </span>
                                     </td>
@@ -302,7 +295,7 @@
             <div class="modal-header border-bottom px-4 py-3">
                 <div>
                     <h5 class="modal-title fw-bold fs-6 mb-0">
-                        <i class="bi bi-file-earmark-pdf text-danger me-2"></i>Cetak Raport Evaluasi — <span id="raportModalStudentTitle" class="text-primary"></span>
+                        <i class="bi bi-file-earmark-pdf text-danger me-2"></i>Cetak Raport Evaluasi â€” <span id="raportModalStudentTitle" class="text-primary"></span>
                     </h5>
                     <small class="text-muted">Lengkapi detail akademik peserta sebelum mengunduh PDF raport individual</small>
                 </div>
@@ -311,7 +304,7 @@
 
             <form action="{{ route('grades.export.pdf', [], false) }}" method="GET">
                 <input type="hidden" name="student_id" id="raportStudentIdInput">
-                <input type="hidden" name="type" value="{{ request('type') }}">
+                <input type="hidden" name="type" value="tugas">
 
                 <div class="modal-body p-4" style="max-height: 75vh; overflow-y: auto;">
                     <h6 class="fw-bold text-primary small text-uppercase mb-3">A. Informasi Peserta &amp; Program</h6>
@@ -439,10 +432,8 @@
                         </div>
                         <div class="mb-3">
                             <label class="form-label">Jenis Penilaian</label>
-                            <select name="type" class="form-select" required>
-                                <option value="quiz" @selected(old('type') === 'quiz')>Quiz</option>
-                                <option value="tugas" @selected(old('type') === 'tugas')>Tugas</option>
-                            </select>
+                            <input type="hidden" name="type" value="tugas">
+                            <input type="text" class="form-control" value="Tugas / Penilaian Akademik" readonly>
                         </div>
                         <div class="mb-3">
                             <label class="form-label">Nilai</label>

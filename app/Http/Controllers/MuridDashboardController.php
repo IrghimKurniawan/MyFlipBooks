@@ -81,6 +81,7 @@ class MuridDashboardController extends Controller
         // REKAPITULASI NILAI
 
         $gradeQuery = Grade::query()
+            ->where('type', 'tugas')
             ->where('student_id', $user->id)
             ->whereNotNull('score');
 
