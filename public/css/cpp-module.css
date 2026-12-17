@@ -1,0 +1,424 @@
+.cpp-module {
+    --cpp-border: #e4e9f0;
+    --cpp-text: #1b2535;
+    --cpp-muted: #64748b;
+
+    max-width: 1600px;
+    margin: 0 auto;
+    color: var(--cpp-text);
+}
+
+/* PAGE HEADING */
+
+.cpp-module .cpp-page-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
+}
+
+.cpp-module h1 {
+    font-size: 26px;
+    font-weight: 700;
+    margin: 0 0 5px;
+}
+
+.cpp-module h2 {
+    font-size: 16px;
+    font-weight: 700;
+    margin: 0;
+}
+
+.cpp-module p {
+    font-size: 13px;
+    color: var(--cpp-muted);
+    margin: 0;
+}
+
+/* CONTAINER */
+
+.cpp-module .cpp-surface {
+    background: #ffffff;
+    border: 1px solid var(--cpp-border);
+    border-radius: 11px;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.035);
+    min-width: 0;
+}
+
+/* IMPORT EXCEL */
+
+.cpp-module .cpp-import {
+    padding: 18px;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    flex-wrap: wrap;
+}
+
+.cpp-module .cpp-import-heading {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex: 1 1 300px;
+}
+
+.cpp-module .cpp-import-heading p {
+    margin-top: 5px;
+}
+
+.cpp-module .cpp-icon-box {
+    display: grid;
+    place-items: center;
+    background: #e0f5eb;
+    color: #147750;
+    border-radius: 9px;
+    width: 43px;
+    height: 43px;
+    flex-shrink: 0;
+    font-size: 23px;
+}
+
+.cpp-module .cpp-import-form,
+.cpp-module .cpp-search {
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    min-width: 0;
+}
+
+.cpp-module .cpp-import-form {
+    flex: 1 1 330px;
+    max-width: 500px;
+}
+
+.cpp-module .cpp-import-form .form-control {
+    min-width: 0;
+}
+
+/* TABLE HEADER */
+
+.cpp-module .cpp-list-heading {
+    padding: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.cpp-module .cpp-search {
+    flex: 0 1 410px;
+}
+
+/* DATA TABLE */
+
+.cpp-module .cpp-table-scroll {
+    overflow-x: auto;
+}
+
+.cpp-module .cpp-data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.cpp-module .cpp-stock-table {
+    min-width: 1320px;
+}
+
+.cpp-module .cpp-group-table {
+    min-width: 850px;
+}
+
+.cpp-module .cpp-data-table th {
+    text-align: left;
+    color: #526174;
+    background: #f1f4f8;
+    font-weight: 600;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.cpp-module .cpp-data-table th,
+.cpp-module .cpp-data-table td {
+    padding: 13px 12px;
+    border-bottom: 1px solid var(--cpp-border);
+    vertical-align: middle;
+}
+
+.cpp-module .cpp-data-table tbody tr:hover {
+    background: #f8fafc;
+}
+
+.cpp-module .cpp-data-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.cpp-module .cpp-number {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.cpp-module .cpp-money {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.cpp-module .cpp-book-title {
+    min-width: 160px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.cpp-module .cpp-code {
+    color: #465569;
+    white-space: nowrap;
+}
+
+/* STOCK BADGE */
+
+.cpp-module .cpp-stock-badge {
+    display: inline-block;
+    border-radius: 5px;
+    padding: 4px 9px;
+    font-weight: 600;
+}
+
+.cpp-module .cpp-stock-low {
+    background: #feebd1;
+    color: #975a12;
+}
+
+.cpp-module .cpp-stock-ok {
+    background: #def6e9;
+    color: #166747;
+}
+
+/* ROW ACTIONS */
+
+.cpp-module .cpp-email {
+    display: block;
+    font-size: 12px;
+    color: var(--cpp-muted);
+    margin-top: 3px;
+    overflow-wrap: anywhere;
+}
+
+.cpp-module .cpp-row-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.cpp-module .cpp-row-actions form {
+    margin: 0;
+}
+
+/* EMPTY STATE */
+
+.cpp-module .cpp-empty-state {
+    padding: 45px 15px !important;
+    text-align: center;
+    color: var(--cpp-muted);
+}
+
+.cpp-module .cpp-empty-state i {
+    display: block;
+    font-size: 26px;
+    margin-bottom: 10px;
+}
+
+/* PAGINATION */
+
+.cpp-module .cpp-pagination {
+    padding: 14px 18px;
+    border-top: 1px solid var(--cpp-border);
+}
+
+.cpp-module .pagination {
+    margin-bottom: 0;
+}
+
+/* FORM */
+
+.cpp-module .cpp-form {
+    padding: 24px;
+    max-width: 1020px;
+}
+
+.cpp-module .cpp-form h2 {
+    margin-bottom: 18px;
+}
+
+.cpp-module .cpp-form hr {
+    margin: 24px 0;
+    border-color: var(--cpp-border);
+    opacity: 1;
+}
+
+.cpp-module .form-label {
+    font-weight: 600;
+    font-size: 13px;
+}
+
+.cpp-module .form-control,
+.cpp-module .form-select {
+    font-size: 14px;
+    border-color: #cbd5e1;
+    min-height: 41px;
+}
+
+.cpp-module .cpp-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 17px;
+}
+
+.cpp-module .cpp-form-stock-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* STOCK CALCULATION */
+
+.cpp-module .cpp-calculation {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    background: #f4f7fb;
+    border: 1px solid var(--cpp-border);
+    border-radius: 8px;
+    padding: 16px;
+    margin-top: 22px;
+}
+
+.cpp-module .cpp-calculation span {
+    display: block;
+    font-size: 12px;
+    color: var(--cpp-muted);
+    margin-bottom: 7px;
+}
+
+.cpp-module .cpp-calculation strong {
+    display: block;
+    font-size: 20px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+/* GROUP FORM */
+
+.cpp-module .cpp-group-form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+    gap: 24px;
+}
+
+.cpp-module .cpp-group-fields {
+    display: grid;
+    gap: 18px;
+}
+
+/* PARTICIPANT PREVIEW */
+
+.cpp-module .cpp-participant-preview {
+    background: #f7f9fc;
+    border: 1px solid var(--cpp-border);
+    border-radius: 9px;
+    padding: 20px;
+    min-width: 0;
+}
+
+.cpp-module .cpp-participant-preview h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.cpp-module .cpp-detail-list {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+}
+
+.cpp-module .cpp-detail-list[hidden] {
+    display: none;
+}
+
+.cpp-module .cpp-detail-list dt {
+    font-weight: 500;
+    font-size: 12px;
+    color: var(--cpp-muted);
+    margin-bottom: 3px;
+}
+
+.cpp-module .cpp-detail-list dd {
+    font-weight: 600;
+    font-size: 14px;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* FORM ACTIONS */
+
+.cpp-module .cpp-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 24px;
+    padding-top: 18px;
+    border-top: 1px solid var(--cpp-border);
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 800px) {
+
+    .cpp-module .cpp-form-stock-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .cpp-module .cpp-group-form-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+}
+
+@media (max-width: 540px) {
+
+    .cpp-module h1 {
+        font-size: 22px;
+    }
+
+    .cpp-module .cpp-form,
+    .cpp-module .cpp-import,
+    .cpp-module .cpp-list-heading {
+        padding: 15px;
+    }
+
+    .cpp-module .cpp-form-grid,
+    .cpp-module .cpp-calculation {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .cpp-module .cpp-search,
+    .cpp-module .cpp-import-form {
+        flex-wrap: wrap;
+    }
+
+    .cpp-module .cpp-import-form .form-control {
+        width: 100%;
+        flex: 1 1 100%;
+    }
+
+    .cpp-module .cpp-search .form-control {
+        flex: 1 1 150px;
+        width: auto;
+    }
+
+}

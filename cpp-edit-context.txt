@@ -1,0 +1,750 @@
+﻿===== STOCK CONTROLLER =====
+<?php
+
+namespace App\Http\Controllers\Cpp;
+
+use App\Http\Controllers\Controller;
+use App\Models\CppBookStock;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+
+class CppBookStockController extends Controller
+{
+    // Header yang dibaca. Kolom nomor urut serta hasil rumus Excel diabaikan.
+    private const HEADERS = [
+        'KODE' => 'code',
+        'NAMA BUKU' => 'book_name',
+        'MINIMUM STOCK' => 'minimum_stock',
+        'JENIS' => 'type',
+        'STOK AWAL' => 'opening_stock',
+        'MASUK' => 'stock_in',
+        'KELUAR' => 'stock_out',
+        'HARGA JUAL' => 'selling_price',
+        'VENDOR' => 'vendor',
+    ];
+
+    public function index(Request $request)
+    {
+        $search = trim((string) $request->input('search', ''));
+
+        $stocks = CppBookStock::query()
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($query) use ($search) {
+                    $query->where('code', 'like', '%' . $search . '%')
+                        ->orWhere('book_name', 'like', '%' . $search . '%');
+                });
+            })
+            ->orderBy('book_name')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('princecpp.stocks.index', compact('stocks', 'search'));
+    }
+
+    public function create()
+    {
+        return view('princecpp.stocks.form', ['stock' => new CppBookStock()]);
+    }
+
+    public function store(Request $request)
+    {
+        CppBookStock::create($this->validateStock($request->all()));
+
+        return redirect()->route('princecpp.stocks.index')
+            ->with('success', 'Stok buku berhasil ditambahkan.');
+    }
+
+    public function edit(CppBookStock $stock)
+    {
+        return view('princecpp.stocks.form', compact('stock'));
+    }
+
+    public function update(Request $request, CppBookStock $stock)
+    {
+        $stock->update($this->validateStock($request->all(), $stock));
+
+        return redirect()->route('princecpp.stocks.index')
+            ->with('success', 'Stok buku berhasil diperbarui.');
+    }
+
+    public function destroy(CppBookStock $stock)
+    {
+        $stock->delete();
+
+        return redirect()->route('princecpp.stocks.index')
+            ->with('success', 'Stok buku berhasil dihapus.');
+    }
+
+    public function import(Request $request)
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx,xls', 'max:10240'],
+        ]);
+
+        if (!class_exists(IOFactory::class)) {
+            throw ValidationException::withMessages([
+                'file' => 'Library PhpSpreadsheet belum tersedia di project.',
+            ]);
+        }
+
+        $file = $request->file('file');
+        $extension = strtolower($file->getClientOriginalExtension());
+
+        if (!in_array($extension, ['xlsx', 'xls'], true)) {
+            throw ValidationException::withMessages([
+                'file' => 'Gunakan file Excel .xlsx atau .xls.',
+            ]);
+        }
+
+        // Baca format Excel asli agar kode numerik dengan nol di depan tidak hilang.
+        try {
+            $reader = IOFactory::createReader($extension === 'xlsx' ? 'Xlsx' : 'Xls');
+            $reader->setReadDataOnly(false);
+            $workbook = $reader->load($file->getRealPath());
+        } catch (\Throwable $e) {
+            report($e);
+            throw ValidationException::withMessages([
+                'file' => 'File Excel tidak dapat dibaca.',
+            ]);
+        }
+
+        $rows = [];
+        $seenCodes = [];
+
+        try {
+            $sheet = $workbook->getSheet(0);
+            $lastRow = $sheet->getHighestDataRow();
+            $lastColumn = Coordinate::columnIndexFromString($sheet->getHighestDataColumn());
+
+            if ($lastRow > 5001 || $lastColumn > 100) {
+                throw ValidationException::withMessages([
+                    'file' => 'Maksimal 5.000 baris data dan 100 kolom per file.',
+                ]);
+            }
+
+            // Header berada di baris pertama, urutan kolom boleh berbeda.
+            $columns = [];
+
+            for ($column = 1; $column <= $lastColumn; $column++) {
+                $address = Coordinate::stringFromColumnIndex($column) . '1';
+                $header = Str::upper(trim(preg_replace('/\s+/u', ' ', (string) $sheet->getCell($address)->getValue())));
+
+                if (isset(self::HEADERS[$header])) {
+                    $field = self::HEADERS[$header];
+
+                    if (isset($columns[$field])) {
+                        throw ValidationException::withMessages([
+                            'file' => 'Header ganda: ' . $header,
+                        ]);
+                    }
+
+                    $columns[$field] = $column;
+                }
+            }
+
+            $missing = array_diff(array_values(self::HEADERS), array_keys($columns));
+
+            if ($missing !== []) {
+                $labels = array_flip(self::HEADERS);
+                throw ValidationException::withMessages([
+                    'file' => 'Header wajib belum ditemukan: ' .
+                        implode(', ', array_map(fn($field) => $labels[$field], $missing)),
+                ]);
+            }
+
+            for ($row = 2; $row <= $lastRow; $row++) {
+
+                // Lewati baris apabila KODE buku kosong
+                $codeAddress = Coordinate::stringFromColumnIndex(
+                    $columns['code']
+                ) . $row;
+
+                $codeCell = $sheet->getCell($codeAddress);
+
+                $codeValue = $codeCell->getDataType() === DataType::TYPE_FORMULA
+                    ? $codeCell->getOldCalculatedValue()
+                    : $codeCell->getFormattedValue();
+
+                if (blank($codeValue)) {
+                    continue;
+                }
+
+                $data = [];
+
+                foreach ($columns as $field => $column) {
+                    $address = Coordinate::stringFromColumnIndex($column) . $row;
+                    $cell = $sheet->getCell($address);
+
+                    // Hasil rumus stok akhir dan total harga tidak dibaca.
+                    // Kolom data sumber harus berupa nilai, bukan formula.
+                    if ($cell->getDataType() === DataType::TYPE_FORMULA) {
+
+                        $numericFields = [
+                            'minimum_stock',
+                            'opening_stock',
+                            'stock_in',
+                            'stock_out',
+                            'selling_price',
+                        ];
+
+                        $value = $cell->getOldCalculatedValue();
+
+                        if (
+                            !in_array($field, $numericFields, true)
+                            || !is_numeric($value)
+                        ) {
+
+                            throw ValidationException::withMessages([
+                                'file' => "Baris {$row}, kolom {$field}: hasil formula tidak valid.",
+                            ]);
+                        }
+
+                    } else {
+
+                        $value = $field === 'code'
+                            && $cell->getDataType() === DataType::TYPE_NUMERIC
+                            ? $cell->getFormattedValue()
+                            : $cell->getValue();
+
+                    }
+
+                    $data[$field] = is_string($value) ? trim($value) : $value;
+                }
+
+                // Lewati baris yang benar-benar kosong.
+                // Lewati baris template kosong meskipun formula stok menghasilkan 0
+
+                $emptyIdentity = blank($data['code'])
+                    && blank($data['book_name'])
+                    && blank($data['type'])
+                    && blank($data['vendor']);
+
+                $emptyStock = true;
+
+                foreach ([
+                    'minimum_stock',
+                    'opening_stock',
+                    'stock_in',
+                    'stock_out',
+                    'selling_price'
+                ] as $field) {
+
+                    $value = $data[$field] ?? null;
+
+                    if (
+                        !blank($value) &&
+                        !(is_numeric($value) && (float) $value === 0.0)
+                    ) {
+
+                        $emptyStock = false;
+
+                        break;
+                    }
+                }
+
+                if ($emptyIdentity && $emptyStock) {
+                    continue;
+                }
+
+                foreach (['minimum_stock', 'opening_stock', 'stock_in', 'stock_out', 'selling_price'] as $field) {
+                    if ($data[$field] === null || $data[$field] === '') {
+                        $data[$field] = 0;
+                    }
+                }
+
+                try {
+                    // Import boleh memperbarui kode yang sudah tersedia di database.
+                    $validated = $this->validateStock($data, null, true);
+                } catch (ValidationException $e) {
+                    $messages = array_merge(...array_values($e->errors()));
+                    throw ValidationException::withMessages([
+                        'file' => "Baris {$row}: " . implode(' ', $messages),
+                    ]);
+                }
+
+                $key = Str::lower($validated['code']);
+
+                if (isset($seenCodes[$key])) {
+                    throw ValidationException::withMessages([
+                        'file' => "Baris {$row}: kode buku {$validated['code']} muncul lebih dari sekali.",
+                    ]);
+                }
+
+                $seenCodes[$key] = true;
+                $rows[] = $validated;
+            }
+        } finally {
+            $workbook->disconnectWorksheets();
+        }
+
+        if ($rows === []) {
+            throw ValidationException::withMessages([
+                'file' => 'Tidak ada data stok buku untuk diimpor.',
+            ]);
+        }
+
+        // Semua baris divalidasi sebelum ada perubahan database.
+        $created = 0;
+        $updated = 0;
+
+        DB::transaction(function () use ($rows, &$created, &$updated) {
+            foreach ($rows as $data) {
+                $stock = CppBookStock::updateOrCreate(
+                    ['code' => $data['code']],
+                    $data
+                );
+
+                if ($stock->wasRecentlyCreated) {
+                    $created++;
+                } else {
+                    $updated++;
+                }
+            }
+        });
+
+        return redirect()->route('princecpp.stocks.index')
+            ->with('success', "Import berhasil. {$created} buku baru, {$updated} kode diperbarui.");
+    }
+
+    private function validateStock(array $input, ?CppBookStock $stock = null, bool $import = false): array
+    {
+        $codeRules = ['required', 'string', 'max:100'];
+
+        if (!$import) {
+            $unique = Rule::unique('cpp_book_stocks', 'code');
+            $codeRules[] = $stock ? $unique->ignore($stock->id) : $unique;
+        }
+
+        $quantity = ['required', 'integer', 'min:0', 'max:2147483647'];
+
+        $validator = Validator::make($input, [
+            'code' => $codeRules,
+            'book_name' => ['required', 'string', 'max:255'],
+            'minimum_stock' => $quantity,
+            'type' => ['nullable', 'string', 'max:255'],
+            'opening_stock' => $quantity,
+            'stock_in' => $quantity,
+            'stock_out' => $quantity,
+            'selling_price' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999999.99'],
+            'vendor' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $validator->after(function ($validator) use ($input) {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            if ((int) $input['opening_stock'] + (int) $input['stock_in'] < (int) $input['stock_out']) {
+                $validator->errors()->add('stock_out', 'Stok akhir tidak boleh negatif.');
+            }
+        });
+
+        return $validator->validate();
+    }
+}
+
+===== STOCK FORM =====
+
+===== GROUP CONTROLLER =====
+<?php
+
+namespace App\Http\Controllers\Cpp;
+
+use App\Http\Controllers\Controller;
+use App\Models\CppGroup;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+class CppGroupController extends Controller
+{
+    public function index()
+    {
+        $groups = CppGroup::with([
+            'teacher:id,name,email,language,is_active,access_expires_at',
+            'student:id,name,email,language,is_active,access_expires_at',
+        ])->latest()->paginate(15);
+
+        return view('princecpp.groups.index', compact('groups'));
+    }
+
+    public function create()
+    {
+        return $this->form(new CppGroup());
+    }
+
+    public function store(Request $request)
+    {
+        $data = $this->validateGroup($request);
+        $data['created_by'] = $request->user()->id;
+
+        CppGroup::create($data);
+
+        return redirect()->route('princecpp.groups.index')
+            ->with('success', 'Grup berhasil dibuat.');
+    }
+
+    public function edit(CppGroup $group)
+    {
+        return $this->form($group);
+    }
+
+    public function update(Request $request, CppGroup $group)
+    {
+        $group->update($this->validateGroup($request));
+
+        return redirect()->route('princecpp.groups.index')
+            ->with('success', 'Grup berhasil diperbarui.');
+    }
+
+    public function destroy(CppGroup $group)
+    {
+        $group->delete();
+
+        return redirect()->route('princecpp.groups.index')
+            ->with('success', 'Grup berhasil dihapus.');
+    }
+
+    private function form(CppGroup $group)
+    {
+        // Data berasal dari tabel users LMS; akun soft delete tidak ditampilkan.
+        $columns = ['id', 'name', 'email', 'language', 'is_active', 'access_expires_at'];
+
+        $teachers = User::where('role', 'pengajar')->orderBy('name')->get($columns);
+        $students = User::where('role', 'murid')->orderBy('name')->get($columns);
+
+        return view('princecpp.groups.form', compact('group', 'teachers', 'students'));
+    }
+
+    private function validateGroup(Request $request): array
+    {
+        return $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'teacher_id' => [
+                'required',
+                'integer',
+                Rule::exists('users', 'id')->where('role', 'pengajar')->whereNull('deleted_at'),
+            ],
+            'student_id' => [
+                'required',
+                'integer',
+                'different:teacher_id',
+                Rule::exists('users', 'id')->where('role', 'murid')->whereNull('deleted_at'),
+            ],
+        ], [
+            'teacher_id.exists' => 'Pengajar yang dipilih tidak tersedia.',
+            'student_id.exists' => 'Peserta yang dipilih tidak tersedia.',
+        ]);
+    }
+}
+
+===== GROUP FORM =====
+@extends('layouts.lms')
+
+@section('title', $group->exists ? 'Edit Grup' : 'Buat Grup')
+
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/cpp-module.css') }}">
+@endpush
+
+@section('content')
+
+    <div class="cpp-module">
+
+        <div class="cpp-page-heading">
+
+            <div>
+                <h1>{{ $group->exists ? 'Edit Grup' : 'Buat Grup' }}</h1>
+                <p>Satu grup terdiri dari satu pengajar dan satu peserta.</p>
+            </div>
+
+            <a href="{{ route('princecpp.groups.index', [], false) }}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i> Kembali
+            </a>
+
+        </div>
+
+        @if ($errors->any())
+            <div class="alert alert-danger">
+                @foreach ($errors->all() as $error)
+                    <div>{{ $error }}</div>
+                @endforeach
+            </div>
+        @endif
+
+        @php
+
+            $languageLabels = config('folder.languages', []);
+
+            $statusLabels = [
+                'active' => 'Aktif',
+                'expired' => 'Masa akses habis',
+                'inactive' => 'Nonaktif',
+            ];
+
+        @endphp
+
+        <form method="POST" class="cpp-surface cpp-form"
+            action="{{ $group->exists
+                ? route('princecpp.groups.update', $group, false)
+                : route('princecpp.groups.store', [], false) }}">
+
+            @csrf
+
+            @if ($group->exists)
+                @method('PUT')
+            @endif
+
+            <div class="cpp-group-form-grid">
+
+                <div class="cpp-group-fields">
+
+                    {{-- NAMA GRUP --}}
+
+                    <div>
+
+                        <label for="name" class="form-label">
+                            Nama Grup *
+                        </label>
+
+                        <input type="text" name="name" id="name" class="form-control"
+                            value="{{ old('name', $group->name) }}" placeholder="Contoh: Jepang - Kelas Privat"
+                            maxlength="255" required>
+
+                    </div>
+
+                    {{-- PILIH PENGAJAR --}}
+
+                    <div>
+
+                        <label for="teacher_id" class="form-label">
+                            Pengajar *
+                        </label>
+
+                        <select id="teacher_id" name="teacher_id" class="form-select" required>
+
+                            <option value="">Pilih pengajar</option>
+
+                            @foreach ($teachers as $teacher)
+                                <option value="{{ $teacher->id }}" @selected((string) old('teacher_id', $group->teacher_id) === (string) $teacher->id)>
+
+                                    {{ $teacher->name }} â€”
+                                    {{ $languageLabels[$teacher->language ?? ''] ?? ($teacher->language ?: '-') }}
+
+                                </option>
+                            @endforeach
+
+                        </select>
+
+                    </div>
+
+                    {{-- PILIH PESERTA --}}
+
+                    <div>
+
+                        <label for="student_id" class="form-label">
+                            Peserta *
+                        </label>
+
+                        <select id="student_id" name="student_id" class="form-select" required>
+
+                            <option value="">Pilih peserta</option>
+
+                            @foreach ($students as $student)
+                                <option value="{{ $student->id }}" data-name="{{ $student->name }}"
+                                    data-email="{{ $student->email }}"
+                                    data-language="{{ $languageLabels[$student->language ?? ''] ?? ($student->language ?: '-') }}"
+                                    data-status="{{ $statusLabels[$student->accessStatus()] ?? '-' }}"
+                                    data-expiry="{{ $student->access_expires_at?->copy()->timezone('Asia/Jakarta')->format('d/m/Y H:i') ??
+                                        ($student->is_active ? 'Tanpa batas' : 'Belum aktif') }}"
+                                    @selected((string) old('student_id', $group->student_id) === (string) $student->id)>
+
+                                    {{ $student->name }} â€”
+                                    {{ $languageLabels[$student->language ?? ''] ?? ($student->language ?: '-') }}
+
+                                </option>
+                            @endforeach
+
+                        </select>
+
+                    </div>
+
+                </div>
+
+                {{-- PREVIEW DATA PESERTA --}}
+
+                <aside class="cpp-participant-preview" aria-live="polite">
+
+                    <h2>
+                        <i class="bi bi-person-vcard"></i>
+                        Data Peserta
+                    </h2>
+
+                    <p id="cpp-participant-empty">
+                        Pilih peserta untuk melihat informasi akun LMS.
+                    </p>
+
+                    <dl id="cpp-participant-detail" class="cpp-detail-list" hidden>
+
+                        <div>
+                            <dt>Nama Lengkap</dt>
+                            <dd id="cpp-preview-name"></dd>
+                        </div>
+
+                        <div>
+                            <dt>Email</dt>
+                            <dd id="cpp-preview-email"></dd>
+                        </div>
+
+                        <div>
+                            <dt>Bahasa</dt>
+                            <dd id="cpp-preview-language"></dd>
+                        </div>
+
+                        <div>
+                            <dt>Status Akses</dt>
+                            <dd id="cpp-preview-status"></dd>
+                        </div>
+
+                        <div>
+                            <dt>Akses Berakhir (WIB)</dt>
+                            <dd id="cpp-preview-expiry"></dd>
+                        </div>
+
+                    </dl>
+
+                </aside>
+
+            </div>
+
+            <div class="cpp-form-actions">
+
+                <a href="{{ route('princecpp.groups.index', [], false) }}" class="btn btn-outline-secondary">
+                    Batal
+                </a>
+
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-check-lg"></i>
+                    Simpan Grup
+                </button>
+
+            </div>
+
+        </form>
+
+    </div>
+
+@endsection
+
+@push('scripts')
+    <script src="{{ asset('js/cpp-module.js') }}" defer></script>
+@endpush
+
+===== ROUTES =====
+
+  GET|HEAD        princecpp/dashboard .................................................................................... princecpp.dashboard ΓÇ║ Cpp\CppDashboardController@index
+  GET|HEAD        princecpp/groups ........................................................................................ princecpp.groups.index ΓÇ║ Cpp\CppGroupController@index
+  POST            princecpp/groups ........................................................................................ princecpp.groups.store ΓÇ║ Cpp\CppGroupController@store
+  GET|HEAD        princecpp/groups/create ............................................................................... princecpp.groups.create ΓÇ║ Cpp\CppGroupController@create
+  PUT|PATCH       princecpp/groups/{group} .............................................................................. princecpp.groups.update ΓÇ║ Cpp\CppGroupController@update
+  DELETE          princecpp/groups/{group} ............................................................................ princecpp.groups.destroy ΓÇ║ Cpp\CppGroupController@destroy
+  GET|HEAD        princecpp/groups/{group}/edit ............................................................................. princecpp.groups.edit ΓÇ║ Cpp\CppGroupController@edit
+  GET|HEAD        princecpp/stocks .................................................................................... princecpp.stocks.index ΓÇ║ Cpp\CppBookStockController@index
+  POST            princecpp/stocks .................................................................................... princecpp.stocks.store ΓÇ║ Cpp\CppBookStockController@store
+  GET|HEAD        princecpp/stocks/create ........................................................................... princecpp.stocks.create ΓÇ║ Cpp\CppBookStockController@create
+  POST            princecpp/stocks/import ........................................................................... princecpp.stocks.import ΓÇ║ Cpp\CppBookStockController@import
+  PUT|PATCH       princecpp/stocks/{stock} .......................................................................... princecpp.stocks.update ΓÇ║ Cpp\CppBookStockController@update
+  DELETE          princecpp/stocks/{stock} ........................................................................ princecpp.stocks.destroy ΓÇ║ Cpp\CppBookStockController@destroy
+  GET|HEAD        princecpp/stocks/{stock}/edit ......................................................................... princecpp.stocks.edit ΓÇ║ Cpp\CppBookStockController@edit
+
+                                                                                                                                                              Showing [14] routes
+
+
+===== ERROR LOG =====
+#52 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(144): Illuminate/Foundation/Http/Kernel->sendRequestThroughRouter(Object(Illuminate/Http/Request))
+#53 D:/task irghi/flipbook/myflipbook/public/index.php(52): Illuminate/Foundation/Http/Kernel->handle(Object(Illuminate/Http/Request))
+#54 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php(16): require_once('D://task irghi//f...')
+#55 {main}
+"} 
+[2026-12-17 06:25:52] local.ERROR: Command "optimize\" is not defined.
+
+Did you mean one of these?
+    optimize
+    optimize:clear {"exception":"[object] (Symfony\\Component\\Console\\Exception\\CommandNotFoundException(code: 0): Command \"optimize\\\" is not defined.
+
+Did you mean one of these?
+    optimize
+    optimize:clear at D:/task irghi/flipbook/myflipbook/vendor/symfony/console/Application.php:746)
+[stacktrace]
+#0 D:/task irghi/flipbook/myflipbook/vendor/symfony/console/Application.php(267): Symfony/Component/Console/Application->find('optimize//')
+#1 D:/task irghi/flipbook/myflipbook/vendor/symfony/console/Application.php(176): Symfony/Component/Console/Application->doRun(Object(Symfony/Component/Console/Input/ArgvInput), Object(Symfony/Component/Console/Output/ConsoleOutput))
+#2 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Foundation/Console/Kernel.php(205): Symfony/Component/Console/Application->run(Object(Symfony/Component/Console/Input/ArgvInput), Object(Symfony/Component/Console/Output/ConsoleOutput))
+#3 D:/task irghi/flipbook/myflipbook/artisan(37): Illuminate/Foundation/Console/Kernel->handle(Object(Symfony/Component/Console/Input/ArgvInput), Object(Symfony/Component/Console/Output/ConsoleOutput))
+#4 {main}
+"} 
+[2026-12-17 06:26:00] local.ERROR: View [princecpp.groups.index] not found. {"userId":54,"exception":"[object] (InvalidArgumentException(code: 0): View [princecpp.groups.index] not found. at D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/View/FileViewFinder.php:137)
+[stacktrace]
+#0 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/View/FileViewFinder.php(79): Illuminate/View/FileViewFinder->findInPaths('princecpp.group...', Array)
+#1 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/View/Factory.php(138): Illuminate/View/FileViewFinder->find('princecpp.group...')
+#2 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Foundation/helpers.php(1020): Illuminate/View/Factory->make('princecpp.group...', Array, Array)
+#3 D:/task irghi/flipbook/myflipbook/app/Http/Controllers/Cpp/CppGroupController.php(20): view('princecpp.group...', Array)
+#4 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Routing/Controller.php(54): App/Http/Controllers/Cpp/CppGroupController->index()
+#5 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Routing/ControllerDispatcher.php(43): Illuminate/Routing/Controller->callAction('index', Array)
+#6 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Routing/Route.php(260): Illuminate/Routing/ControllerDispatcher->dispatch(Object(Illuminate/Routing/Route), Object(App/Http/Controllers/Cpp/CppGroupController), 'index')
+#7 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Routing/Route.php(205): Illuminate/Routing/Route->runController()
+#8 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Routing/Router.php(806): Illuminate/Routing/Route->run()
+#9 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(144): Illuminate/Routing/Router->Illuminate/Routing/{closure}(Object(Illuminate/Http/Request))
+#10 D:/task irghi/flipbook/myflipbook/app/Http/Middleware/RoleMiddleware.php(24): Illuminate/Pipeline/Pipeline->Illuminate/Pipeline/{closure}(Object(Illuminate/Http/Request))
+#11 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(183): App/Http/Middleware/RoleMiddleware->handle(Object(Illuminate/Http/Request), Object(Closure), 'princecpp')
+#12 D:/task irghi/flipbook/myflipbook/app/Http/Middleware/ActiveUserMiddleware.php(38): Illuminate/Pipeline/Pipeline->Illuminate/Pipeline/{closure}(Object(Illuminate/Http/Request))
+#13 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(183): App/Http/Middleware/ActiveUserMiddleware->handle(Object(Illuminate/Http/Request), Object(Closure))
+#14 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Routing/Middleware/SubstituteBindings.php(50): Illuminate/Pipeline/Pipeline->Illuminate/Pipeline/{closure}(Object(Illuminate/Http/Request))
+#15 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(183): Illuminate/Routing/Middleware/SubstituteBindings->handle(Object(Illuminate/Http/Request), Object(Closure))
+#16 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Auth/Middleware/Authenticate.php(57): Illuminate/Pipeline/Pipeline->Illuminate/Pipeline/{closure}(Object(Illuminate/Http/Request))
+#17 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(183): Illuminate/Auth/Middleware/Authenticate->handle(Object(Illuminate/Http/Request), Object(Closure))
+#18 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/VerifyCsrfToken.php(78): Illuminate/Pipeline/Pipeline->Illuminate/Pipeline/{closure}(Object(Illuminate/Http/Request))
+#19 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(183): Illuminate/Foundation/Http/Middleware/VerifyCsrfToken->handle(Object(Illuminate/Http/Request), Object(Closure))
+#20 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/View/Middleware/ShareErrorsFromSession.php(49): Illuminate/Pipeline/Pipeline->Illuminate/Pipeline/{closure}(Object(Illuminate/Http/Request))
+#21 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(183): Illuminate/View/Middleware/ShareErrorsFromSession->handle(Object(Illuminate/Http/Request), Object(Closure))
+#22 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Session/Middleware/StartSession.php(121): Illuminate/Pipeline/Pipeline->Illuminate/Pipeline/{closure}(Object(Illuminate/Http/Request))
+#23 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Session/Middleware/StartSession.php(64): Illuminate/Session/Middleware/StartSession->handleStatefulRequest(Object(Illuminate/Http/Request), Object(Illuminate/Session/Store), Object(Closure))
+#24 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(183): Illuminate/Session/Middleware/StartSession->handle(Object(Illuminate/Http/Request), Object(Closure))
+#25 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Cookie/Middleware/AddQueuedCookiesToResponse.php(37): Illuminate/Pipeline/Pipeline->Illuminate/Pipeline/{closure}(Object(Illuminate/Http/Request))
+#26 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(183): Illuminate/Cookie/Middleware/AddQueuedCookiesToResponse->handle(Object(Illuminate/Http/Request), Object(Closure))
+#27 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Cookie/Middleware/EncryptCookies.php(67): Illuminate/Pipeline/Pipeline->Illuminate/Pipeline/{closure}(Object(Illuminate/Http/Request))
+#28 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(183): Illuminate/Cookie/Middleware/EncryptCookies->handle(Object(Illuminate/Http/Request), Object(Closure))
+#29 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(119): Illuminate/Pipeline/Pipeline->Illuminate/Pipeline/{closure}(Object(Illuminate/Http/Request))
+#30 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Routing/Router.php(807): Illuminate/Pipeline/Pipeline->then(Object(Closure))
+#31 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Routing/Router.php(784): Illuminate/Routing/Router->runRouteWithinStack(Object(Illuminate/Routing/Route), Object(Illuminate/Http/Request))
+#32 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Routing/Router.php(748): Illuminate/Routing/Router->runRoute(Object(Illuminate/Http/Request), Object(Illuminate/Routing/Route))
+#33 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Routing/Router.php(737): Illuminate/Routing/Router->dispatchToRoute(Object(Illuminate/Http/Request))
+#34 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(200): Illuminate/Routing/Router->dispatch(Object(Illuminate/Http/Request))
+#35 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(144): Illuminate/Foundation/Http/Kernel->Illuminate/Foundation/Http/{closure}(Object(Illuminate/Http/Request))
+#36 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php(21): Illuminate/Pipeline/Pipeline->Illuminate/Pipeline/{closure}(Object(Illuminate/Http/Request))
+#37 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/ConvertEmptyStringsToNull.php(31): Illuminate/Foundation/Http/Middleware/TransformsRequest->handle(Object(Illuminate/Http/Request), Object(Closure))
+#38 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(183): Illuminate/Foundation/Http/Middleware/ConvertEmptyStringsToNull->handle(Object(Illuminate/Http/Request), Object(Closure))
+#39 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php(21): Illuminate/Pipeline/Pipeline->Illuminate/Pipeline/{closure}(Object(Illuminate/Http/Request))
+#40 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TrimStrings.php(40): Illuminate/Foundation/Http/Middleware/TransformsRequest->handle(Object(Illuminate/Http/Request), Object(Closure))
+#41 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(183): Illuminate/Foundation/Http/Middleware/TrimStrings->handle(Object(Illuminate/Http/Request), Object(Closure))
+#42 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/ValidatePostSize.php(27): Illuminate/Pipeline/Pipeline->Illuminate/Pipeline/{closure}(Object(Illuminate/Http/Request))
+#43 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(183): Illuminate/Foundation/Http/Middleware/ValidatePostSize->handle(Object(Illuminate/Http/Request), Object(Closure))
+#44 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/PreventRequestsDuringMaintenance.php(99): Illuminate/Pipeline/Pipeline->Illuminate/Pipeline/{closure}(Object(Illuminate/Http/Request))
+#45 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(183): Illuminate/Foundation/Http/Middleware/PreventRequestsDuringMaintenance->handle(Object(Illuminate/Http/Request), Object(Closure))
+#46 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Http/Middleware/HandleCors.php(49): Illuminate/Pipeline/Pipeline->Illuminate/Pipeline/{closure}(Object(Illuminate/Http/Request))
+#47 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(183): Illuminate/Http/Middleware/HandleCors->handle(Object(Illuminate/Http/Request), Object(Closure))
+#48 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php(39): Illuminate/Pipeline/Pipeline->Illuminate/Pipeline/{closure}(Object(Illuminate/Http/Request))
+#49 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(183): Illuminate/Http/Middleware/TrustProxies->handle(Object(Illuminate/Http/Request), Object(Closure))
+#50 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(119): Illuminate/Pipeline/Pipeline->Illuminate/Pipeline/{closure}(Object(Illuminate/Http/Request))
+#51 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(175): Illuminate/Pipeline/Pipeline->then(Object(Closure))
+#52 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(144): Illuminate/Foundation/Http/Kernel->sendRequestThroughRouter(Object(Illuminate/Http/Request))
+#53 D:/task irghi/flipbook/myflipbook/public/index.php(52): Illuminate/Foundation/Http/Kernel->handle(Object(Illuminate/Http/Request))
+#54 D:/task irghi/flipbook/myflipbook/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php(16): require_once('D://task irghi//f...')
+#55 {main}
+"} 

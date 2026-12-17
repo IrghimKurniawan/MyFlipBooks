@@ -33,6 +33,10 @@ use App\Http\Controllers\AccessAssignmentController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PengajarDashboardController;
 use App\Http\Controllers\PengajarScheduleController;
+use App\Http\Controllers\Cpp\CppDashboardController;
+use App\Http\Controllers\Cpp\CppBookStockController;
+use App\Http\Controllers\Cpp\CppGroupController;
+use App\Http\Controllers\Wrm\CppGroupOptionController;
 
 
 /*
@@ -139,7 +143,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 |--------------------------------------------------------------------------
 | LIVE CHAT BANTUAN
 |--------------------------------------------------------------------------
-*/  
+*/
 
 
     /*
@@ -148,15 +152,40 @@ Route::middleware(['auth', 'active'])->group(function () {
 |--------------------------------------------------------------------------
 */
 
-Route::prefix('princecpp')
-    ->name('princecpp.')
-    ->middleware('role:princecpp')
-    ->group(function () {
+    /*
+    |--------------------------------------------------------------------------
+    | PRINCECPP ROUTES
+    |--------------------------------------------------------------------------
+    */
 
-        Route::view('/dashboard', 'dashboards.princecpp')
-            ->name('dashboard');
+    Route::prefix('princecpp')
+        ->name('princecpp.')
+        ->middleware('role:princecpp')
+        ->group(function () {
 
-    });
+            // Dashboard
+            Route::get('/dashboard', [
+                CppDashboardController::class,
+                'index'
+            ])->name('dashboard');
+
+            // Import Excel
+            Route::post('/stocks/import', [
+                CppBookStockController::class,
+                'import'
+            ])->name('stocks.import');
+
+            // CRUD Stok Buku
+            Route::resource('stocks', CppBookStockController::class)
+                ->except(['show'])
+                ->parameters(['stocks' => 'stock']);
+
+            // CRUD Grup
+            Route::resource('groups', CppGroupController::class)
+                ->except(['show'])
+                ->parameters(['groups' => 'group']);
+
+        });
 
     Route::post('/notifications/{notificationId}/read', [DashboardNotificationController::class, 'read'])
         ->name('notifications.read');
@@ -326,6 +355,9 @@ Route::prefix('princecpp')
                 DashboardController::class,
                 'index',
             ])->name('library.dashboard');
+            Route::resource('cpp-group-options', CppGroupOptionController::class)
+                ->only(['index', 'store', 'update', 'destroy'])
+                ->parameters(['cpp-group-options' => 'option']);
 
         });
 
