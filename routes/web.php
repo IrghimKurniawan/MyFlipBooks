@@ -1,10 +1,10 @@
 <?php
 
+use App\Http\Controllers\AccessAssignmentController;
 use App\Http\Controllers\AuthController;
 // ============================
 // IMPORT CONTROLLERS
 // ============================
-
 use App\Http\Controllers\BookAssignmentController;
 use App\Http\Controllers\BookController;
 use App\Http\Controllers\DashboardController;
@@ -29,8 +29,8 @@ use App\Http\Controllers\TeachingScheduleController;
 use App\Http\Controllers\UnjumbleController;
 use App\Http\Controllers\Wrm\UserManagementController;
 use App\Http\Controllers\Wrm\WrmDashboardController;
-use App\Http\Controllers\AccessAssignmentController;
 use Illuminate\Support\Facades\Route;
+<<<<<<< HEAD
 use App\Http\Controllers\PengajarDashboardController;
 use App\Http\Controllers\PengajarScheduleController;
 use App\Http\Controllers\Cpp\CppDashboardController;
@@ -38,6 +38,8 @@ use App\Http\Controllers\Cpp\CppBookStockController;
 use App\Http\Controllers\Cpp\CppGroupController;
 use App\Http\Controllers\Wrm\CppGroupOptionController;
 
+=======
+>>>>>>> a92d11e3f29351272613763c57ad2ae4f4b2dec0
 
 /*
 |--------------------------------------------------------------------------
@@ -65,15 +67,15 @@ Route::middleware('guest')->group(function () {
 
 /*
 |--------------------------------------------------------------------------
-| AUTHENTICATED ROUTES
+| GUEST SUPPORT CHAT
 |--------------------------------------------------------------------------
 */
+
 Route::prefix('guest-chat')
     ->name('guest-chat.')
     ->group(function () {
 
         // Pengunjung sebelum login
-    
         Route::get('/', [
             GuestSupportChatController::class,
             'state',
@@ -98,7 +100,6 @@ Route::prefix('guest-chat')
             ->name('auth');
 
         // WRM dan AA
-    
         Route::prefix('admin')
             ->name('admin.')
             ->middleware(['auth', 'active', 'role:wrm,aa'])
@@ -132,6 +133,7 @@ Route::prefix('guest-chat')
                     ->name('send');
             });
     });
+<<<<<<< HEAD
 Route::middleware(['auth', 'active'])->group(function () {
     /*
 |--------------------------------------------------------------------------
@@ -144,14 +146,16 @@ Route::middleware(['auth', 'active'])->group(function () {
 | LIVE CHAT BANTUAN
 |--------------------------------------------------------------------------
 */
+=======
+>>>>>>> a92d11e3f29351272613763c57ad2ae4f4b2dec0
 
-
-    /*
+/*
 |--------------------------------------------------------------------------
-| PRINCECPP ROUTES
+| AUTHENTICATED ROUTES
 |--------------------------------------------------------------------------
 */
 
+<<<<<<< HEAD
     /*
     |--------------------------------------------------------------------------
     | PRINCECPP ROUTES
@@ -184,6 +188,23 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::resource('groups', CppGroupController::class)
                 ->except(['show'])
                 ->parameters(['groups' => 'group']);
+=======
+Route::middleware(['auth', 'active'])->group(function () {
+
+    /*
+    |--------------------------------------------------------------------------
+    | PRINCECPP ROUTES
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('princecpp')
+        ->name('princecpp.')
+        ->middleware('role:princecpp')
+        ->group(function () {
+
+            Route::view('/dashboard', 'dashboards.princecpp')
+                ->name('dashboard');
+>>>>>>> a92d11e3f29351272613763c57ad2ae4f4b2dec0
 
         });
 
@@ -192,13 +213,18 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::post('/notifications/read-all', [DashboardNotificationController::class, 'readAll'])
         ->name('notifications.read-all');
 
+    /*
+    |--------------------------------------------------------------------------
+    | LIVE CHAT BANTUAN
+    |--------------------------------------------------------------------------
+    */
+
     Route::prefix('support-chat')
         ->name('support-chat.')
         ->middleware('role:wrm,aa,pengajar,murid')
         ->group(function () {
 
             // Inbox WRM & AA
-    
             Route::get('/', [
                 SupportChatController::class,
                 'inbox',
@@ -206,7 +232,6 @@ Route::middleware(['auth', 'active'])->group(function () {
                 ->name('inbox');
 
             // Private WebSocket Authorization
-    
             Route::post('/auth', [
                 SupportChatController::class,
                 'authorizeChannel',
@@ -214,7 +239,6 @@ Route::middleware(['auth', 'active'])->group(function () {
                 ->name('auth');
 
             // Ambil pesan
-    
             Route::get('/{owner}', [
                 SupportChatController::class,
                 'messages',
@@ -222,7 +246,6 @@ Route::middleware(['auth', 'active'])->group(function () {
                 ->name('messages');
 
             // Kirim pesan
-    
             Route::post('/{owner}', [
                 SupportChatController::class,
                 'store',
@@ -232,24 +255,25 @@ Route::middleware(['auth', 'active'])->group(function () {
 
         });
 
+    /*
+    |--------------------------------------------------------------------------
+    | HOMEWORK / PENGUMPULAN TUGAS
+    |--------------------------------------------------------------------------
+    */
+
     Route::prefix('homework')
         ->name('homework.')
         ->group(function () {
 
-            // ================================
             // ROLE MURID
-            // ================================
-    
             Route::middleware('role:murid')
                 ->group(function () {
 
-                    // Halaman tugas saya
                     Route::get('/student', [
                         HomeworkController::class,
                         'studentIndex',
                     ])->name('student.index');
 
-                    // Upload tugas
                     Route::post('/student', [
                         HomeworkController::class,
                         'store',
@@ -257,27 +281,21 @@ Route::middleware(['auth', 'active'])->group(function () {
 
                 });
 
-            // ================================
             // ROLE PENGAJAR
-            // ================================
-    
             Route::middleware('role:pengajar')
                 ->group(function () {
 
-                    // Daftar tugas murid
                     Route::get('/teacher', [
                         HomeworkController::class,
                         'teacherIndex',
                     ])->name('teacher.index');
 
-                    // Detail pemeriksaan
                     Route::get('/teacher/{submission}', [
                         HomeworkController::class,
                         'show',
                     ])->whereNumber('submission')
                         ->name('teacher.show');
 
-                    // Simpan pemeriksaan
                     Route::patch('/teacher/{submission}', [
                         HomeworkController::class,
                         'review',
@@ -286,10 +304,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
                 });
 
-            // ================================
             // DOWNLOAD FILE TUGAS
-            // ================================
-    
             Route::get('/{submission}/download', [
                 HomeworkController::class,
                 'download',
@@ -316,6 +331,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             'pengajar' => redirect()->route('pengajar.dashboard'),
 
             'murid' => redirect()->route('murid.dashboard'),
+
             'princecpp' => redirect()->route('princecpp.dashboard'),
 
             default => abort(403, 'Role tidak dikenali.'),
@@ -413,6 +429,16 @@ Route::middleware(['auth', 'active'])->group(function () {
                 'teacherStore',
             ])->name('schedules.store');
 
+            Route::post('/jadwal/import', [
+                TeachingScheduleController::class,
+                'teacherImport',
+            ])->name('schedules.import');
+
+            Route::get('/jadwal/template', [
+                TeachingScheduleController::class,
+                'teacherTemplate',
+            ])->name('schedules.template');
+
             Route::delete('/jadwal/{scheduleId}', [
                 TeachingScheduleController::class,
                 'teacherDestroy',
@@ -420,10 +446,9 @@ Route::middleware(['auth', 'active'])->group(function () {
 
         });
 
-
     /*
     |--------------------------------------------------------------------------
-    | JADWAL MENGAJAR (UPLOAD EXCEL/PDF & KELOLA KALENDER)
+    | JADWAL MENGAJAR (UPLOAD EXCEL/PDF, KALENDER AKADEMIK & KELOLA KALENDER)
     |--------------------------------------------------------------------------
     | WRM & AA ONLY
     |--------------------------------------------------------------------------
@@ -443,6 +468,31 @@ Route::middleware(['auth', 'active'])->group(function () {
                 TeachingScheduleController::class,
                 'import',
             ])->name('import');
+
+            // KALENDER AKADEMIK / HARI LIBUR NASIONAL (KHUSUS WRM)
+            Route::middleware('role:wrm')->group(function () {
+                Route::post('/holidays/import', [
+                    TeachingScheduleController::class,
+                    'importHolidays',
+                ])->name('holidays.import');
+
+                Route::post('/holidays', [
+                    TeachingScheduleController::class,
+                    'storeHoliday',
+                ])->name('holidays.store');
+
+                Route::delete('/holidays/{id}', [
+                    TeachingScheduleController::class,
+                    'destroyHoliday',
+                ])->whereNumber('id')
+                    ->name('holidays.destroy');
+            });
+
+            Route::put('/jadwal/{id}', [
+                TeachingScheduleController::class,
+                'update',
+            ])->whereNumber('id')
+                ->name('update');
 
             Route::delete('/teacher/{teacherId}', [
                 TeachingScheduleController::class,
@@ -471,38 +521,31 @@ Route::middleware(['auth', 'active'])->group(function () {
     |--------------------------------------------------------------------------
     */
 
-    // URL menu lama diarahkan ke Kelola Akses; endpoint mutasi lama dihentikan.
     Route::prefix('access-assignments')->name('access-assignments.')
         ->middleware('role:wrm,aa')->group(function () {
-            Route::get('/teachers', function () {
-                return redirect()->route('wrm.users.index', ['role' => 'pengajar']);
-            })->name('teachers');
-            Route::get('/students', function () {
-                return redirect()->route('wrm.users.index', ['role' => 'murid']);
-            })->name('students');
-
             Route::get('/teachers', [
                 AccessAssignmentController::class,
-                'teachers'
+                'teachers',
             ])->name('teachers');
 
             Route::get('/students', [
                 AccessAssignmentController::class,
-                'students'
+                'students',
             ])->name('students');
 
             Route::post('/{account}/teachers', [
                 AccessAssignmentController::class,
-                'assignTeacher'
+                'assignTeacher',
             ])->whereNumber('account')
                 ->name('teacher.store');
 
             Route::delete('/{account}/teachers/{teacherId}', [
                 AccessAssignmentController::class,
-                'removeTeacher'
+                'removeTeacher',
             ])->whereNumber(['account', 'teacherId'])
                 ->name('teacher.destroy');
         });
+
     /*
     |--------------------------------------------------------------------------
     | MURID ROUTES
@@ -561,10 +604,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->group(function () {
 
             // Bank Quiz & CRUD
-            Route::resource(
-                'quizzes',
-                QuizController::class
-            );
+            Route::resource('quizzes', QuizController::class);
 
             // Host Quiz
             Route::post('/quizzes/{quiz}/host', [
@@ -585,6 +625,8 @@ Route::middleware(['auth', 'active'])->group(function () {
                 'start',
             ])->whereNumber('sessionId')
                 ->name('quiz-sessions.start');
+
+            // Koreksi Essay
             Route::get(
                 '/quiz-sessions/{sessionId}/attempts/{attemptId}/essay',
                 [QuizEssayController::class, 'show']
@@ -593,7 +635,6 @@ Route::middleware(['auth', 'active'])->group(function () {
                 ->whereNumber('attemptId')
                 ->name('quiz-sessions.essay.show');
 
-            // Simpan koreksi essay
             Route::post(
                 '/quiz-sessions/{sessionId}/attempts/{attemptId}/essay',
                 [QuizEssayController::class, 'store']
@@ -612,7 +653,6 @@ Route::middleware(['auth', 'active'])->group(function () {
     |--------------------------------------------------------------------------
     */
 
-    // Nilai quiz: halaman terpisah, hanya baca.
     Route::get('/quiz-grades', [GradeController::class, 'quizIndex'])
         ->middleware('role:wrm,aa,pengajar,murid')
         ->name('quiz-grades.index');
@@ -622,26 +662,22 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->middleware('role:wrm,aa,pengajar,murid')
         ->group(function () {
 
-            // Daftar Nilai
             Route::get('/', [
                 GradeController::class,
                 'index',
             ])->name('index');
 
-            // Export PDF DomPDF
             Route::get('/export/pdf', [
                 GradeController::class,
                 'exportPdf',
             ])->name('export.pdf');
 
-            // Tambah Nilai Manual
             Route::post('/', [
                 GradeController::class,
                 'store',
             ])->middleware('role:wrm,aa')
                 ->name('store');
 
-            // Update Nilai
             Route::patch('/{grade}', [
                 GradeController::class,
                 'update',
@@ -663,26 +699,22 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->middleware('role:wrm,aa,pengajar')
         ->group(function () {
 
-            // Halaman Assign Buku
             Route::get('/', [
                 BookAssignmentController::class,
                 'index',
             ])->name('index');
 
-            // Simpan Assignment
             Route::post('/', [
                 BookAssignmentController::class,
                 'store',
             ])->name('store');
 
-            // Edit Durasi Assignment
             Route::patch('/{assignmentId}', [
                 BookAssignmentController::class,
                 'update',
             ])->whereNumber('assignmentId')
                 ->name('update');
 
-            // Cabut Assignment
             Route::delete('/{assignmentId}', [
                 BookAssignmentController::class,
                 'destroy',
@@ -704,20 +736,17 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->middleware('role:wrm,aa,pengajar,murid')
         ->group(function () {
 
-            // Daftar Buku Pembelajaran
             Route::get('/', [
                 LearningBookController::class,
                 'index',
             ])->name('index');
 
-            // Reader Flipbook
             Route::get('/{book}', [
                 LearningBookController::class,
                 'show',
             ])->whereNumber('book')
                 ->name('show');
 
-            // Unlock Password Buku
             Route::post('/{book}/unlock', [
                 LearningBookController::class,
                 'unlock',
@@ -725,28 +754,24 @@ Route::middleware(['auth', 'active'])->group(function () {
                 ->middleware('throttle:5,1')
                 ->name('unlock');
 
-            // File PDF
             Route::get('/{book}/file', [
                 LearningBookController::class,
                 'file',
             ])->whereNumber('book')
                 ->name('file');
 
-            // Download PDF
             Route::get('/{book}/download', [
                 LearningBookController::class,
                 'download',
             ])->whereNumber('book')
                 ->name('download');
 
-            // Audio Buku
             Route::get('/{book}/audio/{hotspot}', [
                 LearningBookController::class,
                 'audio',
             ])->whereNumber(['book', 'hotspot'])
                 ->name('audio');
 
-            // Video Buku
             Route::get('/{book}/video/{hotspot}', [
                 LearningBookController::class,
                 'video',
@@ -759,34 +784,26 @@ Route::middleware(['auth', 'active'])->group(function () {
             ])->name('thumbnail');
 
         });
+
     /*
-|--------------------------------------------------------------------------
-| MINI GAMES
-|--------------------------------------------------------------------------
-*/
+    |--------------------------------------------------------------------------
+    | MINI GAMES
+    |--------------------------------------------------------------------------
+    */
 
     Route::get('/minigames', [MinigameController::class, 'index'])
         ->middleware('role:wrm,aa,pengajar,murid')
         ->name('minigames.index');
 
-    /*
-    |--------------------------------------------------------------------------
-    | MINI GAMES - FLASHCARDS
-    |--------------------------------------------------------------------------
-    | Semua role bisa main; WRM, AA, Pengajar bisa kelola deck
-    |--------------------------------------------------------------------------
-    */
-
+    // FLASHCARDS
     Route::prefix('minigames/flashcards')
         ->name('minigames.flashcards.')
         ->group(function () {
 
-            // Daftar Deck (Semua Role)
             Route::get('/', [FlashcardController::class, 'index'])
                 ->middleware('role:wrm,aa,pengajar,murid')
                 ->name('index');
 
-            // Create & Store (WRM, AA, Pengajar)
             Route::get('/create', [FlashcardController::class, 'create'])
                 ->middleware('role:wrm,aa,pengajar')
                 ->name('create');
@@ -795,13 +812,11 @@ Route::middleware(['auth', 'active'])->group(function () {
                 ->middleware('role:wrm,aa,pengajar')
                 ->name('store');
 
-            // Play Mode (Semua Role)
             Route::get('/{deck}/play', [FlashcardController::class, 'play'])
                 ->whereNumber('deck')
                 ->middleware('role:wrm,aa,pengajar,murid')
                 ->name('play');
 
-            // Edit, Update, Delete (WRM, AA, Pengajar)
             Route::get('/{deck}/edit', [FlashcardController::class, 'edit'])
                 ->whereNumber('deck')
                 ->middleware('role:wrm,aa,pengajar')
@@ -819,12 +834,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
         });
 
-    /*
-    |--------------------------------------------------------------------------
-    | MINI GAMES - MATCH UP
-    |--------------------------------------------------------------------------
-    */
-
+    // MATCH UP
     Route::prefix('minigames/match-up')
         ->name('minigames.match-up.')
         ->group(function () {
@@ -863,12 +873,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
         });
 
-    /*
- |--------------------------------------------------------------------------
- | MINI GAMES - UNJUMBLE
- |--------------------------------------------------------------------------
- */
-
+    // UNJUMBLE
     Route::prefix('minigames/unjumble')
         ->name('minigames.unjumble.')
         ->group(function () {
@@ -917,20 +922,10 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::middleware('role:wrm')->group(function () {
 
-        /*
-        |--------------------------------------------------------------------------
-        | BOOK CRUD
-        |--------------------------------------------------------------------------
-        */
-
+        // BOOK CRUD
         Route::resource('books', BookController::class);
 
-        /*
-        |--------------------------------------------------------------------------
-        | FLIPBOOK READER
-        |--------------------------------------------------------------------------
-        */
-
+        // FLIPBOOK READER
         Route::get('/books/{book}/read', [
             BookController::class,
             'reader',
@@ -951,12 +946,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             'thumbnail',
         ])->name('books.thumbnail');
 
-        /*
-        |--------------------------------------------------------------------------
-        | FOLDER MANAGEMENT
-        |--------------------------------------------------------------------------
-        */
-
+        // FOLDER MANAGEMENT
         Route::get('/folders', [
             FolderController::class,
             'index',
@@ -982,12 +972,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             'show',
         ])->name('folders.show');
 
-        /*
-        |--------------------------------------------------------------------------
-        | BOOK PASSWORD
-        |--------------------------------------------------------------------------
-        */
-
+        // BOOK PASSWORD
         Route::put('/books/{book}/password', [
             BookController::class,
             'updatePassword',
