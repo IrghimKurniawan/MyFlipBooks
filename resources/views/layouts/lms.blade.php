@@ -560,7 +560,7 @@
             'pengajar' => 'Pengajar',
             'murid' => 'Murid',
             'princecpp' => 'PrinceCPP',
-            default => $role,
+            default => 'Unknown',
         };
 
         $dashboardRoute = match ($role) {
@@ -569,10 +569,6 @@
             'pengajar' => 'pengajar.dashboard',
             'murid' => 'murid.dashboard',
             'princecpp' => 'princecpp.dashboard',
-            'manager_marketing',
-            'marketing_so',
-            'marketing_sc',
-            'marketing_sosmed' => 'marketing.dashboard',
             default => 'dashboard',
         };
 
@@ -602,69 +598,32 @@
 
             <nav class="sidebar-menu">
 
-                {{-- ============================
-                     DASHBOARD: SEMUA ROLE
-                ============================ --}}
-
                 <a href="{{ route($dashboardRoute, [], false) }}"
                     class="menu-link {{ request()->routeIs($dashboardRoute) ? 'active' : '' }}">
                     <i class="bi bi-house-door"></i>
                     Dashboard
                 </a>
-                @if (in_array($role, ['manager_marketing'], true))
-                    <div class="mt-3 mb-1 px-2 text-uppercase text-muted fw-semibold" style="font-size: 11px; letter-spacing: 0.06em;">
-                        Peserta Baru
-                    </div>
-                    <a href="{{ route('marketing.peserta-baru.create', [], false) }}"
-                       class="menu-link {{ request()->routeIs('marketing.peserta-baru.*') ? 'active' : '' }}">
-                        <i class="bi bi-person-plus"></i>
-                        Daftar Peserta Baru
+
+                @if ($role === 'princecpp')
+
+                    <div class="menu-title">Manajemen CPP</div>
+
+                    <a href="{{ route('princecpp.stocks.index', [], false) }}"
+                        class="menu-link {{ request()->routeIs('princecpp.stocks.*') ? 'active' : '' }}">
+                        <i class="bi bi-box-seam"></i>
+                        Stok Buku
                     </a>
-                @endif
-                @if (in_array($role, ['wrm', 'aa', 'manager_marketing', 'marketing_so', 'marketing_sc', 'marketing_sosmed'], true))
-@if (request()->is('marketing*') && in_array(auth()->user()->role ?? '', ['manager_marketing', 'marketing_so', 'marketing_sc', 'marketing_sosmed'], true))
-                    <div class="mt-3 mb-1 px-2 text-uppercase text-muted fw-semibold" style="font-size: 11px; letter-spacing: 0.06em;">
-                        Database Marketing
-                    </div>
-                    <a href="{{ route('marketing.database.create', ['category' => 'leads'], false) }}"
-                       class="menu-link {{ request()->routeIs('marketing.database.*') && request()->route('category') === 'leads' ? 'active' : '' }}">
+
+                    <a href="{{ route('princecpp.groups.index', [], false) }}"
+                        class="menu-link {{ request()->routeIs('princecpp.groups.*') ? 'active' : '' }}">
                         <i class="bi bi-people"></i>
-                        Leads Semua Platform
+                        Kelola Grup
                     </a>
-                    <a href="{{ route('marketing.database.create', ['category' => 'closing'], false) }}"
-                       class="menu-link {{ request()->routeIs('marketing.database.*') && request()->route('category') === 'closing' ? 'active' : '' }}">
-                        <i class="bi bi-graph-up-arrow"></i>
-                        Closing &amp; Rate
-                    </a>
-                    <a href="{{ route('marketing.database.create', ['category' => 'after_sales'], false) }}"
-                       class="menu-link {{ request()->routeIs('marketing.database.*') && request()->route('category') === 'after_sales' ? 'active' : '' }}">
-                        <i class="bi bi-star"></i>
-                        Survey After Sales
-                    </a>
-                    <a href="{{ route('marketing.database.create', ['category' => 'visitors'], false) }}"
-                       class="menu-link {{ request()->routeIs('marketing.database.*') && request()->route('category') === 'visitors' ? 'active' : '' }}">
-                        <i class="bi bi-person-check"></i>
-                        Database Pendatang
-                    </a>
-                    <a href="{{ route('marketing.database.create', ['category' => 'corporate_trial'], false) }}"
-                       class="menu-link {{ request()->routeIs('marketing.database.*') && request()->route('category') === 'corporate_trial' ? 'active' : '' }}">
-                        <i class="bi bi-building"></i>
-                        Corporate &amp; Trial Class
-                    </a>
-@endif
-                @endif
-                @if (!in_array($role, ['manager_marketing', 'marketing_so', 'marketing_sc', 'marketing_sosmed'], true))
-
-                @if ($role !== 'princecpp')
-
-                    {{-- ============================
-                     PEMBELAJARAN
-                ============================ --}}
-
+                @else
                     <div class="menu-title">Pembelajaran</div>
 
                     <div class="submenu">
-                        {{-- LIST BUKU MASTER: WRM --}}
+
                         @if ($role === 'wrm')
                             <a href="{{ route('books.index', [], false) }}"
                                 class="menu-link {{ request()->routeIs('books.*', 'folders.*') ? 'active' : '' }}">
@@ -673,54 +632,42 @@
                             </a>
                         @endif
 
-                        {{-- BUKU PEMBELAJARAN --}}
                         @if (in_array($role, ['aa', 'pengajar', 'murid'], true))
                             <a href="{{ route('learning.books.index', [], false) }}"
                                 class="menu-link {{ request()->routeIs('learning.books.*') ? 'active' : '' }}">
-
                                 <i class="bi bi-book-half"></i>
                                 Buku Pembelajaran
-
                             </a>
                         @endif
 
-
-                        {{-- HOMEWORK --}}
                         @if ($role === 'murid')
                             <a href="{{ route('homework.student.index', [], false) }}"
                                 class="menu-link {{ request()->routeIs('homework.student.*') ? 'active' : '' }}">
-
                                 <i class="bi bi-journal-arrow-up"></i>
                                 Tugas Saya
-
                             </a>
                         @elseif ($role === 'pengajar')
                             <a href="{{ route('homework.teacher.index', [], false) }}"
                                 class="menu-link {{ request()->routeIs('homework.teacher.*') ? 'active' : '' }}">
-
                                 <i class="bi bi-clipboard-check"></i>
                                 Pemeriksaan Tugas
-
                             </a>
                         @endif
-                        @if (in_array(auth()->user()->role, ['wrm', 'aa']))
+
+                        @if (in_array($role, ['wrm', 'aa'], true))
                             <a href="{{ route('schedules.index', [], false) }}"
                                 class="menu-link {{ request()->routeIs('schedules.*') ? 'active' : '' }}">
-
                                 <i class="bi bi-calendar-week"></i>
-                                <span>Jadwal Mengajar</span>
-
+                                Jadwal Mengajar
                             </a>
                         @endif
 
-
-                        {{-- REKAPITULASI NILAI --}}
                         <a href="{{ route('grades.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('grades.*') ? 'active' : '' }}">
                             <i class="bi bi-bar-chart-line"></i>
                             Rekapitulasi Nilai
                         </a>
-                        {{-- DAFTAR QUIZ --}}
+
                         @if (in_array($role, ['wrm', 'aa', 'pengajar'], true))
                             <a href="{{ route('quizzes.index', [], false) }}"
                                 class="menu-link {{ request()->routeIs('quizzes.*', 'quiz-sessions.*') ? 'active' : '' }}">
@@ -735,7 +682,6 @@
                             </a>
                         @endif
 
-                        {{-- NILAI QUIZ: SEMUA ROLE --}}
                         <a href="{{ route('quiz-grades.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('quiz-grades.*') ? 'active' : '' }}">
                             <i class="bi bi-clipboard-check"></i>
@@ -744,14 +690,9 @@
 
                     </div>
 
-                    {{-- ============================
-                     ASSIGN AKSES: WRM, AA, PENGAJAR
-                ============================ --}}
-                    <div class="menu-title">
-                        Games
-                    </div>
+                    <div class="menu-title">Games</div>
+
                     <div class="submenu">
-                        {{-- MINI GAMES --}}
                         <a href="{{ route('minigames.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('minigames.*') ? 'active' : '' }}">
                             <i class="bi bi-controller"></i>
@@ -761,44 +702,50 @@
 
                     @if (in_array($role, ['wrm', 'aa'], true))
                         <div class="menu-title">Manajemen Akses</div>
+
                         <div class="submenu">
-                            @if (in_array($role, ['wrm', 'aa'], true))
-                                <a href="{{ route('wrm.users.index', [], false) }}"
-                                    class="menu-link {{ request()->routeIs('wrm.users.*') ? 'active' : '' }}">
-                                    <i class="bi bi-person-lock"></i>
-                                    Kelola Akses
-                                </a>
-                            @endif
+
+                            <a href="{{ route('wrm.users.index', [], false) }}"
+                                class="menu-link {{ request()->routeIs('wrm.users.*') ? 'active' : '' }}">
+                                <i class="bi bi-person-lock"></i>
+                                Kelola Akses
+                            </a>
+
                             <a href="{{ route('book-assignments.index', [], false) }}"
                                 class="menu-link {{ request()->routeIs('book-assignments.*') ? 'active' : '' }}">
                                 <i class="bi bi-bookmark-plus"></i>
                                 Assign Buku
                             </a>
+
                             <a href="{{ route('access-assignments.students', [], false) }}"
                                 class="menu-link {{ request()->routeIs('access-assignments.*') ? 'active' : '' }}">
-
                                 <i class="bi bi-person-video3"></i>
                                 Assign Pengajar
-
                             </a>
+
                         </div>
                     @endif
-                    {{-- @if (in_array($role, ['wrm', 'aa'], true))
-                    <a href="{{ route('guest-chat.admin.index', [], false) }}"
-                        class="menu-link {{ request()->routeIs('guest-chat.admin.*') ? 'active' : '' }}">
-
-                        <i class="bi bi-chat-dots"></i>
-
-                        Chat Aktivasi Akun
-
-                    </a>
-                @endif --}}
 
                 @endif
+                @if ($role === 'wrm')
+                    <div class="menu-title">Master Data</div>
+
+                    <div class="submenu">
+
+                        <a href="{{ route('wrm.cpp-group-options.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('wrm.cpp-group-options.*') ? 'active' : '' }}">
+
+                            <i class="bi bi-database"></i>
+                            Master Data CPP
+
+                        </a>
+
+                    </div>
+                @endif
+
             </nav>
 
-                        @endif
-            </aside>
+        </aside>
 
 
         {{-- MOBILE OVERLAY --}}
@@ -853,7 +800,8 @@
                         aria-label="Buka notifikasi" aria-expanded="false" aria-controls="notifFloatingPopover">
                         <i class="bi bi-bell"></i>
                         @if ($headerUnreadNotifCount > 0)
-                            <span class="header-notif-badge" id="layoutNotifBadge">{{ $headerUnreadNotifCount }}</span>
+                            <span class="header-notif-badge"
+                                id="layoutNotifBadge">{{ $headerUnreadNotifCount }}</span>
                         @endif
                     </button>
 

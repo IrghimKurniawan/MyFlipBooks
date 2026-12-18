@@ -1,179 +1,222 @@
 @extends('layouts.lms')
-@section('title', 'Kelola Jadwal Mengajar')
+@section('title', 'Manajemen & Import Jadwal Mengajar')
 
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/teacher-dashboard.css') }}">
+<style>
+    .schedule-modal .modal-dialog {
+        height: calc(100vh - 3rem);
+    }
+    .schedule-modal .modal-content {
+        border-radius: 18px;
+        border: 1px solid #e5e7eb;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+    .schedule-modal .modal-body {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+    .schedule-table-scroll {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: auto;
+    }
+    .upload-dropzone-box {
+        background: #ffffff;
+        border: 1.5px dashed #cbd5e1;
+        border-radius: 10px;
+        padding: 10px 14px;
+        transition: border-color .15s ease, background-color .15s ease;
+    }
+    .upload-dropzone-box:hover {
+        border-color: #2563eb;
+        background: #f8fafc;
+    }
+    .schedule-clean-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #475569;
+        background-color: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        box-shadow: inset 0 -1px 0 #e2e8f0;
+        padding: 10px 12px;
+        white-space: nowrap;
+    }
+    .schedule-clean-table tbody td {
+        padding: 11px 12px;
+        border-bottom: 1px solid #f1f5f9;
+        vertical-align: middle;
+        background: #ffffff;
+    }
+    .schedule-clean-table tbody tr:hover td {
+        background-color: #f8fafc;
+    }
+    .btn-icon-clean {
+        background: transparent;
+        border: none;
+        padding: 4px 6px;
+        border-radius: 6px;
+        transition: background-color .15s ease;
+    }
+    .btn-icon-clean:hover {
+        background-color: #f1f5f9;
+    }
+</style>
 @endpush
 
+@section('content')
 @php
-    $defaultLanguages = [
-        'JEPANG',
-        'KOREA',
-        'MANDARIN',
-        'INGGRIS',
-        'JERMAN',
-        'PRANCIS',
-        'SPANYOL',
-        'ARAB',
-        'ITALIA',
-        'BELANDA',
-        'RUSIA',
-        'INDONESIA',
+    $days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    $monthNamesId = [
+        '01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => 'April',
+        '05' => 'Mei', '06' => 'Juni', '07' => 'Juli', '08' => 'Agustus',
+        '09' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember',
     ];
 
-    $dbLanguages = collect($teachers)
-        ->pluck('language')
-        ->filter(fn ($v) => !empty(trim((string) $v)))
-        ->map(fn ($v) => strtoupper(trim((string) $v)))
-        ->unique()
-        ->values()
-        ->all();
+    $allSchedulesCol = collect($allSchedules ?? $schedules);
+    $schedulesByTeacherAll = $allSchedulesCol->groupBy(fn ($item) => (int) ($item->teacher_id ?? 0));
 
-    $languageOptions = collect(array_merge($defaultLanguages, $dbLanguages))
-        ->unique()
-        ->values()
-        ->all();
+    $selectedMonthLabel = \Illuminate\Support\Carbon::createFromFormat('Y-m', $selectedMonth)->locale('id')->isoFormat('MMMM YYYY');
+    [$defaultYearFilter, $defaultMonthFilter] = explode('-', $selectedMonth);
+
+    $canManageHolidays = in_array(strtolower((string) auth()->user()->role), ['wrm', 'admin'], true);
 @endphp
 
-@section('content')
-<div class="td-wrapper py-4 px-2 px-md-4">
-    <div class="container-fluid" style="max-width: 1440px;">
-
-        @if(session('success'))
-            <div class="alert alert-success alert-dismissible fade show rounded-3 shadow-sm mb-4">
-                <i class="bi bi-check-circle-fill me-2"></i>{{ session('success') }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            </div>
-        @endif
-
-        {{-- HEADER HALAMAN --}}
-        <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
-            <div>
-                <h1 class="h3 fw-bold text-dark mb-1" style="letter-spacing: -0.02em;">Kelola Jadwal Mengajar</h1>
-                <p class="text-muted small mb-0">Pilih pengajar dan klik tombol <strong>Isi Jadwal</strong> untuk mengunggah file Excel atau PDF jadwal mengajar.</p>
-            </div>
-            <div class="d-flex align-items-center gap-2">
-                <button type="button" id="btnDownloadScheduleTemplate" class="btn bg-white border rounded-3 px-3 py-2 small fw-semibold text-dark">
-                    <i class="bi bi-file-earmark-excel text-success me-1"></i> Download Template Excel
-                </button>
-                @if($schedules->isNotEmpty())
-                    <form action="{{ route('schedules.clear') }}" method="POST" onsubmit="return confirm('Kosongkan seluruh jadwal mengajar semua pengajar?')">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="btn btn-outline-danger rounded-3 px-3 py-2 small fw-semibold">
-                            <i class="bi bi-trash me-1"></i> Reset Semua Jadwal
-                        </button>
-                    </form>
-                @endif
-            </div>
+<div class="py-3">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <div>
+            <h4 class="fw-bold text-dark mb-1">Manajemen Jadwal Mengajar</h4>
+            <p class="text-muted small mb-0">Filter berdasarkan bulan &amp; bahasa, lalu klik <strong>Kelola Jadwal</strong> pada masing-masing pengajar.</p>
         </div>
+        @if (\Illuminate\Support\Facades\Route::has('schedules.clear'))
+            <form action="{{ route('schedules.clear', [], false) }}" method="POST" onsubmit="return confirm('Yakin ingin mengosongkan SEMUA jadwal mengajar di semua bulan?')">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="btn btn-sm btn-outline-danger rounded-3 px-3">
+                    <i class="bi bi-trash me-1"></i> Kosongkan Semua
+                </button>
+            </form>
+        @endif
+    </div>
 
-        {{-- KARTU DAFTAR PENGAJAR --}}
-        <div class="td-card p-4">
-            {{-- BARIS FILTER BAHASA & PENCARIAN NAMA PENGAJAR --}}
-            <div class="row g-3 align-items-end mb-4 pb-3 border-bottom">
-                <div class="col-12 col-md-4">
-                    <label for="filterTeacherLanguage" class="form-label small fw-bold text-dark mb-1">
-                        <i class="bi bi-translate me-1" style="color: #120D54;"></i> Filter Bahasa Pengajar
-                    </label>
-                    <select id="filterTeacherLanguage" class="form-select rounded-3 bg-white border fw-medium text-dark">
-                        <option value="">Semua Bahasa ({{ count($teachers) }} Pengajar)</option>
-                        @foreach($languageOptions as $lang)
-                            <option value="{{ $lang }}">{{ ucfirst(strtolower($lang)) }}</option>
+    @if (session('success'))
+        <div class="alert alert-success rounded-3 small mb-3">{{ session('success') }}</div>
+    @endif
+    @if (session('error'))
+        <div class="alert alert-danger rounded-3 small mb-3">{{ session('error') }}</div>
+    @endif
+    @if ($errors->any())
+        <div class="alert alert-danger rounded-3 small mb-3">
+            @foreach ($errors->all() as $err)
+                <div>{{ $err }}</div>
+            @endforeach
+        </div>
+    @endif
+
+    {{-- LIST PENGAJAR + SEARCH + FILTER BULAN & BAHASA --}}
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-body p-4">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div>
+                    <h5 class="fw-bold fs-6 text-dark mb-0">
+                        List Pengajar
+                        <span class="badge rounded-pill ms-1 fw-semibold" style="background-color: #EEF0FA; color: #120D54;">{{ $selectedMonthLabel }}</span>
+                    </h5>
+                    <p class="text-muted small mb-0">Upload jadwal bulan depan (misal Januari saat masih Desember) atau cek riwayat bulan sebelumnya langsung dari filter bulan.</p>
+                </div>
+                <form method="GET" action="{{ route('schedules.index', [], false) }}" class="d-flex flex-wrap align-items-center gap-2">
+                    <div class="input-group input-group-sm" style="width: 210px;">
+                        <span class="input-group-text bg-white border-end-0 text-muted rounded-start-3">
+                            <i class="bi bi-search"></i>
+                        </span>
+                        <input type="text"
+                               id="teacherSearchInput"
+                               class="form-control border-start-0 rounded-end-3"
+                               placeholder="Cari nama / email...">
+                    </div>
+
+                    <select name="month" class="form-select form-select-sm rounded-3" onchange="this.form.submit()" style="min-width: 165px;">
+                        @foreach ($availableMonths as $mCode)
+                            <option value="{{ $mCode }}" {{ $selectedMonth === $mCode ? 'selected' : '' }}>
+                                {{ \Illuminate\Support\Carbon::createFromFormat('Y-m', $mCode)->locale('id')->isoFormat('MMMM YYYY') }}
+                            </option>
                         @endforeach
                     </select>
-                </div>
 
-                <div class="col-12 col-md-4">
-                    <label for="searchTeacherInput" class="form-label small fw-bold text-dark mb-1">
-                        <i class="bi bi-search me-1" style="color: #120D54;"></i> Cari Nama Pengajar
-                    </label>
-                    <input type="text" id="searchTeacherInput" class="form-control rounded-3 border" style="background-color: #F6F7F9;" placeholder="Ketik nama pengajar...">
-                </div>
+                    <select name="language" class="form-select form-select-sm rounded-3" onchange="this.form.submit()" style="min-width: 155px;">
+                        <option value="">Semua Bahasa</option>
+                        @foreach ($availableLanguages as $langCode)
+                            <option value="{{ $langCode }}" {{ $selectedLanguage === $langCode ? 'selected' : '' }}>
+                                {{ $languages[$langCode] ?? strtoupper($langCode) }}
+                            </option>
+                        @endforeach
+                    </select>
 
-                <div class="col-12 col-md-4 text-md-end">
-                    <span id="teacherListSummaryText" class="badge rounded-pill px-3 py-2 fw-semibold" style="background-color: #EEF0FA; color: #120D54; font-size: 0.78rem;">
-                        Menampilkan {{ count($teachers) }} Pengajar
-                    </span>
-                </div>
+                    @if ($selectedLanguage !== '' || $selectedMonth !== now()->timezone('Asia/Jakarta')->format('Y-m'))
+                        <a href="{{ route('schedules.index', [], false) }}" class="btn btn-sm btn-outline-secondary rounded-3 text-nowrap">
+                            Reset
+                        </a>
+                    @endif
+                </form>
             </div>
 
-            {{-- TABEL DAFTAR PENGAJAR --}}
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0 td-table">
-                    <thead class="small text-muted" style="background-color: #F6F7F9;">
+                <table class="table table-hover align-middle mb-0 small" id="teacherListTable">
+                    <thead class="table-light">
                         <tr>
-                            <th class="py-3 ps-3" style="width: 60px;">No</th>
-                            <th class="py-3">Nama Pengajar</th>
-                            <th class="py-3">Bahasa</th>
-                            <th class="py-3">Jadwal Aktif</th>
-                            <th class="py-3 text-end pe-3">Aksi</th>
+                            <th>Nama Pengajar</th>
+                            <th>Email</th>
+                            <th>Bahasa</th>
+                            <th class="text-center">Jumlah Jadwal</th>
+                            <th class="text-center">Total Sesi (1 Jam = 1 Sesi)</th>
+                            <th class="text-end">Aksi</th>
                         </tr>
                     </thead>
-                    <tbody id="teacherListTableBody">
-                        @forelse($teachers as $idx => $t)
-                            <tr class="td-teacher-row"
-                                data-teacher-id="{{ $t['id'] }}"
-                                data-teacher-name="{{ strtolower($t['name']) }}"
-                                data-language="{{ strtoupper($t['language']) }}">
-                                <td class="py-3 ps-3 text-muted fw-semibold">{{ $idx + 1 }}</td>
-                                <td class="py-3">
-                                    <div class="d-flex align-items-center gap-3">
-                                        <div class="td-icon-box" style="width: 38px; height: 38px;">
-                                            <i class="bi bi-person-badge"></i>
-                                        </div>
-                                        <div>
-                                            <div class="fw-bold text-dark">{{ $t['name'] }}</div>
-                                            <div class="text-muted" style="font-size: 0.75rem;">{{ $t['email'] }}</div>
-                                        </div>
-                                    </div>
+                    <tbody>
+                        @forelse ($teachers as $t)
+                            @php
+                                $st = $teacherStats[$t->id] ?? ['count' => 0, 'minutes' => 0];
+                                $sesiLabel = rtrim(rtrim(number_format(round($st['minutes'] / 60, 2), 2, '.', ''), '0'), '.') ?: '0';
+                                $tLang = $t->language ?? null;
+                            @endphp
+                            <tr class="teacher-row" data-search="{{ strtolower($t->name . ' ' . $t->email) }}">
+                                <td class="fw-semibold text-dark">
+                                    <i class="bi bi-person-circle me-2 text-secondary"></i>{{ $t->name }}
                                 </td>
-                                <td class="py-3">
-                                    @if(!empty($t['language']))
-                                        <span class="badge rounded-pill px-3 py-1 fw-semibold" style="background-color: #EEF0FA; color: #120D54;">
-                                            {{ ucfirst(strtolower($t['language'])) }}
+                                <td class="text-muted">{{ $t->email }}</td>
+                                <td>
+                                    @if ($tLang)
+                                        <span class="badge rounded-pill fw-semibold" style="background-color: #EEF0FA; color: #120D54;">
+                                            {{ $languages[$tLang] ?? strtoupper($tLang) }}
                                         </span>
                                     @else
-                                        <span class="badge rounded-pill bg-light text-secondary border px-3 py-1 fw-normal">
-                                            Belum diatur
-                                        </span>
+                                        <span class="text-muted">-</span>
                                     @endif
                                 </td>
-                                <td class="py-3">
-                                    @if($t['schedules_count'] > 0)
-                                        <span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle px-3 py-1 fw-semibold">
-                                            <i class="bi bi-calendar-check me-1"></i>{{ $t['schedules_count'] }} Sesi Aktif
-                                        </span>
-                                    @else
-                                        <span class="badge rounded-pill bg-light text-muted border px-3 py-1 fw-normal">
-                                            Belum ada jadwal
-                                        </span>
-                                    @endif
-                                </td>
-                                <td class="py-3 text-end pe-3">
-                                    <div class="d-inline-flex align-items-center gap-2">
-                                        @if($t['schedules_count'] > 0)
-                                            <button type="button"
-                                                class="btn btn-sm bg-white border rounded-3 px-3 py-2 fw-semibold text-dark btn-view-teacher-schedule"
-                                                data-teacher-id="{{ $t['id'] }}">
-                                                <i class="bi bi-eye me-1"></i> Lihat Jadwal
-                                            </button>
-                                        @endif
-
-                                        <button type="button"
-                                            class="btn btn-sm btn-navy rounded-3 px-3 py-2 fw-semibold btn-open-upload-modal"
-                                            data-teacher-id="{{ $t['id'] }}"
-                                            data-teacher-name="{{ $t['name'] }}"
-                                            data-teacher-language="{{ $t['language'] }}">
-                                            <i class="bi bi-calendar-plus me-1"></i> Isi Jadwal
-                                        </button>
-                                    </div>
+                                <td class="text-center fw-semibold">{{ $st['count'] }}</td>
+                                <td class="text-center fw-semibold">{{ $sesiLabel }} Sesi</td>
+                                <td class="text-end text-nowrap">
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary rounded-3 px-3 fw-semibold"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#teacherScheduleModal-{{ $t->id }}">
+                                        <i class="bi bi-calendar2-week me-1"></i> Kelola Jadwal
+                                    </button>
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="text-center py-5 text-muted small">
-                                    Belum ada akun dengan role Pengajar di sistem.
+                                <td colspan="6" class="text-center text-muted py-4">
+                                    Tidak ada pengajar untuk filter yang dipilih.
                                 </td>
                             </tr>
                         @endforelse
@@ -181,156 +224,545 @@
                 </table>
             </div>
         </div>
+    </div>
 
+    {{-- CARD KALENDER AKADEMIK / HARI LIBUR NASIONAL (PESERTA) --}}
+    <div class="card border-0 shadow-sm rounded-4 mt-4">
+        <div class="card-body p-4">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div>
+                    <h5 class="fw-bold fs-6 text-dark mb-1">
+                        <i class="bi bi-calendar-x text-danger me-1"></i> Kalender Akademik &amp; Hari Libur Nasional (Peserta)
+                    </h5>
+                    <p class="text-muted small mb-0">
+                        @if ($canManageHolidays)
+                            Upload kalender akademik (PDF/Excel) khusus <strong>peserta</strong>. Jadwal kelas yang berada di tanggal libur nasional otomatis dihapus / dikosongkan.
+                        @else
+                            Daftar hari libur nasional peserta yang aktif. Upload dan perubahan kalender akademik hanya dapat dilakukan oleh <strong>WRM</strong>.
+                        @endif
+                    </p>
+                </div>
+                @if ($canManageHolidays)
+                    <div class="d-flex flex-wrap gap-2">
+                        <form action="{{ route('schedules.holidays.import', [], false) }}" method="POST" class="d-inline">
+                            @csrf
+                            <input type="hidden" name="preset_year" value="2026">
+                            <button type="submit" class="btn btn-sm btn-outline-danger rounded-3 fw-semibold" onclick="return confirm('Terapkan hari libur peserta 2026 dan hapus jadwal di tanggal libur tersebut?')">
+                                <i class="bi bi-calendar-check me-1"></i> Preset Libur 2026
+                            </button>
+                        </form>
+                        <form action="{{ route('schedules.holidays.import', [], false) }}" method="POST" class="d-inline">
+                            @csrf
+                            <input type="hidden" name="preset_year" value="2027">
+                            <button type="submit" class="btn btn-sm btn-outline-primary rounded-3 fw-semibold" onclick="return confirm('Terapkan hari libur peserta 2027 dan hapus jadwal di tanggal libur tersebut?')">
+                                <i class="bi bi-calendar-check me-1"></i> Preset Libur 2027
+                            </button>
+                        </form>
+                    </div>
+                @endif
+            </div>
+
+            @if ($canManageHolidays)
+                <form action="{{ route('schedules.holidays.import', [], false) }}" method="POST" enctype="multipart/form-data" class="row g-2 align-items-end mb-3">
+                    @csrf
+                    <div class="col-12 col-md-8">
+                        <label class="form-label small fw-semibold text-muted mb-1">File Kalender Akademik (.pdf, .xlsx, .xls, .csv)</label>
+                        <input type="file" name="holiday_file" accept=".pdf,.xlsx,.xls,.csv" class="form-control form-control-sm rounded-3" required>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <button type="submit" class="btn btn-sm btn-danger w-100 rounded-3 fw-semibold text-white">
+                            <i class="bi bi-upload me-1"></i> Upload &amp; Terapkan Libur
+                        </button>
+                    </div>
+                </form>
+            @endif
+
+            <div class="table-responsive rounded-3 border" style="max-height: 260px; overflow-y: auto;">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light" style="position: sticky; top: 0; z-index: 2;">
+                        <tr>
+                            <th>Tanggal</th>
+                            <th>Hari</th>
+                            <th>Keterangan Hari Libur</th>
+                            @if ($canManageHolidays)
+                                <th class="text-end">Aksi</th>
+                            @endif
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse (($holidays ?? collect()) as $h)
+                            @php
+                                $hCarbon = \Illuminate\Support\Carbon::parse($h->holiday_date)->locale('id');
+                            @endphp
+                            <tr>
+                                <td class="fw-semibold text-danger text-nowrap">{{ $hCarbon->isoFormat('DD MMM YYYY') }}</td>
+                                <td class="text-muted text-nowrap">{{ $hCarbon->isoFormat('dddd') }}</td>
+                                <td>{{ $h->title }}</td>
+                                @if ($canManageHolidays)
+                                    <td class="text-end">
+                                        <form action="{{ route('schedules.holidays.destroy', $h->id, false) }}" method="POST" class="d-inline" onsubmit="return confirm('Hapus tanggal libur ini?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-outline-danger rounded-3 py-0 px-2" title="Hapus">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+                                    </td>
+                                @endif
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="{{ $canManageHolidays ? 4 : 3 }}" class="text-center text-muted py-3">
+                                    Belum ada hari libur nasional yang diupload.
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
     </div>
 </div>
 
-{{-- MODAL 1: ISI JADWAL (UPLOAD EXCEL / PDF KHUSUS PENGAJAR TERPILIH) --}}
-<div class="modal fade" id="uploadTeacherScheduleModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 rounded-4 shadow">
-            <div class="modal-header border-bottom px-4 py-3">
-                <div class="d-flex align-items-center gap-2">
-                    <div class="td-icon-box">
-                        <i class="bi bi-cloud-arrow-up"></i>
-                    </div>
+{{-- MODAL KELOLA JADWAL PER PENGAJAR --}}
+@foreach ($teachers as $t)
+    @php
+        $tSchedulesAll = $schedulesByTeacherAll->get((int) $t->id, collect());
+        $tTotalCount = $tSchedulesAll->count();
+
+        $availableYears = $tSchedulesAll
+            ->pluck('schedule_date')
+            ->filter()
+            ->map(fn ($d) => substr((string) $d, 0, 4))
+            ->push($defaultYearFilter)
+            ->push((string) now()->timezone('Asia/Jakarta')->year)
+            ->push((string) (now()->timezone('Asia/Jakarta')->year + 1))
+            ->unique()
+            ->sort()
+            ->values();
+    @endphp
+    <div class="modal fade schedule-modal" id="teacherScheduleModal-{{ $t->id }}" data-teacher-id="{{ $t->id }}" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered">
+            <div class="modal-content shadow-lg bg-white">
+                {{-- Header Modal --}}
+                <div class="modal-header border-bottom px-4 py-3 align-items-start">
                     <div>
-                        <h5 class="modal-title fw-bold text-dark fs-6 mb-0">
-                            Isi Jadwal Mengajar — <span id="modalTargetTeacherName" style="color: #120D54;">-</span>
-                        </h5>
-                        <small class="text-muted">Upload file Excel (.xlsx/.xls/.csv) atau PDF jadwal khusus untuk pengajar ini.</small>
-                    </div>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
-            </div>
-
-            <div class="modal-body p-4">
-                <input type="hidden" id="modalTargetTeacherId">
-
-                <div class="row g-3 align-items-center mb-3 p-3 rounded-4 border" style="background-color: #F6F7F9;">
-                    <div class="col-12 col-md-6">
-                        <label for="modalLanguageSelect" class="form-label small fw-bold text-dark mb-1">
-                            Bahasa yang Diajarkan
-                        </label>
-                        <select id="modalLanguageSelect" class="form-select rounded-3 bg-white border fw-medium text-dark">
-                            <option value="">-- Deteksi Otomatis dari File --</option>
-                            @foreach($languageOptions as $langItem)
-                                <option value="{{ $langItem }}">{{ ucfirst(strtolower($langItem)) }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-12 col-md-6 d-flex justify-content-md-end pt-md-3">
-                        <div class="form-check form-switch">
-                            <input class="form-check-input" type="checkbox" id="replaceExistingCheck" checked>
-                            <label class="form-check-label small fw-semibold text-dark" for="replaceExistingCheck">
-                                Timpa jadwal lama pengajar ini
-                            </label>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <h5 class="modal-title fw-bold text-dark mb-0" style="font-size: 1.15rem;">
+                                Jadwal Mengajar &mdash; {{ $t->name }}
+                            </h5>
+                            <span class="badge rounded-pill fw-medium" style="background-color: #EEF2F6; color: #475569; font-size: 0.78rem;">
+                                {{ $selectedMonthLabel }}
+                            </span>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="badge rounded-pill fw-semibold px-2 py-1" style="background-color: #DCFCE7; color: #166534; font-size: 0.72rem;">Reguler</span>
+                            <span class="badge rounded-pill fw-semibold px-2 py-1" style="background-color: #FCE7F3; color: #9D174D; font-size: 0.72rem;">PR (Premiere)</span>
+                            <span class="badge rounded-pill fw-semibold px-2 py-1" style="background-color: #DBEAFE; color: #1E40AF; font-size: 0.72rem;">KOL</span>
                         </div>
                     </div>
-                </div>
-
-                {{-- DROPZONE UPLOAD --}}
-                <div id="scheduleDropzone" class="rounded-4 border border-2 border-dashed p-4 text-center" style="background-color: #F6F7F9; cursor: pointer;">
-                    <input type="file" id="scheduleExcelInput" accept=".xlsx,.xls,.csv,.pdf,application/pdf" class="d-none">
-                    <div class="td-icon-box mx-auto mb-2" style="width: 48px; height: 48px;">
-                        <i class="bi bi-file-earmark-spreadsheet fs-4"></i>
+                    <div class="d-flex align-items-center gap-2">
+                        @if ($tTotalCount > 0 && \Illuminate\Support\Facades\Route::has('schedules.clear-teacher'))
+                            <form action="{{ route('schedules.clear-teacher', $t->id, false) }}" method="POST" onsubmit="return confirm('Hapus semua jadwal milik {{ $t->name }} pada bulan {{ $selectedMonthLabel }}?')">
+                                @csrf
+                                @method('DELETE')
+                                <input type="hidden" name="month" value="{{ $selectedMonth }}">
+                                <button type="submit" class="btn btn-sm bg-white border rounded-3 text-danger fw-medium px-3 py-1" style="border-color: #f1c4c4 !important;">
+                                    <i class="bi bi-trash3 me-1"></i> Hapus Bulan Ini
+                                </button>
+                            </form>
+                        @endif
+                        <button type="button" class="btn-close ms-1" data-bs-dismiss="modal" aria-label="Tutup"></button>
                     </div>
-                    <div class="fw-bold text-dark small mb-1">Klik untuk memilih file Excel atau PDF jadwal, atau seret ke sini</div>
-                    <div class="text-muted" style="font-size: 0.76rem;">Mendukung .XLSX, .XLS, .CSV, dan .PDF — otomatis membaca hari, jam, dan kelas mengajar.</div>
                 </div>
 
-                {{-- PREVIEW TABEL HASIL PARSING --}}
-                <div id="schedulePreviewCard" class="mt-4 d-none">
-                    <div class="d-flex align-items-center justify-content-between mb-2">
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="fw-bold small text-dark">Preview Jadwal Terbaca</span>
-                            <span id="schedulePreviewCount" class="badge rounded-pill fw-semibold" style="background-color: #EEF0FA; color: #120D54;">0 Sesi</span>
+                <div class="modal-body px-4 py-3">
+                    {{-- Box Upload Jadwal Baru --}}
+                    <div class="rounded-4 border p-3 mb-3 flex-shrink-0" style="background-color: #F8FAFC; border-color: #E2E8F0 !important;">
+                        <div class="fw-bold text-dark small mb-2">Upload Jadwal Baru</div>
+                        <form action="{{ route('schedules.import', [], false) }}" method="POST" enctype="multipart/form-data" class="row g-3 align-items-end">
+                            @csrf
+                            <input type="hidden" name="teacher_id" value="{{ $t->id }}">
+                            <input type="hidden" name="redirect_language" value="{{ $selectedLanguage }}">
+
+                            <div class="col-12 col-md-4">
+                                <label class="form-label text-muted mb-1" style="font-size: 0.78rem; font-weight: 500;">Untuk Bulan &amp; Tahun</label>
+                                <input type="hidden" name="target_month" class="target-month-hidden" data-teacher-id="{{ $t->id }}" value="{{ $selectedMonth }}">
+                                <div class="d-flex gap-2">
+                                    <select class="form-select form-select-sm rounded-3 py-2 target-month-part" data-teacher-id="{{ $t->id }}" required>
+                                        @foreach ($monthNamesId as $mNum => $mLabel)
+                                            <option value="{{ $mNum }}" {{ $defaultMonthFilter === $mNum ? 'selected' : '' }}>
+                                                {{ $mLabel }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                    <select class="form-select form-select-sm rounded-3 py-2 target-year-part" data-teacher-id="{{ $t->id }}" style="max-width: 95px;" required>
+                                        @foreach (range((int) now()->year - 1, (int) now()->year + 4) as $yrOpt)
+                                            <option value="{{ $yrOpt }}" {{ (int) $defaultYearFilter === $yrOpt ? 'selected' : '' }}>
+                                                {{ $yrOpt }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="col-12 col-md-5">
+                                <label class="form-label text-muted mb-1" style="font-size: 0.78rem; font-weight: 500;">File Jadwal (.xlsx, .xls, .csv, .pdf)</label>
+                                <div class="upload-dropzone-box d-flex align-items-center gap-3">
+                                    <i class="bi bi-upload text-secondary fs-5"></i>
+                                    <div class="flex-grow-1 overflow-hidden">
+                                        <div class="small text-secondary fw-medium mb-1">Pilih file atau seret ke sini</div>
+                                        <input type="file" name="schedule_file" accept=".xlsx,.xls,.csv,.pdf" class="form-control form-control-sm" style="font-size: 0.78rem;" required>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-12 col-md-3">
+                                <button type="submit" class="btn w-100 rounded-3 fw-semibold text-white py-2 shadow-sm" style="background-color: #2563EB; font-size: 0.87rem;">
+                                    <i class="bi bi-upload me-1"></i> Upload &amp; Import
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    {{-- Toolbar Daftar Jadwal Mengajar (Search + Bulan + Tahun + Kategori) --}}
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 flex-shrink-0">
+                        <div class="fw-bold text-dark" style="font-size: 0.95rem;">Daftar Jadwal Mengajar</div>
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <div class="input-group input-group-sm" style="width: 200px;">
+                                <span class="input-group-text bg-white border-end-0 text-muted rounded-start-3">
+                                    <i class="bi bi-search"></i>
+                                </span>
+                                <input type="text"
+                                       class="form-control border-start-0 rounded-end-3 schedule-search-input"
+                                       data-teacher-id="{{ $t->id }}"
+                                       placeholder="Cari kelas atau topik...">
+                            </div>
+
+                            <select class="form-select form-select-sm rounded-3 schedule-month-select"
+                                    data-teacher-id="{{ $t->id }}"
+                                    style="width: 130px;">
+                                <option value="">Semua Bulan</option>
+                                @foreach ($monthNamesId as $mNum => $mLabel)
+                                    <option value="{{ $mNum }}" {{ $defaultMonthFilter === $mNum ? 'selected' : '' }}>
+                                        {{ $mLabel }}
+                                    </option>
+                                @endforeach
+                            </select>
+
+                            <select class="form-select form-select-sm rounded-3 schedule-year-select"
+                                    data-teacher-id="{{ $t->id }}"
+                                    style="width: 105px;">
+                                <option value="">Semua Tahun</option>
+                                @foreach ($availableYears as $yr)
+                                    <option value="{{ $yr }}" {{ $defaultYearFilter === $yr ? 'selected' : '' }}>
+                                        {{ $yr }}
+                                    </option>
+                                @endforeach
+                            </select>
+
+                            <select class="form-select form-select-sm rounded-3 schedule-filter-select"
+                                    data-teacher-id="{{ $t->id }}"
+                                    style="width: 120px;">
+                                <option value="">Semua Kelas</option>
+                                <option value="Reguler">Reguler</option>
+                                <option value="PR">PR</option>
+                                <option value="KOL">KOL</option>
+                            </select>
+
+                            <span class="text-muted small ms-1 schedule-total-label" data-teacher-id="{{ $t->id }}">
+                                Total: {{ $tTotalCount }} Jadwal
+                            </span>
                         </div>
-                        <button type="button" id="btnResetSelectedFile" class="btn btn-sm bg-white border rounded-3 px-2 py-1 small text-muted">
-                            <i class="bi bi-arrow-counterclockwise me-1"></i> Ganti File
-                        </button>
                     </div>
-                    <div class="table-responsive border rounded-3" style="max-height: 300px;">
-                        <table class="table table-sm table-hover align-middle mb-0 td-table">
-                            <thead style="background-color: #F6F7F9; position: sticky; top: 0;">
+
+                    {{-- Tabel Bersih (Scroll khusus di sini, header tetap sticky) --}}
+                    <div class="schedule-table-scroll rounded-3 border" style="border-color: #E2E8F0 !important;">
+                        <table class="table schedule-clean-table align-middle mb-0 small" id="scheduleTable-{{ $t->id }}">
+                            <thead>
                                 <tr>
-                                    <th class="py-2 ps-3">Pengajar</th>
-                                    <th class="py-2">Bahasa</th>
-                                    <th class="py-2">Hari</th>
-                                    <th class="py-2">Jam</th>
-                                    <th class="py-2">Kelas / Peserta</th>
-                                    <th class="py-2">Masa Aktif</th>
+                                    <th>Tanggal / Hari</th>
+                                    <th>Jam</th>
+                                    <th>Kelas / Sesi</th>
+                                    <th>Topik</th>
+                                    <th>Buku / Materi</th>
+                                    <th class="text-center">Murid</th>
+                                    <th class="text-end">Aksi</th>
                                 </tr>
                             </thead>
-                            <tbody id="schedulePreviewBody"></tbody>
+                            <tbody>
+                                @forelse ($tSchedulesAll as $s)
+                                    @php
+                                        $sStart = substr((string) ($s->start_time ?? '09:00'), 0, 5);
+                                        $sEnd = substr((string) ($s->end_time ?? '10:00'), 0, 5);
+                                        $sDate = ! empty($s->schedule_date) ? \Illuminate\Support\Carbon::parse($s->schedule_date)->format('Y-m-d') : '';
+                                        $rowMonth = $sDate !== '' ? substr($sDate, 5, 2) : '';
+                                        $rowYear = $sDate !== '' ? substr($sDate, 0, 4) : '';
+
+                                        $dateTop = $sDate !== ''
+                                            ? \Illuminate\Support\Carbon::parse($sDate)->locale('id')->isoFormat('DD MMM YYYY')
+                                            : '-';
+                                        $daySub = $sDate !== ''
+                                            ? \Illuminate\Support\Carbon::parse($sDate)->locale('id')->isoFormat('dddd')
+                                            : ($s->day_of_week !== null ? ($days[(int) $s->day_of_week] ?? '-') : '-');
+
+                                        $classUpper = strtoupper((string) ($s->class_name ?? '') . ' ' . (string) ($s->topic ?? ''));
+                                        if (preg_match('/\bKOL\b/', $classUpper)) {
+                                            $catLabel = 'KOL';
+                                            $badgeBg = '#DBEAFE';
+                                            $badgeText = '#1E40AF';
+                                        } elseif (preg_match('/\bPR\b|PREMIERE/', $classUpper)) {
+                                            $catLabel = 'PR';
+                                            $badgeBg = '#FCE7F3';
+                                            $badgeText = '#9D174D';
+                                        } else {
+                                            $catLabel = 'Reguler';
+                                            $badgeBg = '#DCFCE7';
+                                            $badgeText = '#166534';
+                                        }
+                                        $searchHaystack = strtolower(($s->class_name ?? '') . ' ' . ($s->topic ?? '') . ' ' . ($s->book_title ?? '') . ' ' . $catLabel);
+                                    @endphp
+                                    <tr class="schedule-row"
+                                        data-category="{{ $catLabel }}"
+                                        data-month="{{ $rowMonth }}"
+                                        data-year="{{ $rowYear }}"
+                                        data-search="{{ $searchHaystack }}">
+                                        <td class="text-nowrap">
+                                            <div class="fw-semibold text-dark">{{ $dateTop }}</div>
+                                            <div class="text-muted" style="font-size: 0.72rem;">{{ $daySub }}</div>
+                                        </td>
+                                        <td class="text-nowrap text-dark">{{ $sStart }} - {{ $sEnd }}</td>
+                                        <td>
+                                            <span class="fw-semibold text-dark">{{ $s->class_name ?? '-' }}</span>
+                                            <span class="badge rounded-pill ms-1 fw-semibold" style="background-color: {{ $badgeBg }}; color: {{ $badgeText }}; font-size: 0.68rem;">
+                                                {{ $catLabel }}
+                                            </span>
+                                        </td>
+                                        <td class="text-secondary">{{ $s->topic ?? '-' }}</td>
+                                        <td class="text-secondary">{{ $s->book_title ?? '-' }}</td>
+                                        <td class="text-center text-nowrap">
+                                            <span class="badge rounded-pill fw-medium px-2 py-1" style="background-color: #F1F5F9; color: #334155; font-size: 0.72rem;">
+                                                {{ $s->student_count ?? 1 }} Murid
+                                            </span>
+                                        </td>
+                                        <td class="text-end text-nowrap">
+                                            <button type="button"
+                                                    class="btn-icon-clean text-primary me-1 btn-edit-schedule"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#editScheduleModal"
+                                                    data-action="{{ route('schedules.update', $s->id, false) }}"
+                                                    data-date="{{ $sDate }}"
+                                                    data-dow="{{ $s->day_of_week ?? '' }}"
+                                                    data-start="{{ $sStart }}"
+                                                    data-end="{{ $sEnd }}"
+                                                    data-class="{{ $s->class_name ?? '' }}"
+                                                    data-topic="{{ $s->topic ?? '' }}"
+                                                    data-book="{{ $s->book_title ?? '' }}"
+                                                    data-count="{{ $s->student_count ?? 1 }}"
+                                                    title="Edit Jadwal">
+                                                <i class="bi bi-pencil"></i>
+                                            </button>
+                                            <form action="{{ route('schedules.destroy', $s->id, false) }}" method="POST" class="d-inline" onsubmit="return confirm('Hapus jadwal ini?')">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn-icon-clean text-danger" title="Hapus">
+                                                    <i class="bi bi-trash3"></i>
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="7" class="text-center text-muted py-4">
+                                            Belum ada jadwal untuk {{ $t->name }}. Silakan upload di atas.
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
                         </table>
                     </div>
                 </div>
-            </div>
 
-            <div class="modal-footer border-top px-4 py-3">
-                <button type="button" class="btn bg-white border rounded-3 px-3 py-2 small fw-semibold text-dark" data-bs-dismiss="modal">
-                    Batal
-                </button>
-                <button type="button" id="btnSaveImportedSchedule" data-import-url="{{ route('schedules.import') }}" class="btn btn-navy rounded-3 px-4 py-2 small" disabled>
-                    <i class="bi bi-check2-circle me-1"></i> Simpan ke Kalender Pengajar
-                </button>
+                {{-- Footer Modal --}}
+                <div class="modal-footer border-top px-4 py-3 d-flex justify-content-between align-items-center">
+                    <span class="text-muted small schedule-footer-label" data-teacher-id="{{ $t->id }}">
+                        Menampilkan {{ $tTotalCount }} jadwal
+                    </span>
+                    <button type="button" class="btn btn-light border rounded-3 btn-sm px-4 fw-medium" data-bs-dismiss="modal">Tutup</button>
+                </div>
             </div>
         </div>
     </div>
-</div>
+@endforeach
 
-{{-- MODAL 2: LIHAT & KELOLA JADWAL AKTIF MILIK PENGAJAR --}}
-<div class="modal fade" id="viewTeacherScheduleModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 rounded-4 shadow">
-            <div class="modal-header border-bottom px-4 py-3">
-                <div>
-                    <h5 class="modal-title fw-bold text-dark fs-6 mb-0">
-                        Jadwal Aktif — <span id="viewModalTeacherName" style="color: #120D54;">-</span>
-                    </h5>
-                    <small class="text-muted">Daftar sesi mengajar mingguan yang tersinkron di kalender pengajar.</small>
+{{-- Modal Edit Satu Baris Jadwal --}}
+<div class="modal fade" id="editScheduleModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <form id="editScheduleForm" method="POST" action="#">
+                @csrf
+                @method('PUT')
+                <div class="modal-header border-bottom-0 pb-1">
+                    <h5 class="modal-title fw-bold fs-6 text-dark">Edit Jadwal Mengajar</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                 </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
-            </div>
-            <div class="modal-body p-4">
-                <div class="table-responsive border rounded-3">
-                    <table class="table table-sm table-hover align-middle mb-0 td-table">
-                        <thead style="background-color: #F6F7F9;">
-                            <tr>
-                                <th class="py-2 ps-3">Hari</th>
-                                <th class="py-2">Jam</th>
-                                <th class="py-2">Bahasa</th>
-                                <th class="py-2">Kelas / Peserta</th>
-                                <th class="py-2">Masa Aktif</th>
-                                <th class="py-2 text-end pe-3">Hapus</th>
-                            </tr>
-                        </thead>
-                        <tbody id="viewModalScheduleBody"></tbody>
-                    </table>
+                <div class="modal-body d-flex flex-column gap-3">
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Tanggal (Opsional)</label>
+                            <input type="date" name="schedule_date" id="editScheduleDate" class="form-control rounded-3">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Hari (Opsional)</label>
+                            <select name="day_of_week" id="editScheduleDow" class="form-select rounded-3">
+                                <option value="">-- Pilih Hari --</option>
+                                @foreach ($days as $idx => $dName)
+                                    <option value="{{ $idx }}">{{ $dName }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Jam Mulai <span class="text-danger">*</span></label>
+                            <input type="time" name="start_time" id="editScheduleStart" class="form-control rounded-3" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Jam Selesai <span class="text-danger">*</span></label>
+                            <input type="time" name="end_time" id="editScheduleEnd" class="form-control rounded-3" required>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label small fw-semibold">Nama Kelas / Sesi <span class="text-danger">*</span></label>
+                        <input type="text" name="class_name" id="editScheduleClass" class="form-control rounded-3" required>
+                    </div>
+                    <div>
+                        <label class="form-label small fw-semibold">Topik</label>
+                        <input type="text" name="topic" id="editScheduleTopic" class="form-control rounded-3">
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-8">
+                            <label class="form-label small fw-semibold">Buku / Materi</label>
+                            <input type="text" name="book_title" id="editScheduleBook" class="form-control rounded-3">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">Murid</label>
+                            <input type="number" name="student_count" id="editScheduleCount" class="form-control rounded-3" min="1" max="200">
+                        </div>
+                    </div>
                 </div>
-            </div>
-            <div class="modal-footer border-top px-4 py-3 justify-content-between">
-                <form id="clearSingleTeacherForm" method="POST" onsubmit="return confirm('Kosongkan semua jadwal milik pengajar ini?')">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-3 px-3 py-2 fw-semibold">
-                        <i class="bi bi-trash me-1"></i> Hapus Semua Jadwal Pengajar Ini
-                    </button>
-                </form>
-                <button type="button" class="btn bg-white border rounded-3 px-3 py-2 small fw-semibold text-dark" data-bs-dismiss="modal">
-                    Tutup
-                </button>
-            </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-light border rounded-3 btn-sm px-3" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary rounded-3 btn-sm px-3 fw-semibold text-white">Simpan Perubahan</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
-
-<script>
-    window.SCHEDULE_TEACHERS = {{ \Illuminate\Support\Js::from($teachers) }};
-    window.SCHEDULE_DESTROY_URL_TPL = {{ \Illuminate\Support\Js::from(route('schedules.destroy', ['id' => '__ID__'])) }};
-    window.SCHEDULE_CLEAR_TEACHER_URL_TPL = {{ \Illuminate\Support\Js::from(url('/schedules/teacher/__TEACHER_ID__')) }};
-</script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-@vite('resources/js/schedule-importer.js')
 @endsection
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // Live Search List Pengajar
+    const teacherSearchInput = document.getElementById('teacherSearchInput');
+    if (teacherSearchInput) {
+        teacherSearchInput.addEventListener('input', () => {
+            const q = teacherSearchInput.value.trim().toLowerCase();
+            document.querySelectorAll('#teacherListTable tbody tr.teacher-row').forEach((row) => {
+                const text = row.dataset.search || '';
+                row.style.display = (!q || text.includes(q)) ? '' : 'none';
+            });
+        });
+    }
+
+    // Sync dropdown Bulan + Tahun upload ke hidden input target_month (YYYY-MM)
+    function syncUploadTargetMonth(teacherId) {
+        const mEl = document.querySelector(`.target-month-part[data-teacher-id="${teacherId}"]`);
+        const yEl = document.querySelector(`.target-year-part[data-teacher-id="${teacherId}"]`);
+        const hiddenEl = document.querySelector(`.target-month-hidden[data-teacher-id="${teacherId}"]`);
+        if (mEl && yEl && hiddenEl) {
+            hiddenEl.value = `${yEl.value}-${mEl.value}`;
+        }
+    }
+
+    document.querySelectorAll('.target-month-part, .target-year-part').forEach((el) => {
+        el.addEventListener('change', () => syncUploadTargetMonth(el.dataset.teacherId));
+    });
+
+    // Handler modal edit satu baris jadwal
+    const form = document.getElementById('editScheduleForm');
+    document.querySelectorAll('.btn-edit-schedule').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            form.action = btn.dataset.action || '#';
+            document.getElementById('editScheduleDate').value = btn.dataset.date || '';
+            document.getElementById('editScheduleDow').value = btn.dataset.dow ?? '';
+            document.getElementById('editScheduleStart').value = btn.dataset.start || '09:00';
+            document.getElementById('editScheduleEnd').value = btn.dataset.end || '10:00';
+            document.getElementById('editScheduleClass').value = btn.dataset.class || '';
+            document.getElementById('editScheduleTopic').value = btn.dataset.topic || '';
+            document.getElementById('editScheduleBook').value = btn.dataset.book || '';
+            document.getElementById('editScheduleCount').value = btn.dataset.count || '1';
+        });
+    });
+
+    // Live Search + Filter Bulan, Tahun, dan Kategori (STRICT untuk data yang punya tanggal)
+    function applyTableFilter(teacherId) {
+        const searchInput = document.querySelector(`.schedule-search-input[data-teacher-id="${teacherId}"]`);
+        const monthSelect = document.querySelector(`.schedule-month-select[data-teacher-id="${teacherId}"]`);
+        const yearSelect = document.querySelector(`.schedule-year-select[data-teacher-id="${teacherId}"]`);
+        const filterSelect = document.querySelector(`.schedule-filter-select[data-teacher-id="${teacherId}"]`);
+        const table = document.getElementById(`scheduleTable-${teacherId}`);
+        const totalLabel = document.querySelector(`.schedule-total-label[data-teacher-id="${teacherId}"]`);
+        const footerLabel = document.querySelector(`.schedule-footer-label[data-teacher-id="${teacherId}"]`);
+        if (!table) return;
+
+        const q = (searchInput?.value || '').trim().toLowerCase();
+        const m = monthSelect?.value || '';
+        const y = yearSelect?.value || '';
+        const cat = filterSelect?.value || '';
+        let visibleCount = 0;
+
+        table.querySelectorAll('tbody tr.schedule-row').forEach((row) => {
+            const rowCat = row.dataset.category || '';
+            const rowMonth = row.dataset.month || '';
+            const rowYear = row.dataset.year || '';
+            const rowText = row.dataset.search || '';
+
+            const matchCat = !cat || rowCat === cat;
+            const matchMonth = !m || rowMonth === m;
+            const matchYear = !y || rowYear === y;
+            const matchText = !q || rowText.includes(q);
+            const show = matchCat && matchMonth && matchYear && matchText;
+
+            row.style.display = show ? '' : 'none';
+            if (show) visibleCount++;
+        });
+
+        if (totalLabel) totalLabel.textContent = `Total: ${visibleCount} Jadwal`;
+        if (footerLabel) footerLabel.textContent = `Menampilkan ${visibleCount} jadwal`;
+    }
+
+    document.querySelectorAll('.schedule-modal').forEach((modal) => {
+        const tid = modal.dataset.teacherId;
+        if (tid) {
+            syncUploadTargetMonth(tid);
+            applyTableFilter(tid);
+        }
+    });
+
+    document.querySelectorAll('.schedule-search-input').forEach((el) => {
+        el.addEventListener('input', () => applyTableFilter(el.dataset.teacherId));
+    });
+    document.querySelectorAll('.schedule-month-select').forEach((el) => {
+        el.addEventListener('change', () => applyTableFilter(el.dataset.teacherId));
+    });
+    document.querySelectorAll('.schedule-year-select').forEach((el) => {
+        el.addEventListener('change', () => applyTableFilter(el.dataset.teacherId));
+    });
+    document.querySelectorAll('.schedule-filter-select').forEach((el) => {
+        el.addEventListener('change', () => applyTableFilter(el.dataset.teacherId));
+    });
+});
+</script>
+@endpush
