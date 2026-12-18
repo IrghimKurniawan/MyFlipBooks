@@ -5,17 +5,12 @@
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/cpp-dashboard.css') }}">
 @endpush
-<style>
-    .memek{
-        font-size: 100%;
-    }
-</style>
+
 @section('content')
     <div class="cpp-dashboard">
         <div class="cpp-welcome">
             <h1>Selamat datang, {{ auth()->user()->name }}</h1>
             <p>Ringkasan stok buku dan grup pembelajaran.</p>
-            <h1 class="memek">HEHEHE</h1>
         </div>
 
         <div class="cpp-dashboard-grid">
