@@ -33,13 +33,13 @@ class DashboardController extends Controller
         foreach ($languages as $lang) {
             $langName = $lang['name'];
 
-            // 1. Hitung Pengajar & Murid
+            // 1. Hitung Pengajar & murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed
             if ($hasUserLanguage) {
                 $teachers = User::where('role', 'pengajar')->where('language', $langName)->count();
                 $activeTeachers = User::where('role', 'pengajar')->where('language', $langName)->where('is_active', true)->count();
 
-                $students = User::where('role', 'murid')->where('language', $langName)->count();
-                $activeStudents = User::where('role', 'murid')->where('language', $langName)->where('is_active', true)->count();
+                $students = User::where('role', 'murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed')->where('language', $langName)->count();
+                $activeStudents = User::where('role', 'murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed')->where('language', $langName)->where('is_active', true)->count();
             } else {
                 // Jika tabel users belum memiliki kolom language, hitung total keseluruhan di baris pertama agar tidak error
                 $teachers = 0;
@@ -84,8 +84,8 @@ class DashboardController extends Controller
         $overallStats = [
             'totalTeachers'  => User::where('role', 'pengajar')->count(),
             'activeTeachers' => User::where('role', 'pengajar')->where('is_active', true)->count(),
-            'totalStudents'  => User::where('role', 'murid')->count(),
-            'activeStudents' => User::where('role', 'murid')->where('is_active', true)->count(),
+            'totalStudents'  => User::where('role', 'murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed')->count(),
+            'activeStudents' => User::where('role', 'murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed')->where('is_active', true)->count(),
             'totalQuizzes'   => Quiz::count(),
             'totalGames'     => $hasMiniGames ? DB::table('mini_games')->count() : 0,
             'hasUserLang'    => $hasUserLanguage,

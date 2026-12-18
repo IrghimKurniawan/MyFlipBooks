@@ -918,4 +918,6 @@
             });
         });
     </script>
+
+@include('partials.peserta-baru-completeness-table', ['targetRole' => 'aa'])
 @endsection

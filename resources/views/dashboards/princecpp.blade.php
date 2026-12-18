@@ -18,4 +18,6 @@
         </div>
     </div>
 
+
+@include('partials.peserta-baru-completeness-table', ['targetRole' => 'cpp'])
 @endsection

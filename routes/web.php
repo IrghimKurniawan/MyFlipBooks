@@ -286,6 +286,10 @@ Route::prefix('princecpp')
             'murid' => redirect()->route('murid.dashboard'),
             'princecpp' => redirect()->route('princecpp.dashboard'),
 
+                        'manager_marketing',
+            'marketing_so',
+            'marketing_sc',
+            'marketing_sosmed' => redirect()->route('marketing.dashboard'),
             default => abort(403, 'Role tidak dikenali.'),
 
         };
@@ -1116,4 +1120,33 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/murid/surveys/create', [\App\Http\Controllers\TeacherSurveyController::class, 'create'])->name('murid.surveys.create');
     Route::post('/murid/surveys', [\App\Http\Controllers\TeacherSurveyController::class, 'store'])->name('murid.surveys.store');
     Route::get('/surveys', [\App\Http\Controllers\TeacherSurveyController::class, 'index'])->name('surveys.index');
+});
+
+Route::middleware(['auth'])->prefix('marketing')->name('marketing.')->group(function () {
+    Route::post('/database/{category}/records/{recordId}/assign', [\App\Http\Controllers\Marketing\DatabaseInputController::class, 'assignRecord'])->whereIn('category', ['leads', 'closing', 'after_sales', 'visitors', 'corporate_trial'])->name('database.assign');
+    Route::get('/dashboard', [\App\Http\Controllers\Marketing\DashboardController::class, 'index'])->name('dashboard');
+    Route::post('/records', [\App\Http\Controllers\Marketing\DashboardController::class, 'store'])->name('records.store');
+});
+Route::middleware(['auth'])->prefix('marketing')->name('marketing.')->group(function () {
+    Route::post('/database/{category}/records/{recordId}/assign', [\App\Http\Controllers\Marketing\DatabaseInputController::class, 'assignRecord'])->whereIn('category', ['leads', 'closing', 'after_sales', 'visitors', 'corporate_trial'])->name('database.assign');
+    Route::get('/peserta-baru', [\App\Http\Controllers\Marketing\DashboardController::class, 'createStudentForm'])->name('peserta-baru.create');
+    Route::post('/peserta-baru', [\App\Http\Controllers\Marketing\DashboardController::class, 'storeStudentForm'])->name('peserta-baru.store');
+});
+Route::middleware(['auth'])->prefix('marketing')->name('marketing.')->group(function () {
+    Route::post('/database/{category}/records/{recordId}/assign', [\App\Http\Controllers\Marketing\DatabaseInputController::class, 'assignRecord'])->whereIn('category', ['leads', 'closing', 'after_sales', 'visitors', 'corporate_trial'])->name('database.assign');
+    Route::get('/peserta-baru/{id}/edit', [\App\Http\Controllers\Marketing\DashboardController::class, 'editStudentForm'])->name('peserta-baru.edit');
+    Route::put('/peserta-baru/{id}', [\App\Http\Controllers\Marketing\DashboardController::class, 'updateStudentForm'])->name('peserta-baru.update');
+});
+Route::middleware(['auth'])->prefix('marketing')->name('marketing.')->group(function () {
+    Route::post('/database/{category}/records/{recordId}/assign', [\App\Http\Controllers\Marketing\DatabaseInputController::class, 'assignRecord'])->whereIn('category', ['leads', 'closing', 'after_sales', 'visitors', 'corporate_trial'])->name('database.assign');
+    Route::get('/database/{category}/input', [\App\Http\Controllers\Marketing\DatabaseInputController::class, 'create'])
+        ->whereIn('category', ['leads', 'closing', 'after_sales', 'visitors', 'corporate_trial'])
+        ->name('database.create');
+    Route::post('/database/{category}', [\App\Http\Controllers\Marketing\DatabaseInputController::class, 'store'])
+        ->whereIn('category', ['leads', 'closing', 'after_sales', 'visitors', 'corporate_trial'])
+        ->name('database.store');
+    Route::post('/database/{category}/import', [\App\Http\Controllers\Marketing\DatabaseInputController::class, 'importExcel'])
+        ->whereIn('category', ['leads', 'closing', 'after_sales', 'visitors', 'corporate_trial'])
+        ->name('database.import');
+    Route::post('/database/{category}/records/{recordId}/send', [\App\Http\Controllers\Marketing\DatabaseInputController::class, 'sendRecord'])->name('database.send');
 });

@@ -21,7 +21,12 @@
             'princecpp' => 'CPP',
             'pengajar' => 'Pengajar',
             'murid' => 'Murid / Peserta',
-        ];
+        
+        'manager_marketing' => 'Manager_Marketing',
+        'marketing_so' => 'Marketing_SO',
+        'marketing_sc' => 'Marketing_SC',
+        'marketing_sosmed' => 'Marketing_Sosmed',
+    ];
         $selectedLanguage = old('language', $languageCodes[$account?->language ?? ''] ?? $account?->language);
         $requiresLanguage = !$isSelf && in_array($selectedRole, ['pengajar', 'murid'], true);
 

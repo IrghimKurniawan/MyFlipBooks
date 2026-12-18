@@ -560,7 +560,7 @@
             'pengajar' => 'Pengajar',
             'murid' => 'Murid',
             'princecpp' => 'PrinceCPP',
-            default => 'Unknown',
+            default => $role,
         };
 
         $dashboardRoute = match ($role) {
@@ -569,6 +569,10 @@
             'pengajar' => 'pengajar.dashboard',
             'murid' => 'murid.dashboard',
             'princecpp' => 'princecpp.dashboard',
+            'manager_marketing',
+            'marketing_so',
+            'marketing_sc',
+            'marketing_sosmed' => 'marketing.dashboard',
             default => 'dashboard',
         };
 
@@ -607,6 +611,50 @@
                     <i class="bi bi-house-door"></i>
                     Dashboard
                 </a>
+                @if (in_array($role, ['manager_marketing'], true))
+                    <div class="mt-3 mb-1 px-2 text-uppercase text-muted fw-semibold" style="font-size: 11px; letter-spacing: 0.06em;">
+                        Peserta Baru
+                    </div>
+                    <a href="{{ route('marketing.peserta-baru.create', [], false) }}"
+                       class="menu-link {{ request()->routeIs('marketing.peserta-baru.*') ? 'active' : '' }}">
+                        <i class="bi bi-person-plus"></i>
+                        Daftar Peserta Baru
+                    </a>
+                @endif
+                @if (in_array($role, ['wrm', 'aa', 'manager_marketing', 'marketing_so', 'marketing_sc', 'marketing_sosmed'], true))
+@if (request()->is('marketing*') && in_array(auth()->user()->role ?? '', ['manager_marketing', 'marketing_so', 'marketing_sc', 'marketing_sosmed'], true))
+                    <div class="mt-3 mb-1 px-2 text-uppercase text-muted fw-semibold" style="font-size: 11px; letter-spacing: 0.06em;">
+                        Database Marketing
+                    </div>
+                    <a href="{{ route('marketing.database.create', ['category' => 'leads'], false) }}"
+                       class="menu-link {{ request()->routeIs('marketing.database.*') && request()->route('category') === 'leads' ? 'active' : '' }}">
+                        <i class="bi bi-people"></i>
+                        Leads Semua Platform
+                    </a>
+                    <a href="{{ route('marketing.database.create', ['category' => 'closing'], false) }}"
+                       class="menu-link {{ request()->routeIs('marketing.database.*') && request()->route('category') === 'closing' ? 'active' : '' }}">
+                        <i class="bi bi-graph-up-arrow"></i>
+                        Closing &amp; Rate
+                    </a>
+                    <a href="{{ route('marketing.database.create', ['category' => 'after_sales'], false) }}"
+                       class="menu-link {{ request()->routeIs('marketing.database.*') && request()->route('category') === 'after_sales' ? 'active' : '' }}">
+                        <i class="bi bi-star"></i>
+                        Survey After Sales
+                    </a>
+                    <a href="{{ route('marketing.database.create', ['category' => 'visitors'], false) }}"
+                       class="menu-link {{ request()->routeIs('marketing.database.*') && request()->route('category') === 'visitors' ? 'active' : '' }}">
+                        <i class="bi bi-person-check"></i>
+                        Database Pendatang
+                    </a>
+                    <a href="{{ route('marketing.database.create', ['category' => 'corporate_trial'], false) }}"
+                       class="menu-link {{ request()->routeIs('marketing.database.*') && request()->route('category') === 'corporate_trial' ? 'active' : '' }}">
+                        <i class="bi bi-building"></i>
+                        Corporate &amp; Trial Class
+                    </a>
+@endif
+                @endif
+                @if (!in_array($role, ['manager_marketing', 'marketing_so', 'marketing_sc', 'marketing_sosmed'], true))
+
                 @if ($role !== 'princecpp')
 
                     {{-- ============================
@@ -749,7 +797,8 @@
                 @endif
             </nav>
 
-        </aside>
+                        @endif
+            </aside>
 
 
         {{-- MOBILE OVERLAY --}}
