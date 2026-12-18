@@ -479,6 +479,54 @@ class TeachingScheduleController extends Controller
         return back()->with('success', "Hari libur {$dateStr} ditambahkan. {$removedSchedules} jadwal pada tanggal tersebut otomatis dihapus.");
     }
 
+    public function updateHoliday(Request $request, int $id)
+    {
+        abort_unless(in_array(strtolower((string) auth()->user()->role), ['wrm', 'admin'], true), 403, 'Hanya WRM yang dapat mengelola Kalender Akademik.');
+
+        if (! Schema::hasTable('academic_holidays')) {
+            return back()->with('error', 'Tabel academic_holidays belum tersedia.');
+        }
+
+        $data = $request->validate([
+            'holiday_date' => 'required|date',
+            'title' => 'required|string|max:180',
+        ]);
+
+        $exists = DB::table('academic_holidays')->where('id', $id)->first();
+        if (! $exists) {
+            return back()->with('error', 'Data hari libur tidak ditemukan.');
+        }
+
+        $dateStr = Carbon::parse($data['holiday_date'])->format('Y-m-d');
+
+        $duplicate = DB::table('academic_holidays')
+            ->where('holiday_date', $dateStr)
+            ->where('id', '!=', $id)
+            ->exists();
+
+        if ($duplicate) {
+            return back()->with('error', 'Tanggal tersebut sudah terdaftar sebagai hari libur lain.');
+        }
+
+        DB::table('academic_holidays')
+            ->where('id', $id)
+            ->update([
+                'holiday_date' => $dateStr,
+                'title' => trim($data['title']),
+                'year' => substr($dateStr, 0, 4),
+                'updated_at' => now(),
+            ]);
+
+        $removedSchedules = 0;
+        if (Schema::hasTable('teaching_schedules')) {
+            $removedSchedules = DB::table('teaching_schedules')
+                ->where('schedule_date', $dateStr)
+                ->delete();
+        }
+
+        return back()->with('success', "Tanggal hari libur berhasil diperbarui ke {$dateStr}. {$removedSchedules} jadwal kelas pada tanggal tersebut otomatis dihapus.");
+    }
+
     public function destroyHoliday(int $id)
     {
         abort_unless(in_array(strtolower((string) auth()->user()->role), ['wrm', 'admin'], true), 403, 'Hanya WRM yang dapat mengelola Kalender Akademik.');
