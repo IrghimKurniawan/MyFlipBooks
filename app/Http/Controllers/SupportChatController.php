@@ -52,7 +52,7 @@ class SupportChatController extends Controller
             'Kamu Tidak Memiliki akses di percakapan Ini'
         );
         return User::query()
-            ->where('role', ['pengajar', 'murid'])
+            ->where('role', ['pengajar', 'murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed'])
             ->findOrFail($owner);
     }
     public function inbox(Request $request)
@@ -68,7 +68,7 @@ class SupportChatController extends Controller
                 '=',
                 'm.owner_id'
             )
-            ->whereIn('u.role', ['pengajar', 'murid'])
+            ->whereIn('u.role', ['pengajar', 'murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed'])
 
             ->whereNull('u.deleted_at')
 
@@ -247,7 +247,7 @@ class SupportChatController extends Controller
 
             in_array(
                 $user->role,
-                ['wrm', 'aa', 'pengajar', 'murid'],
+                ['wrm', 'aa', 'pengajar', 'murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed'],
                 true
             )
 
@@ -271,3 +271,4 @@ class SupportChatController extends Controller
         );
     }
 }
+

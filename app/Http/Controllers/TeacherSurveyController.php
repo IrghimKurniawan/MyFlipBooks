@@ -59,7 +59,7 @@ class TeacherSurveyController extends Controller
                 $sessionOptions[$num] = [
                     'meeting_number' => $num,
                     'schedule_id' => $row->id ?? null,
-                    'label' => 'Pertemuan ' . $num . ' — ' . $topic,
+                    'label' => 'Pertemuan ' . $num . ' â€” ' . $topic,
                     'topic' => $topic,
                     'date' => $date,
                     'time_range' => $timeRange,
@@ -185,7 +185,7 @@ class TeacherSurveyController extends Controller
         ]);
 
         return redirect()
-            ->route('murid.dashboard')
+            ->route('murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed.dashboard')
             ->with('success', 'Survei kelas hari ini untuk Pertemuan ' . $validated['meeting_number'] . ' berhasil dikirim ke WRM & AA.');
     }
 

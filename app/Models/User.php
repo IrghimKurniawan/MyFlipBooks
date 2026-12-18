@@ -133,4 +133,34 @@ class User extends Authenticatable
             ->withPivot('assigned_by')
             ->withTimestamps();
     }
+
+    public function isManagerMarketing(): bool
+    {
+        return $this->role === 'manager_marketing';
+    }
+
+    public function isMarketingSO(): bool
+    {
+        return $this->role === 'marketing_so';
+    }
+
+    public function isMarketingSC(): bool
+    {
+        return $this->role === 'marketing_sc';
+    }
+
+    public function isMarketingSosmed(): bool
+    {
+        return $this->role === 'marketing_sosmed';
+    }
+
+    public function isMarketing(): bool
+    {
+        return in_array($this->role, [
+            'manager_marketing',
+            'marketing_so',
+            'marketing_sc',
+            'marketing_sosmed',
+        ], true);
+    }
 }

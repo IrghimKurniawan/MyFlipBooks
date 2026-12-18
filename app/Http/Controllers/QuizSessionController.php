@@ -27,7 +27,7 @@ class QuizSessionController extends Controller
                 'integer',
                 'distinct',
                 Rule::exists('users', 'id')
-                    ->where('role', 'murid')
+                    ->where('role', 'murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed')
                     ->where('is_active', true)
                     ->whereNull('deleted_at')
                     ->where(function ($query) {
@@ -335,3 +335,4 @@ class QuizSessionController extends Controller
     }
 
 }
+

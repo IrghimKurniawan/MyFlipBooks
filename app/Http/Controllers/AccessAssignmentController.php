@@ -28,12 +28,12 @@ class AccessAssignmentController extends Controller
 
 
     // ============================
-    // ASSIGN MURID
+    // ASSIGN murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed
     // ============================
 
     public function students(Request $request)
     {
-        return $this->indexForRole($request, 'murid');
+        return $this->indexForRole($request, 'murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed');
     }
 
 
@@ -164,7 +164,7 @@ class AccessAssignmentController extends Controller
             $relatedUsers = $role === 'pengajar'
 
                 ? $selectedAccount->assignedStudents()
-                    ->where('users.role', 'murid')
+                    ->where('users.role', 'murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed')
                     ->orderBy('users.name')
                     ->get()
 
@@ -214,7 +214,7 @@ class AccessAssignmentController extends Controller
         abort_unless(
             in_array(
                 $account->role,
-                ['pengajar', 'murid'],
+                ['pengajar', 'murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed'],
                 true
             ),
             403
@@ -245,7 +245,7 @@ class AccessAssignmentController extends Controller
 
 
     // ============================
-    // ASSIGN PENGAJAR KE MURID
+    // ASSIGN PENGAJAR KE murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed
     // ============================
 
     public function assignTeacher(
@@ -255,12 +255,12 @@ class AccessAssignmentController extends Controller
 
         $this->authorizeAdmin($request);
 
-        abort_unless($account->role === 'murid', 403);
+        abort_unless($account->role === 'murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed', 403);
 
         abort_unless(
             $account->hasActiveAccess(),
             422,
-            'Akun murid tidak aktif.'
+            'Akun murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed tidak aktif.'
         );
 
         $validated = $request->validate([
@@ -301,8 +301,8 @@ class AccessAssignmentController extends Controller
             'success',
 
             $inserted
-            ? 'Pengajar berhasil di-assign kepada murid.'
-            : 'Pengajar sudah terhubung dengan murid ini.'
+            ? 'Pengajar berhasil di-assign kepada murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed.'
+            : 'Pengajar sudah terhubung dengan murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed ini.'
 
         );
     }
@@ -320,7 +320,7 @@ class AccessAssignmentController extends Controller
 
         $this->authorizeAdmin($request);
 
-        abort_unless($account->role === 'murid', 403);
+        abort_unless($account->role === 'murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed', 403);
 
         DB::table('teacher_students')
             ->where('student_id', $account->id)
@@ -329,7 +329,7 @@ class AccessAssignmentController extends Controller
 
         return back()->with(
             'success',
-            'Relasi pengajar dan murid berhasil dicabut.'
+            'Relasi pengajar dan murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed berhasil dicabut.'
         );
     }
 

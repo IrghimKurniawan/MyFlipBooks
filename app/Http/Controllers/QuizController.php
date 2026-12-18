@@ -213,7 +213,7 @@ class QuizController extends Controller
             'creator',
             'questions.options',
         ]);
-        $students = User::where('role', 'murid')
+        $students = User::where('role', 'murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed')
             ->where('is_active', true)
             ->where(function ($query) {
                 $query->whereNull('access_expires_at')
@@ -595,3 +595,4 @@ class QuizController extends Controller
     }
 
 }
+

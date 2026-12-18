@@ -112,7 +112,7 @@ class BookAssignmentController extends Controller
             ? ['id', 'name', 'role', 'language']
             : ['id', 'name', 'role'];
 
-        $recipients = $this->access->activeRecipients($admin ? ['pengajar', 'murid'] : ['murid'])
+        $recipients = $this->access->activeRecipients($admin ? ['pengajar', 'murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed'] : ['murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed'])
             ->orderBy('name')
             ->get($recipientColumns);
 
@@ -242,7 +242,7 @@ class BookAssignmentController extends Controller
             $now = now();
             $expiresAt = Carbon::parse($data['expires_at'])->endOfDay();
 
-            $ids = $this->access->activeRecipients($admin ? ['pengajar', 'murid'] : ['murid'])
+            $ids = $this->access->activeRecipients($admin ? ['pengajar', 'murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed'] : ['murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed'])
                 ->whereIn('id', $data['recipient_ids'])
                 ->pluck('id');
 
@@ -437,3 +437,4 @@ class BookAssignmentController extends Controller
         return back()->with('success', 'Akses buku dicabut. Assignment turunannya ikut dicabut.');
     }
 }
+

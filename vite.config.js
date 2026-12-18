@@ -5,6 +5,7 @@ export default defineConfig({
     plugins: [
         laravel({
             input: [
+                'resources/js/guest-support-chat.js',
                 'resources/css/app.css',
                 'resources/js/app.js',
                 'resources/js/flipbook.js',
