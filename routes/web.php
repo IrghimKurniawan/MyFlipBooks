@@ -38,6 +38,7 @@ use App\Http\Controllers\Wrm\CppGroupOptionController;
 use App\Http\Controllers\Wrm\UserManagementController;
 use App\Http\Controllers\Wrm\WrmDashboardController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Cpp\CppActivityLogController;
 
 /*
 |--------------------------------------------------------------------------
@@ -127,6 +128,8 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::resource('groups', CppGroupController::class)
                 ->except(['show'])
                 ->parameters(['groups' => 'group']);
+            Route::get('/activities', [CppActivityLogController::class, 'index'])
+                ->name('activities.index');
         });
 
     /*

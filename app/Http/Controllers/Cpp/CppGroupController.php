@@ -11,6 +11,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use App\Models\CppGroupOption;
+use App\Services\CppActivityLogger;
 
 class CppGroupController extends Controller
 {
@@ -49,27 +50,28 @@ class CppGroupController extends Controller
         return $this->form(new CppGroup());
     }
 
-    public function store(Request $request)
-    {
-        $data = $this->validateGroup($request);
-
-        $data['created_by'] = $request->user()->id;
-
-        CppGroup::create($data);
-
-        return redirect()
-            ->route('princecpp.groups.index')
-            ->with('success', 'Grup berhasil dibuat.');
-    }
-
     public function edit(CppGroup $group)
     {
         return $this->form($group);
     }
 
+    public function store(Request $request)
+    {
+        $data = $this->validateGroup($request);
+        $data['created_by'] = $request->user()->id;
+
+        CppActivityLogger::save(new CppGroup(), $data);
+
+        return redirect()->route('princecpp.groups.index')
+            ->with('success', 'Grup berhasil dibuat.');
+    }
+
     public function update(Request $request, CppGroup $group)
     {
-        $group->update($this->validateGroup($request, $group));
+        CppActivityLogger::save(
+            $group,
+            $this->validateGroup($request, $group)
+        );
 
         return redirect()->route('princecpp.groups.index')
             ->with('success', 'Grup berhasil diperbarui.');
@@ -77,10 +79,9 @@ class CppGroupController extends Controller
 
     public function destroy(CppGroup $group)
     {
-        $group->delete();
+        CppActivityLogger::delete($group);
 
-        return redirect()
-            ->route('princecpp.groups.index')
+        return redirect()->route('princecpp.groups.index')
             ->with('success', 'Grup berhasil dihapus.');
     }
 

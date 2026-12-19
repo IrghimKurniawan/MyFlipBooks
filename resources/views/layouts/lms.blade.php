@@ -631,7 +631,13 @@
                         <i class="bi bi-box-seam"></i>
                         Stok Buku
                     </a>
+                    <a href="{{ route('princecpp.activities.index', [], false) }}"
+                        class="menu-link {{ request()->routeIs('princecpp.activities.*') ? 'active' : '' }}">
 
+                        <i class="bi bi-clock-history"></i>
+                        Riwayat Aktivitas
+
+                    </a>
                     <a href="{{ route('princecpp.groups.index', [], false) }}"
                         class="menu-link {{ request()->routeIs('princecpp.groups.*') ? 'active' : '' }}">
                         <i class="bi bi-people"></i>
@@ -955,9 +961,9 @@
                 @yield('content')
 
             </main>
-            
+
         </div>
-        
+
     </div>
     <footer class="lms-footer">
         &copy; {{ now()->year }} <strong>WRM.</strong> All rights reserved.
