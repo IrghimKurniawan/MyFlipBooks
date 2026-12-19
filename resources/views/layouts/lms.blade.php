@@ -540,6 +540,24 @@
             background: #eff6ff;
             border-color: #bfdbfe;
         }
+
+        .lms-main {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .lms-content {
+            flex: 1;
+        }
+
+        .lms-footer {
+            padding: 16px 20px;
+            border-top: 1px solid #e5e7eb;
+            background: #ffffff;
+            text-align: center;
+            color: #94a3b8;
+            font-size: 12px;
+        }
     </style>
 
     @stack('styles')
@@ -937,10 +955,13 @@
                 @yield('content')
 
             </main>
-
+            
         </div>
-
+        
     </div>
+    <footer class="lms-footer">
+        &copy; {{ now()->year }} <strong>WRM.</strong> All rights reserved.
+    </footer>
 
 
     {{-- MOBILE SIDEBAR & NOTIF POPOVER SCRIPT --}}
