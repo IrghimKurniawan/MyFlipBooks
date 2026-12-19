@@ -5,8 +5,10 @@
 // ============================
 use App\Http\Controllers\AccessAssignmentController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BookAccessCodeController;
 use App\Http\Controllers\BookAssignmentController;
 use App\Http\Controllers\BookController;
+use App\Http\Controllers\Cpp\CppActivityLogController;
 use App\Http\Controllers\Cpp\CppBookStockController;
 use App\Http\Controllers\Cpp\CppDashboardController;
 use App\Http\Controllers\Cpp\CppGroupController;
@@ -36,11 +38,6 @@ use App\Http\Controllers\Wrm\CppGroupOptionController;
 use App\Http\Controllers\Wrm\UserManagementController;
 use App\Http\Controllers\Wrm\WrmDashboardController;
 use Illuminate\Support\Facades\Route;
-<<<<<<< HEAD
-use App\Http\Controllers\BookAccessCodeController;
-=======
-use App\Http\Controllers\Cpp\CppActivityLogController;
->>>>>>> 09ac0666063be08e61116aa5356560d598af40ff
 
 /*
 |--------------------------------------------------------------------------
@@ -110,7 +107,6 @@ Route::middleware(['auth', 'active'])->group(function () {
     | PRINCECPP ROUTES
     |--------------------------------------------------------------------------
     */
-
     Route::prefix('princecpp')
         ->name('princecpp.')
         ->middleware('role:princecpp')
@@ -130,8 +126,23 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::resource('groups', CppGroupController::class)
                 ->except(['show'])
                 ->parameters(['groups' => 'group']);
+
             Route::get('/activities', [CppActivityLogController::class, 'index'])
                 ->name('activities.index');
+        });
+    // Kode Akses Buku (WRM, AA, dan PrinceCPP)
+    Route::prefix('book-access-codes')
+        ->name('book-access-codes.')
+        ->middleware('role:wrm,aa,princecpp')
+        ->group(function () {
+            Route::get('/', [BookAccessCodeController::class, 'index'])->name('index');
+            Route::post('/', [BookAccessCodeController::class, 'store'])->name('store');
+            Route::patch('/{codeId}/toggle', [BookAccessCodeController::class, 'toggle'])
+                ->whereNumber('codeId')
+                ->name('toggle');
+            Route::delete('/{codeId}', [BookAccessCodeController::class, 'destroy'])
+                ->whereNumber('codeId')
+                ->name('destroy');
         });
 
     /*
@@ -480,25 +491,11 @@ Route::middleware(['auth', 'active'])->group(function () {
                 ->whereNumber('assignmentId')
                 ->name('destroy');
         });
-        /*
+    /*
     |--------------------------------------------------------------------------
     | KODE AKSES BUKU (REDEEM CODE)
     |--------------------------------------------------------------------------
     */
-
-    Route::prefix('book-access-codes')
-        ->name('book-access-codes.')
-        ->middleware('role:wrm,aa')
-        ->group(function () {
-            Route::get('/', [BookAccessCodeController::class, 'index'])->name('index');
-            Route::post('/', [BookAccessCodeController::class, 'store'])->name('store');
-            Route::patch('/{codeId}/toggle', [BookAccessCodeController::class, 'toggle'])
-                ->whereNumber('codeId')
-                ->name('toggle');
-            Route::delete('/{codeId}', [BookAccessCodeController::class, 'destroy'])
-                ->whereNumber('codeId')
-                ->name('destroy');
-        });
 
     Route::post('/learning/books/redeem-code', [BookAccessCodeController::class, 'redeem'])
         ->middleware(['role:murid', 'throttle:10,1'])

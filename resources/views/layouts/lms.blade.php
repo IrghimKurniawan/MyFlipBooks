@@ -684,29 +684,24 @@
                             <span>Stok Buku</span>
                         </a>
 
+                        <a href="{{ route('princecpp.activities.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('princecpp.activities.*') ? 'active' : '' }}">
+                            <i class="bi bi-clock-history"></i>
+                            <span>Riwayat Aktivitas</span>
+                        </a>
+
                         <a href="{{ route('princecpp.groups.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('princecpp.groups.*') ? 'active' : '' }}">
                             <i class="bi bi-people"></i>
                             <span>Kelola Grup</span>
                         </a>
+
+                        <a href="{{ route('book-access-codes.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('book-access-codes.*') ? 'active' : '' }}">
+                            <i class="bi bi-key"></i>
+                            <span>Kode Akses Buku</span>
+                        </a>
                     </div>
-                    <a href="{{ route('princecpp.stocks.index', [], false) }}"
-                        class="menu-link {{ request()->routeIs('princecpp.stocks.*') ? 'active' : '' }}">
-                        <i class="bi bi-box-seam"></i>
-                        Stok Buku
-                    </a>
-                    <a href="{{ route('princecpp.activities.index', [], false) }}"
-                        class="menu-link {{ request()->routeIs('princecpp.activities.*') ? 'active' : '' }}">
-
-                        <i class="bi bi-clock-history"></i>
-                        Riwayat Aktivitas
-
-                    </a>
-                    <a href="{{ route('princecpp.groups.index', [], false) }}"
-                        class="menu-link {{ request()->routeIs('princecpp.groups.*') ? 'active' : '' }}">
-                        <i class="bi bi-people"></i>
-                        Kelola Grup
-                    </a>
                 @else
                     <div class="menu-title">Pembelajaran</div>
 

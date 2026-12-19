@@ -13,10 +13,18 @@ class BookAccessCodeController extends Controller
 {
     public function __construct(private BookAssignmentAccess $access) {}
 
+    private function authorizeManager($user): void
+    {
+        abort_unless(
+            $user && ($this->access->isAdmin($user) || $user->role === 'princecpp'),
+            403
+        );
+    }
+
     public function index(Request $request)
     {
         $user = $request->user();
-        abort_unless($this->access->isAdmin($user), 403);
+        $this->authorizeManager($user);
 
         $search = trim((string) $request->query('search', ''));
         $status = trim((string) $request->query('status', ''));
@@ -151,7 +159,7 @@ class BookAccessCodeController extends Controller
     public function store(Request $request)
     {
         $user = $request->user();
-        abort_unless($this->access->isAdmin($user), 403);
+        $this->authorizeManager($user);
 
         $todayWib = Carbon::today('Asia/Jakarta')->toDateString();
 
@@ -279,7 +287,7 @@ class BookAccessCodeController extends Controller
 
     public function toggle(Request $request, int $codeId)
     {
-        abort_unless($this->access->isAdmin($request->user()), 403);
+        $this->authorizeManager($request->user());
 
         $code = DB::table('book_access_codes')->where('id', $codeId)->first();
         abort_unless($code, 404);
@@ -296,7 +304,7 @@ class BookAccessCodeController extends Controller
 
     public function destroy(Request $request, int $codeId)
     {
-        abort_unless($this->access->isAdmin($request->user()), 403);
+        $this->authorizeManager($request->user());
 
         $deleted = DB::table('book_access_codes')->where('id', $codeId)->delete();
         abort_unless($deleted, 404);
@@ -372,7 +380,6 @@ class BookAccessCodeController extends Controller
                 ]);
             }
 
-            // Kumpulkan semua book_id dari item pivot &/atau folder
             $itemBookIds = DB::table('book_access_code_items')
                 ->where('access_code_id', $code->id)
                 ->pluck('book_id')
@@ -408,7 +415,6 @@ class BookAccessCodeController extends Controller
                 ]);
             }
 
-            // Prioritaskan tanggal kalender (access_expires_at), fallback ke kode lama (access_days)
             if ($code->access_expires_at) {
                 $newExpiresAt = Carbon::parse($code->access_expires_at);
             } elseif ($code->access_days) {
