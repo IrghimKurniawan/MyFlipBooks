@@ -21,8 +21,6 @@ use App\Http\Controllers\LearningBookController;
 use App\Http\Controllers\MatchUpController;
 use App\Http\Controllers\MinigameController;
 use App\Http\Controllers\MuridDashboardController;
-use App\Http\Controllers\PengajarDashboardController;
-use App\Http\Controllers\PengajarScheduleController;
 use App\Http\Controllers\QuizController;
 use App\Http\Controllers\QuizEssayController;
 use App\Http\Controllers\QuizPlayController;
@@ -38,6 +36,7 @@ use App\Http\Controllers\Wrm\CppGroupOptionController;
 use App\Http\Controllers\Wrm\UserManagementController;
 use App\Http\Controllers\Wrm\WrmDashboardController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\BookAccessCodeController;
 
 /*
 |--------------------------------------------------------------------------
@@ -79,19 +78,19 @@ Route::prefix('guest-chat')
             ->name('admin.')
             ->middleware(['auth', 'active', 'role:wrm,aa'])
             ->group(function () {
-            Route::view('/', 'guest-chat.index')->name('index');
-            Route::get('/inbox', [GuestSupportChatController::class, 'inbox'])->name('inbox');
-            Route::post('/auth', [GuestSupportChatController::class, 'authAdmin'])
-                ->middleware('throttle:30,1')
-                ->name('auth');
-            Route::get('/{conversation}/messages', [GuestSupportChatController::class, 'adminMessages'])
-                ->whereUuid('conversation')
-                ->name('messages');
-            Route::post('/{conversation}/messages', [GuestSupportChatController::class, 'adminSend'])
-                ->whereUuid('conversation')
-                ->middleware('throttle:30,1')
-                ->name('send');
-        });
+                Route::view('/', 'guest-chat.index')->name('index');
+                Route::get('/inbox', [GuestSupportChatController::class, 'inbox'])->name('inbox');
+                Route::post('/auth', [GuestSupportChatController::class, 'authAdmin'])
+                    ->middleware('throttle:30,1')
+                    ->name('auth');
+                Route::get('/{conversation}/messages', [GuestSupportChatController::class, 'adminMessages'])
+                    ->whereUuid('conversation')
+                    ->name('messages');
+                Route::post('/{conversation}/messages', [GuestSupportChatController::class, 'adminSend'])
+                    ->whereUuid('conversation')
+                    ->middleware('throttle:30,1')
+                    ->name('send');
+            });
     });
 
 /*
@@ -295,10 +294,9 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->group(function () {
             Route::get('/dashboard', [TeacherDashboardController::class, 'index'])->name('dashboard');
             Route::get('/jadwal', [TeachingScheduleController::class, 'teacherIndex'])->name('schedules.index');
-            Route::post('/jadwal', [TeachingScheduleController::class, 'teacherStore'])->name('schedules.store');
-            Route::post('/jadwal/import', [TeachingScheduleController::class, 'teacherImport'])->name('schedules.import');
-            Route::get('/jadwal/template', [TeachingScheduleController::class, 'teacherTemplate'])->name('schedules.template');
-            Route::delete('/jadwal/{scheduleId}', [TeachingScheduleController::class, 'teacherDestroy'])->name('schedules.destroy');
+            Route::put('/jadwal/{scheduleId}', [TeachingScheduleController::class, 'teacherUpdate'])
+                ->whereNumber('scheduleId')
+                ->name('schedules.update');
         });
 
     /*
@@ -476,6 +474,29 @@ Route::middleware(['auth', 'active'])->group(function () {
                 ->whereNumber('assignmentId')
                 ->name('destroy');
         });
+        /*
+    |--------------------------------------------------------------------------
+    | KODE AKSES BUKU (REDEEM CODE)
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('book-access-codes')
+        ->name('book-access-codes.')
+        ->middleware('role:wrm,aa')
+        ->group(function () {
+            Route::get('/', [BookAccessCodeController::class, 'index'])->name('index');
+            Route::post('/', [BookAccessCodeController::class, 'store'])->name('store');
+            Route::patch('/{codeId}/toggle', [BookAccessCodeController::class, 'toggle'])
+                ->whereNumber('codeId')
+                ->name('toggle');
+            Route::delete('/{codeId}', [BookAccessCodeController::class, 'destroy'])
+                ->whereNumber('codeId')
+                ->name('destroy');
+        });
+
+    Route::post('/learning/books/redeem-code', [BookAccessCodeController::class, 'redeem'])
+        ->middleware(['role:murid', 'throttle:10,1'])
+        ->name('learning.books.redeem');
 
     /*
     |--------------------------------------------------------------------------

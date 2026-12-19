@@ -14,7 +14,7 @@
              PAGE HEADER
         ================================= --}}
 
-        <div class="ab-heading">
+        <div class="ab-heading d-flex flex-wrap align-items-end justify-content-between gap-3">
 
             <div>
 
@@ -34,6 +34,16 @@
                 </p>
 
             </div>
+
+            @if (auth()->user()->role === 'murid')
+                <div>
+                    <button type="button" class="btn ab-primary-btn d-inline-flex align-items-center gap-2"
+                        data-bs-toggle="modal" data-bs-target="#redeemCodeModal">
+                        <i class="bi bi-key"></i>
+                        Klaim Kode Buku
+                    </button>
+                </div>
+            @endif
 
         </div>
 
@@ -503,17 +513,25 @@
                     </h5>
 
                     <p>
-                        Buku yang diberikan oleh administrator
-                        atau pengajar akan muncul di sini.
+                        Buku yang diberikan oleh administrator,
+                        pengajar, atau melalui kode akses akan muncul di sini.
                     </p>
 
-                    @if ($search || $folderId !== 'all')
-                        <a href="{{ route('learning.books.index', [], false) }}" class="btn ab-primary-btn">
+                    <div class="d-flex flex-wrap justify-content-center gap-2">
+                        @if ($search || $folderId !== 'all')
+                            <a href="{{ route('learning.books.index', [], false) }}" class="btn btn-outline-secondary">
+                                Lihat Semua Buku
+                            </a>
+                        @endif
 
-                            Lihat Semua Buku
-
-                        </a>
-                    @endif
+                        @if (auth()->user()->role === 'murid')
+                            <button type="button" class="btn ab-primary-btn" data-bs-toggle="modal"
+                                data-bs-target="#redeemCodeModal">
+                                <i class="bi bi-key me-1"></i>
+                                Klaim Kode Buku
+                            </button>
+                        @endif
+                    </div>
 
                 </div>
             @endforelse
@@ -535,6 +553,54 @@
 
 
     {{-- =================================
+         MODAL KLAIM KODE BUKU (MURID)
+    ================================= --}}
+
+    @if (auth()->user()->role === 'murid')
+        <div class="modal fade" id="redeemCodeModal" tabindex="-1" aria-labelledby="redeemCodeModalLabel"
+            aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content rounded-4 border-0 shadow">
+                    <form method="POST" action="{{ route('learning.books.redeem', [], false) }}">
+                        @csrf
+                        <div class="modal-header border-bottom">
+                            <h5 class="modal-title fw-bold fs-6 text-dark" id="redeemCodeModalLabel">
+                                <i class="bi bi-key text-primary me-1"></i> Klaim Kode Akses Buku
+                            </h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"
+                                aria-label="Tutup"></button>
+                        </div>
+                        <div class="modal-body d-flex flex-column gap-3">
+                            <p class="small text-muted mb-0">
+                                Masukkan kode unik yang dikirim oleh admin untuk membuka akses buku pembelajaran secara
+                                otomatis.
+                            </p>
+                            <div>
+                                <label for="redeemCodeInput" class="form-label small fw-semibold">Kode Akses</label>
+                                <input type="text" name="code" id="redeemCodeInput" value="{{ old('code') }}"
+                                    class="form-control form-control-lg text-center rounded-3 @error('code') is-invalid @enderror"
+                                    style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; letter-spacing: 0.08em; text-transform: uppercase;"
+                                    placeholder="KL-XXXX-XXXX" maxlength="40" autocomplete="off" required>
+                                @error('code')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        </div>
+                        <div class="modal-footer border-top-0 pt-0">
+                            <button type="button" class="btn btn-light border rounded-3 btn-sm px-3"
+                                data-bs-dismiss="modal">Batal</button>
+                            <button type="submit" class="btn ab-primary-btn btn-sm px-4">
+                                <i class="bi bi-unlock me-1"></i> Klaim Akses
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    @endif
+
+
+    {{-- =================================
          GRID & LIST VIEW
     ================================= --}}
 
@@ -545,48 +611,67 @@
             const gridButton = document.getElementById('abGridView');
             const listButton = document.getElementById('abListView');
 
-            if (!container || !gridButton || !listButton) return;
+            if (container && gridButton && listButton) {
+                function setView(mode) {
 
-            function setView(mode) {
+                    const isList = mode === 'list';
 
-                const isList = mode === 'list';
+                    container.classList.toggle('ab-list', isList);
 
-                container.classList.toggle('ab-list', isList);
+                    gridButton.classList.toggle('active', !isList);
+                    listButton.classList.toggle('active', isList);
 
-                gridButton.classList.toggle('active', !isList);
-                listButton.classList.toggle('active', isList);
+                    gridButton.setAttribute('aria-pressed', String(!isList));
+                    listButton.setAttribute('aria-pressed', String(isList));
 
-                gridButton.setAttribute('aria-pressed', String(!isList));
-                listButton.setAttribute('aria-pressed', String(isList));
+                    try {
+                        localStorage.setItem('assignedBooksView', mode);
+                    } catch (error) {
+                        console.warn(error);
+                    }
+
+                }
+
+                let savedView = 'grid';
 
                 try {
-                    localStorage.setItem('assignedBooksView', mode);
+                    savedView = localStorage.getItem('assignedBooksView') || 'grid';
                 } catch (error) {
                     console.warn(error);
                 }
 
+                setView(savedView);
+
+                gridButton.addEventListener('click', function() {
+                    setView('grid');
+                });
+
+                listButton.addEventListener('click', function() {
+                    setView('list');
+                });
             }
 
-            let savedView = 'grid';
-
-            try {
-                savedView = localStorage.getItem('assignedBooksView') ||
-                    'grid';
-            } catch (error) {
-                console.warn(error);
+            const redeemInput = document.getElementById('redeemCodeInput');
+            if (redeemInput) {
+                redeemInput.addEventListener('input', function() {
+                    redeemInput.value = redeemInput.value.toUpperCase().replace(/\s+/g, '');
+                });
             }
-
-            setView(savedView);
-
-            gridButton.addEventListener('click', function() {
-                setView('grid');
-            });
-
-            listButton.addEventListener('click', function() {
-                setView('list');
-            });
 
         });
     </script>
+
+    @if (auth()->user()->role === 'murid' && $errors->has('code'))
+        @push('scripts')
+            <script>
+                document.addEventListener('DOMContentLoaded', function() {
+                    const modalEl = document.getElementById('redeemCodeModal');
+                    if (modalEl && window.bootstrap) {
+                        new bootstrap.Modal(modalEl).show();
+                    }
+                });
+            </script>
+        @endpush
+    @endif
 
 @endsection
