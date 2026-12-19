@@ -540,6 +540,24 @@
             background: #eff6ff;
             border-color: #bfdbfe;
         }
+
+        .lms-main {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .lms-content {
+            flex: 1;
+        }
+
+        .lms-footer {
+            padding: 16px 20px;
+            border-top: 1px solid #e5e7eb;
+            background: #ffffff;
+            text-align: center;
+            color: #94a3b8;
+            font-size: 12px;
+        }
     </style>
 
     @stack('styles')
@@ -618,6 +636,7 @@
                         </a>
                     </div>
 
+<<<<<<< HEAD
                     <div class="menu-title">Database Marketing</div>
                     <div class="submenu">
                         <a href="{{ route('marketing.database.index', ['category' => 'leads'], false) }}"
@@ -646,6 +665,27 @@
                             Corporate &amp; Trial Class
                         </a>
                     </div>
+=======
+                    <div class="menu-title">Manajemen CPP</div>
+
+                    <a href="{{ route('princecpp.stocks.index', [], false) }}"
+                        class="menu-link {{ request()->routeIs('princecpp.stocks.*') ? 'active' : '' }}">
+                        <i class="bi bi-box-seam"></i>
+                        Stok Buku
+                    </a>
+                    <a href="{{ route('princecpp.activities.index', [], false) }}"
+                        class="menu-link {{ request()->routeIs('princecpp.activities.*') ? 'active' : '' }}">
+
+                        <i class="bi bi-clock-history"></i>
+                        Riwayat Aktivitas
+
+                    </a>
+                    <a href="{{ route('princecpp.groups.index', [], false) }}"
+                        class="menu-link {{ request()->routeIs('princecpp.groups.*') ? 'active' : '' }}">
+                        <i class="bi bi-people"></i>
+                        Kelola Grup
+                    </a>
+>>>>>>> 09ac0666063be08e61116aa5356560d598af40ff
                 @else
                     <div class="menu-title">Pembelajaran</div>
 
@@ -968,6 +1008,9 @@
         </div>
 
     </div>
+    <footer class="lms-footer">
+        &copy; {{ now()->year }} <strong>WRM.</strong> All rights reserved.
+    </footer>
 
 
     {{-- MOBILE SIDEBAR & NOTIF POPOVER SCRIPT --}}

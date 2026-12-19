@@ -13,6 +13,7 @@ use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use App\Services\CppActivityLogger;
 
 class CppBookStockController extends Controller
 {
@@ -71,7 +72,10 @@ class CppBookStockController extends Controller
 
     public function store(Request $request)
     {
-        CppBookStock::create($this->validateStock($request->all()));
+        CppActivityLogger::save(
+            new CppBookStock(),
+            $this->validateStock($request->all())
+        );
 
         return redirect()->route('princecpp.stocks.index')
             ->with('success', 'Stok buku berhasil ditambahkan.');
@@ -84,7 +88,10 @@ class CppBookStockController extends Controller
 
     public function update(Request $request, CppBookStock $stock)
     {
-        $stock->update($this->validateStock($request->all(), $stock));
+        CppActivityLogger::save(
+            $stock,
+            $this->validateStock($request->all(), $stock)
+        );
 
         return redirect()->route('princecpp.stocks.index')
             ->with('success', 'Stok buku berhasil diperbarui.');
@@ -92,7 +99,7 @@ class CppBookStockController extends Controller
 
     public function destroy(CppBookStock $stock)
     {
-        $stock->delete();
+        CppActivityLogger::delete($stock);
 
         return redirect()->route('princecpp.stocks.index')
             ->with('success', 'Stok buku berhasil dihapus.');
@@ -309,24 +316,42 @@ class CppBookStockController extends Controller
         // Semua baris divalidasi sebelum ada perubahan database.
         $created = 0;
         $updated = 0;
+        $unchanged = 0;
 
-        DB::transaction(function () use ($rows, &$created, &$updated) {
+        DB::transaction(function () use ($rows, &$created, &$updated, &$unchanged) {
             foreach ($rows as $data) {
-                $stock = CppBookStock::updateOrCreate(
-                    ['code' => $data['code']],
-                    $data
+
+                $stock = CppBookStock::where('code', $data['code'])
+                    ->lockForUpdate()
+                    ->first() ?? new CppBookStock();
+
+                $result = CppActivityLogger::save(
+                    $stock,
+                    $data,
+                    'excel'
                 );
 
-                if ($stock->wasRecentlyCreated) {
+                if ($result === 'created') {
                     $created++;
-                } else {
+                } elseif ($result === 'updated') {
                     $updated++;
+                } else {
+                    $unchanged++;
                 }
             }
+
+            CppActivityLogger::recordImport(
+                $created,
+                $updated,
+                $unchanged
+            );
         });
 
         return redirect()->route('princecpp.stocks.index')
-            ->with('success', "Import berhasil. {$created} buku baru, {$updated} kode diperbarui.");
+            ->with(
+                'success',
+                "Import berhasil. {$created} buku baru, {$updated} diperbarui, {$unchanged} tidak berubah."
+            );
     }
 
     private function validateStock(array $input, ?CppBookStock $stock = null, bool $import = false): array

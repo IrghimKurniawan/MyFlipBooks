@@ -89,13 +89,24 @@
     [$defaultYearFilter, $defaultMonthFilter] = explode('-', $selectedMonth);
 
     $canManageHolidays = in_array(strtolower((string) auth()->user()->role), ['wrm', 'admin'], true);
+
+    // Kumpulkan daftar tahun dari data hari libur untuk Filter Tahun
+    $holidayCol = collect($holidays ?? []);
+    $holidayYears = $holidayCol
+        ->map(fn ($h) => \Illuminate\Support\Carbon::parse($h->holiday_date)->format('Y'))
+        ->unique()
+        ->sort()
+        ->values();
+    $defaultHolidayYear = $holidayYears->contains(now()->timezone('Asia/Jakarta')->format('Y'))
+        ? now()->timezone('Asia/Jakarta')->format('Y')
+        : ($holidayYears->first() ?? now()->timezone('Asia/Jakarta')->format('Y'));
 @endphp
 
 <div class="py-3">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <div>
             <h4 class="fw-bold text-dark mb-1">Manajemen Jadwal Mengajar</h4>
-            <p class="text-muted small mb-0">Filter berdasarkan bulan &amp; bahasa, lalu klik <strong>Kelola Jadwal</strong> pada masing-masing pengajar.</p>
+            <p class="text-muted small mb-0">Filter berdasarkan bulan & bahasa, lalu klik <strong>Kelola Jadwal</strong> pada masing-masing pengajar.</p>
         </div>
         @if (\Illuminate\Support\Facades\Route::has('schedules.clear'))
             <form action="{{ route('schedules.clear', [], false) }}" method="POST" onsubmit="return confirm('Yakin ingin mengosongkan SEMUA jadwal mengajar di semua bulan?')">
@@ -232,34 +243,37 @@
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                 <div>
                     <h5 class="fw-bold fs-6 text-dark mb-1">
-                        <i class="bi bi-calendar-x text-danger me-1"></i> Kalender Akademik &amp; Hari Libur Nasional (Peserta)
+                        <i class="bi bi-calendar-x text-danger me-1"></i> Kalender Akademik & Hari Libur Nasional (Peserta)
                     </h5>
                     <p class="text-muted small mb-0">
                         @if ($canManageHolidays)
-                            Upload kalender akademik (PDF/Excel) khusus <strong>peserta</strong>. Jadwal kelas yang berada di tanggal libur nasional otomatis dihapus / dikosongkan.
+                            Upload kalender akademik (PDF/Excel) atau tambah manual khusus <strong>peserta</strong>. Jadwal kelas yang berada di tanggal libur nasional otomatis dihapus / dikosongkan.
                         @else
                             Daftar hari libur nasional peserta yang aktif. Upload dan perubahan kalender akademik hanya dapat dilakukan oleh <strong>WRM</strong>.
                         @endif
                     </p>
                 </div>
-                @if ($canManageHolidays)
-                    <div class="d-flex flex-wrap gap-2">
-                        <form action="{{ route('schedules.holidays.import', [], false) }}" method="POST" class="d-inline">
-                            @csrf
-                            <input type="hidden" name="preset_year" value="2026">
-                            <button type="submit" class="btn btn-sm btn-outline-danger rounded-3 fw-semibold" onclick="return confirm('Terapkan hari libur peserta 2026 dan hapus jadwal di tanggal libur tersebut?')">
-                                <i class="bi bi-calendar-check me-1"></i> Preset Libur 2026
-                            </button>
-                        </form>
-                        <form action="{{ route('schedules.holidays.import', [], false) }}" method="POST" class="d-inline">
-                            @csrf
-                            <input type="hidden" name="preset_year" value="2027">
-                            <button type="submit" class="btn btn-sm btn-outline-primary rounded-3 fw-semibold" onclick="return confirm('Terapkan hari libur peserta 2027 dan hapus jadwal di tanggal libur tersebut?')">
-                                <i class="bi bi-calendar-check me-1"></i> Preset Libur 2027
-                            </button>
-                        </form>
-                    </div>
-                @endif
+
+                {{-- Tombol Tambah Libur + Filter Tahun --}}
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    @if ($canManageHolidays)
+                        <button type="button"
+                                class="btn btn-sm btn-primary rounded-3 fw-semibold text-white text-nowrap"
+                                data-bs-toggle="modal"
+                                data-bs-target="#addHolidayModal">
+                            <i class="bi bi-plus-lg me-1"></i> Tambah Libur
+                        </button>
+                    @endif
+                    <label for="holidayYearFilter" class="small fw-semibold text-muted mb-0 text-nowrap">Filter Tahun:</label>
+                    <select id="holidayYearFilter" class="form-select form-select-sm rounded-3" style="width: 135px;">
+                        <option value="all">Semua Tahun</option>
+                        @foreach ($holidayYears as $yr)
+                            <option value="{{ $yr }}" {{ (string) $yr === (string) $defaultHolidayYear ? 'selected' : '' }}>
+                                {{ $yr }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
             </div>
 
             @if ($canManageHolidays)
@@ -271,35 +285,46 @@
                     </div>
                     <div class="col-12 col-md-4">
                         <button type="submit" class="btn btn-sm btn-danger w-100 rounded-3 fw-semibold text-white">
-                            <i class="bi bi-upload me-1"></i> Upload &amp; Terapkan Libur
+                            <i class="bi bi-upload me-1"></i> Upload & Terapkan Libur
                         </button>
                     </div>
                 </form>
             @endif
 
-            <div class="table-responsive rounded-3 border" style="max-height: 260px; overflow-y: auto;">
-                <table class="table table-hover align-middle mb-0 small">
+            <div class="table-responsive rounded-3 border" style="max-height: 280px; overflow-y: auto;">
+                <table class="table table-hover align-middle mb-0 small" id="holidayTable" style="table-layout: fixed; width: 100%;">
                     <thead class="table-light" style="position: sticky; top: 0; z-index: 2;">
                         <tr>
-                            <th>Tanggal</th>
-                            <th>Hari</th>
+                            <th style="width: 140px;">Tanggal</th>
+                            <th style="width: 110px;">Hari</th>
                             <th>Keterangan Hari Libur</th>
                             @if ($canManageHolidays)
-                                <th class="text-end">Aksi</th>
+                                <th class="text-end" style="width: 110px;">Aksi</th>
                             @endif
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse (($holidays ?? collect()) as $h)
+                        @forelse ($holidayCol as $h)
                             @php
                                 $hCarbon = \Illuminate\Support\Carbon::parse($h->holiday_date)->locale('id');
+                                $hYear = $hCarbon->format('Y');
                             @endphp
-                            <tr>
+                            <tr class="holiday-row" data-year="{{ $hYear }}">
                                 <td class="fw-semibold text-danger text-nowrap">{{ $hCarbon->isoFormat('DD MMM YYYY') }}</td>
                                 <td class="text-muted text-nowrap">{{ $hCarbon->isoFormat('dddd') }}</td>
                                 <td>{{ $h->title }}</td>
                                 @if ($canManageHolidays)
-                                    <td class="text-end">
+                                    <td class="text-end text-nowrap">
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-primary rounded-3 py-0 px-2 me-1 btn-edit-holiday"
+                                                title="Edit Tanggal Libur"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#editHolidayModal"
+                                                data-action="{{ route('schedules.holidays.update', $h->id, false) }}"
+                                                data-date="{{ $hCarbon->format('Y-m-d') }}"
+                                                data-title="{{ $h->title }}">
+                                            <i class="bi bi-pencil-square"></i>
+                                        </button>
                                         <form action="{{ route('schedules.holidays.destroy', $h->id, false) }}" method="POST" class="d-inline" onsubmit="return confirm('Hapus tanggal libur ini?')">
                                             @csrf
                                             @method('DELETE')
@@ -323,6 +348,81 @@
         </div>
     </div>
 </div>
+
+{{-- MODAL POP-UP TAMBAH HARI LIBUR MANUAL --}}
+@if ($canManageHolidays)
+    <div class="modal fade" id="addHolidayModal" tabindex="-1" aria-labelledby="addHolidayModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content rounded-4 border-0 shadow">
+                <form method="POST" action="{{ route('schedules.holidays.store', [], false) }}">
+                    @csrf
+                    <div class="modal-header border-bottom-0 pb-1">
+                        <h5 class="modal-title fw-bold fs-6 text-dark" id="addHolidayModalLabel">
+                            <i class="bi bi-calendar-plus text-primary me-1"></i> Tambah Hari Libur Manual
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body d-flex flex-column gap-3">
+                        <div>
+                            <label for="addHolidayDate" class="form-label small fw-semibold">Tanggal Libur <span class="text-danger">*</span></label>
+                            <input type="date" name="holiday_date" id="addHolidayDate" class="form-control rounded-3" required>
+                        </div>
+                        <div>
+                            <label for="addHolidayTitle" class="form-label small fw-semibold">Keterangan Hari Libur <span class="text-danger">*</span></label>
+                            <input type="text" name="title" id="addHolidayTitle" class="form-control rounded-3" required placeholder="Contoh: Cuti Bersama / Libur Khusus">
+                        </div>
+                        <div class="small text-muted">
+                            <i class="bi bi-info-circle me-1"></i> Jadwal kelas yang bertepatan dengan tanggal tersebut akan otomatis dihapus/dikosongkan.
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top-0 pt-0">
+                        <button type="button" class="btn btn-light border rounded-3 btn-sm px-3" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary rounded-3 btn-sm px-3 fw-semibold text-white">
+                            <i class="bi bi-plus-circle me-1"></i> Simpan Libur
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    {{-- MODAL POP-UP EDIT TANGGAL HARI LIBUR --}}
+    <div class="modal fade" id="editHolidayModal" tabindex="-1" aria-labelledby="editHolidayModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content rounded-4 border-0 shadow">
+                <form id="editHolidayForm" method="POST" action="#">
+                    @csrf
+                    @method('PUT')
+                    <div class="modal-header border-bottom-0 pb-1">
+                        <h5 class="modal-title fw-bold fs-6 text-dark" id="editHolidayModalLabel">
+                            <i class="bi bi-calendar-event text-primary me-1"></i> Edit Tanggal Hari Libur
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body d-flex flex-column gap-3">
+                        <div>
+                            <label for="editHolidayDate" class="form-label small fw-semibold">Tanggal Baru <span class="text-danger">*</span></label>
+                            <input type="date" name="holiday_date" id="editHolidayDate" class="form-control rounded-3" required>
+                        </div>
+                        <div>
+                            <label for="editHolidayTitle" class="form-label small fw-semibold">Keterangan Hari Libur <span class="text-danger">*</span></label>
+                            <input type="text" name="title" id="editHolidayTitle" class="form-control rounded-3" required placeholder="Contoh: Libur Raya Natal">
+                        </div>
+                        <div class="small text-muted">
+                            <i class="bi bi-info-circle me-1"></i> Jadwal kelas yang bertepatan dengan tanggal baru akan otomatis dihapus/dikosongkan.
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top-0 pt-0">
+                        <button type="button" class="btn btn-light border rounded-3 btn-sm px-3" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary rounded-3 btn-sm px-3 fw-semibold text-white">
+                            <i class="bi bi-check2-circle me-1"></i> Simpan Perubahan
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+@endif
 
 {{-- MODAL KELOLA JADWAL PER PENGAJAR --}}
 @foreach ($teachers as $t)
@@ -349,7 +449,7 @@
                     <div>
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                             <h5 class="modal-title fw-bold text-dark mb-0" style="font-size: 1.15rem;">
-                                Jadwal Mengajar &mdash; {{ $t->name }}
+                                Jadwal Mengajar — {{ $t->name }}
                             </h5>
                             <span class="badge rounded-pill fw-medium" style="background-color: #EEF2F6; color: #475569; font-size: 0.78rem;">
                                 {{ $selectedMonthLabel }}
@@ -386,7 +486,7 @@
                             <input type="hidden" name="redirect_language" value="{{ $selectedLanguage }}">
 
                             <div class="col-12 col-md-4">
-                                <label class="form-label text-muted mb-1" style="font-size: 0.78rem; font-weight: 500;">Untuk Bulan &amp; Tahun</label>
+                                <label class="form-label text-muted mb-1" style="font-size: 0.78rem; font-weight: 500;">Untuk Bulan & Tahun</label>
                                 <input type="hidden" name="target_month" class="target-month-hidden" data-teacher-id="{{ $t->id }}" value="{{ $selectedMonth }}">
                                 <div class="d-flex gap-2">
                                     <select class="form-select form-select-sm rounded-3 py-2 target-month-part" data-teacher-id="{{ $t->id }}" required>
@@ -419,7 +519,7 @@
 
                             <div class="col-12 col-md-3">
                                 <button type="submit" class="btn w-100 rounded-3 fw-semibold text-white py-2 shadow-sm" style="background-color: #2563EB; font-size: 0.87rem;">
-                                    <i class="bi bi-upload me-1"></i> Upload &amp; Import
+                                    <i class="bi bi-upload me-1"></i> Upload & Import
                                 </button>
                             </div>
                         </form>
@@ -664,7 +764,36 @@
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', () => {
-    // Live Search List Pengajar
+    // 1. Live Filter Tahun pada Tabel Kalender Akademik / Hari Libur Nasional
+    const holidayYearFilter = document.getElementById('holidayYearFilter');
+    const holidayRows = document.querySelectorAll('#holidayTable tbody tr.holiday-row');
+
+    function applyHolidayYearFilter() {
+        const selected = holidayYearFilter ? holidayYearFilter.value : 'all';
+        holidayRows.forEach((row) => {
+            const show = selected === 'all' || row.dataset.year === selected;
+            row.style.display = show ? '' : 'none';
+        });
+    }
+
+    if (holidayYearFilter) {
+        holidayYearFilter.addEventListener('change', applyHolidayYearFilter);
+        applyHolidayYearFilter();
+    }
+
+    // 2. Handler Modal Pop-up Edit Tanggal Hari Libur
+    const editHolidayForm = document.getElementById('editHolidayForm');
+    document.querySelectorAll('.btn-edit-holiday').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            if (editHolidayForm) editHolidayForm.action = btn.dataset.action || '#';
+            const dEl = document.getElementById('editHolidayDate');
+            const tEl = document.getElementById('editHolidayTitle');
+            if (dEl) dEl.value = btn.dataset.date || '';
+            if (tEl) tEl.value = btn.dataset.title || '';
+        });
+    });
+
+    // 3. Live Search List Pengajar
     const teacherSearchInput = document.getElementById('teacherSearchInput');
     if (teacherSearchInput) {
         teacherSearchInput.addEventListener('input', () => {
@@ -676,7 +805,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Sync dropdown Bulan + Tahun upload ke hidden input target_month (YYYY-MM)
+    // 4. Sync dropdown Bulan + Tahun upload ke hidden input target_month (YYYY-MM)
     function syncUploadTargetMonth(teacherId) {
         const mEl = document.querySelector(`.target-month-part[data-teacher-id="${teacherId}"]`);
         const yEl = document.querySelector(`.target-year-part[data-teacher-id="${teacherId}"]`);
@@ -690,7 +819,7 @@ document.addEventListener('DOMContentLoaded', () => {
         el.addEventListener('change', () => syncUploadTargetMonth(el.dataset.teacherId));
     });
 
-    // Handler modal edit satu baris jadwal
+    // 5. Handler modal edit satu baris jadwal
     const form = document.getElementById('editScheduleForm');
     document.querySelectorAll('.btn-edit-schedule').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -706,7 +835,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // Live Search + Filter Bulan, Tahun, dan Kategori (STRICT untuk data yang punya tanggal)
+    // 6. Live Search + Filter Bulan, Tahun, dan Kategori (STRICT untuk data yang punya tanggal)
     function applyTableFilter(teacherId) {
         const searchInput = document.querySelector(`.schedule-search-input[data-teacher-id="${teacherId}"]`);
         const monthSelect = document.querySelector(`.schedule-month-select[data-teacher-id="${teacherId}"]`);

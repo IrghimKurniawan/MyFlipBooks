@@ -30,6 +30,7 @@ use App\Http\Controllers\QuizSessionController;
 use App\Http\Controllers\ShareBookController;
 use App\Http\Controllers\StudentQuizController;
 use App\Http\Controllers\SupportChatController;
+use App\Http\Controllers\TeacherDashboardController;
 use App\Http\Controllers\TeacherSurveyController;
 use App\Http\Controllers\TeachingScheduleController;
 use App\Http\Controllers\UnjumbleController;
@@ -37,6 +38,7 @@ use App\Http\Controllers\Wrm\CppGroupOptionController;
 use App\Http\Controllers\Wrm\UserManagementController;
 use App\Http\Controllers\Wrm\WrmDashboardController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Cpp\CppActivityLogController;
 
 /*
 |--------------------------------------------------------------------------
@@ -126,6 +128,8 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::resource('groups', CppGroupController::class)
                 ->except(['show'])
                 ->parameters(['groups' => 'group']);
+            Route::get('/activities', [CppActivityLogController::class, 'index'])
+                ->name('activities.index');
         });
 
     /*
@@ -322,7 +326,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->name('pengajar.')
         ->middleware('role:pengajar')
         ->group(function () {
-            Route::view('/dashboard', 'dashboards.pengajar')->name('dashboard');
+            Route::get('/dashboard', [TeacherDashboardController::class, 'index'])->name('dashboard');
             Route::get('/jadwal', [TeachingScheduleController::class, 'teacherIndex'])->name('schedules.index');
             Route::post('/jadwal', [TeachingScheduleController::class, 'teacherStore'])->name('schedules.store');
             Route::post('/jadwal/import', [TeachingScheduleController::class, 'teacherImport'])->name('schedules.import');
@@ -349,6 +353,9 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::middleware('role:wrm')->group(function () {
                 Route::post('/holidays/import', [TeachingScheduleController::class, 'importHolidays'])->name('holidays.import');
                 Route::post('/holidays', [TeachingScheduleController::class, 'storeHoliday'])->name('holidays.store');
+                Route::put('/holidays/{id}', [TeachingScheduleController::class, 'updateHoliday'])
+                    ->whereNumber('id')
+                    ->name('holidays.update');
                 Route::delete('/holidays/{id}', [TeachingScheduleController::class, 'destroyHoliday'])
                     ->whereNumber('id')
                     ->name('holidays.destroy');

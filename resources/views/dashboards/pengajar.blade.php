@@ -3,6 +3,104 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/teacher-dashboard.css') }}">
+    <style>
+        /* Styling Tanggal Hari Libur Nasional (Bulat Sempurna 1:1) */
+        .td-cal-day.is-holiday,
+        .td-cal-grid button.is-holiday,
+        .td-cal-grid .is-holiday {
+            background-color: #fee2e2 !important;
+            border: 1.5px solid #fca5a5 !important;
+            color: #dc2626 !important;
+            font-weight: 700 !important;
+            width: 38px !important;
+            height: 38px !important;
+            min-width: 38px !important;
+            min-height: 38px !important;
+            aspect-ratio: 1 / 1 !important;
+            padding: 0 !important;
+            margin: 0 auto !important;
+            border-radius: 50% !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            line-height: 1 !important;
+            justify-self: center !important;
+            align-self: center !important;
+        }
+        .td-cal-day.is-holiday.active,
+        .td-cal-day.is-holiday.is-selected,
+        .td-cal-day.is-holiday.is-today {
+            background-color: #dc2626 !important;
+            border-color: #dc2626 !important;
+            color: #ffffff !important;
+        }
+        .td-cal-legend {
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: #dc2626;
+        }
+        .td-cal-legend-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background-color: #fee2e2;
+            border: 1.5px solid #dc2626;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+        .td-holiday-alert-box {
+            background-color: #fef2f2;
+            border: 1.5px dashed #ef4444;
+            border-radius: 12px;
+            padding: 18px 16px;
+            text-align: center;
+            color: #b91c1c;
+        }
+
+        /* Kunci tinggi card kalender & detail agar kalender tidak ikut membesar */
+        .td-cal-row {
+            align-items: stretch;
+        }
+        .td-cal-fixed-card {
+            display: flex;
+            flex-direction: column;
+            height: 460px;
+            overflow: hidden;
+        }
+        .td-session-scroll {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            padding-right: 6px;
+        }
+        .td-session-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .td-session-scroll::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 999px;
+        }
+        .td-session-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 999px;
+        }
+        .td-session-scroll::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        @media (max-width: 991.98px) {
+            .td-cal-fixed-card {
+                height: auto;
+                max-height: 460px;
+            }
+        }
+    </style>
 @endpush
 
 @php
@@ -70,6 +168,50 @@
 
     $totalAssignedCount = $studentAssignments->count();
 
+    // ============================
+    // HARI LIBUR NASIONAL (DARI TABEL academic_holidays)
+    // ============================
+    $holidayMap = [];
+    if (Schema::hasTable('academic_holidays')) {
+        $holidayMap = DB::table('academic_holidays')
+            ->pluck('title', 'holiday_date')
+            ->mapWithKeys(fn($title, $date) => [substr((string) $date, 0, 10) => (string) $title])
+            ->all();
+    }
+
+    // Fallback otomatis jika tabel academic_holidays masih kosong
+    if (empty($holidayMap)) {
+        $holidayMap = [
+            '2026-01-01' => 'Libur Tahun Baru Masehi 2026 & Ulang Tahun Kukche',
+            '2026-01-02' => 'Libur Tahun Baru Masehi 2026 & Ulang Tahun Kukche',
+            '2026-01-03' => 'Libur Tahun Baru Masehi 2026 & Ulang Tahun Kukche',
+            '2026-01-16' => "Isra Mi'raj Nabi Muhammad SAW",
+            '2026-02-17' => 'Tahun Baru Imlek 2577 Kongzili',
+            '2026-03-19' => 'Hari Suci Nyepi Tahun Baru Saka 1948',
+            '2026-03-20' => 'Hari Raya Idul Fitri 1447 Hijriah',
+            '2026-03-21' => 'Hari Raya Idul Fitri 1447 Hijriah',
+            '2026-03-22' => 'Hari Raya Idul Fitri 1447 Hijriah',
+            '2026-03-23' => 'Hari Raya Idul Fitri 1447 Hijriah',
+            '2026-03-24' => 'Hari Raya Idul Fitri 1447 Hijriah',
+            '2026-03-25' => 'Hari Raya Idul Fitri 1447 Hijriah',
+            '2026-03-26' => 'Hari Raya Idul Fitri 1447 Hijriah',
+            '2026-04-03' => 'Wafat Yesus Kristus',
+            '2026-04-05' => 'Kebangkitan Yesus Kristus (Paskah)',
+            '2026-05-01' => 'Hari Buruh Internasional',
+            '2026-05-14' => 'Kenaikan Yesus Kristus',
+            '2026-05-27' => 'Hari Raya Idul Adha 1447 H',
+            '2026-05-31' => 'Hari Raya Waisak 2570 BE',
+            '2026-06-01' => 'Hari Lahir Pancasila',
+            '2026-06-16' => 'Tahun Baru Islam 1448 H',
+            '2026-08-17' => 'Hari Kemerdekaan Republik Indonesia',
+            '2026-08-25' => 'Maulid Nabi Muhammad S.A.W',
+            '2026-12-24' => 'Libur Raya Natal',
+            '2026-12-25' => 'Libur Raya Natal',
+            '2026-12-30' => 'Libur Tahun Baru Masehi 2027',
+            '2026-12-31' => 'Libur Tahun Baru Masehi 2027',
+        ];
+    }
+
     // 2. Jadwal Mengajar (Membaca tabel teaching_schedules hasil import Excel/PDF oleh WRM & AA)
     $todayKey = now()->timezone('Asia/Jakarta')->format('Y-m-d');
     $schedulesPayload = [];
@@ -95,30 +237,37 @@
 
             if (!empty($r->schedule_date)) {
                 $dKey = Carbon::parse($r->schedule_date)->format('Y-m-d');
+                if (isset($holidayMap[$dKey])) {
+                    continue;
+                }
                 $schedulesPayload[$dKey][] = $item;
             } elseif ($r->day_of_week !== null) {
                 $weeklySchedules[(int) $r->day_of_week][] = $item;
             }
         }
     } else {
-        // Fallback sampel jadwal realistis sebelum migrasi teaching_schedules dijalankan
         $sampleBook1 = $assignedBooksQuery->first()->title ?? 'Modul Pembelajaran 1';
-        $schedulesPayload[$todayKey] = [
-            [
-                'time' => '09:00 - 10:30',
-                'class_name' => 'Sesi Kelas Pagi — Batch A',
-                'topic' => 'Percakapan Dasar & Kosakata',
-                'book_title' => $sampleBook1,
-                'student_count' => max($totalStudentsCount, 1),
-                'valid_until' => null,
-            ],
-        ];
+        if (!isset($holidayMap[$todayKey])) {
+            $schedulesPayload[$todayKey] = [
+                [
+                    'time' => '09:00 - 10:30',
+                    'class_name' => 'Sesi Kelas Pagi — Batch A',
+                    'topic' => 'Percakapan Dasar & Kosakata',
+                    'book_title' => $sampleBook1,
+                    'student_count' => max($totalStudentsCount, 1),
+                    'valid_until' => null,
+                ],
+            ];
+        }
     }
 
     // Gabungkan jadwal tambahan yang disimpan di session jika belum ada tabel teaching_schedules
     foreach (session('pengajar_schedules_' . $tId, []) as $s) {
         if (!empty($s['schedule_date'])) {
             $dKey = Carbon::parse($s['schedule_date'])->format('Y-m-d');
+            if (isset($holidayMap[$dKey])) {
+                continue;
+            }
             $schedulesPayload[$dKey][] = [
                 'time' => substr((string) ($s['start_time'] ?? '09:00'), 0, 5) . ' - ' . substr((string) ($s['end_time'] ?? '10:30'), 0, 5),
                 'class_name' => $s['class_name'] ?? 'Kelas Pembelajaran',
@@ -179,7 +328,7 @@
                             </div>
                             <span class="badge rounded-pill fw-semibold"
                                 style="background-color: #EEF0FA; color: #120D54; font-size: 0.7rem;">
-                                WRM &amp; AA
+                                WRM & AA
                             </span>
                         </div>
                         <div class="small fw-semibold text-muted mb-1">Buku Pembelajaran</div>
@@ -277,12 +426,12 @@
                 </div>
             </div>
 
-            {{-- 3. KALENDER JADWAL MENGAJAR & DETAIL JADWAL PER JAM --}}
-            <div class="row g-4 mb-4">
+            {{-- 3. KALENDER JADWAL MENGAJAR & DETAIL JADWAL PER JAM (FIXED HEIGHT + SCROLL) --}}
+            <div class="row g-4 mb-4 td-cal-row">
                 {{-- Kalender --}}
                 <div class="col-12 col-lg-7">
-                    <div class="td-card p-4 h-100">
-                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <div class="td-card p-4 td-cal-fixed-card">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 flex-shrink-0">
                             <div>
                                 <h5 class="fw-bold text-dark fs-6 mb-1">Kalender Jadwal Mengajar</h5>
                                 <div id="tdCalMonthLabel" class="fw-bold small" style="color: #120D54;"></div>
@@ -307,24 +456,34 @@
                             </div>
                         </div>
 
-                        <div id="tdCalendarGrid" class="td-cal-grid"></div>
+                        <div class="flex-grow-1 overflow-auto">
+                            <div id="tdCalendarGrid" class="td-cal-grid"></div>
+                        </div>
+
+                        {{-- Legenda Hari Libur Nasional --}}
+                        <div class="td-cal-legend flex-shrink-0">
+                            <span class="td-cal-legend-dot"></span>
+                            <span>Hari Libur Nasional</span>
+                        </div>
                     </div>
                 </div>
 
-                {{-- Detail Jadwal Per Jam --}}
+                {{-- Detail Jadwal Per Jam (Scroll khusus di list ini) --}}
                 <div class="col-12 col-lg-5">
-                    <div class="td-card p-4 h-100">
-                        <h5 class="fw-bold text-dark fs-6 mb-2">Detail Jadwal Per Jam</h5>
-                        <div class="d-flex align-items-center gap-2 mb-3">
-                            <i class="bi bi-calendar-event" style="color: #120D54;"></i>
-                            <span id="tdDetailDateLabel" class="fw-semibold small text-dark"></span>
-                            <span id="tdDetailSessionBadge" class="badge rounded-pill fw-semibold"
-                                style="background-color: #EEF0FA; color: #120D54; font-size: 0.7rem;">
-                                0 Sesi
-                            </span>
+                    <div class="td-card p-4 td-cal-fixed-card">
+                        <div class="flex-shrink-0">
+                            <h5 class="fw-bold text-dark fs-6 mb-2">Detail Jadwal Per Jam</h5>
+                            <div class="d-flex align-items-center gap-2 mb-3">
+                                <i class="bi bi-calendar-event" style="color: #120D54;"></i>
+                                <span id="tdDetailDateLabel" class="fw-semibold small text-dark"></span>
+                                <span id="tdDetailSessionBadge" class="badge rounded-pill fw-semibold"
+                                    style="background-color: #EEF0FA; color: #120D54; font-size: 0.7rem;">
+                                    0 Sesi
+                                </span>
+                            </div>
                         </div>
 
-                        <div id="tdSessionListContainer" class="d-flex flex-column gap-2"></div>
+                        <div id="tdSessionListContainer" class="d-flex flex-column gap-2 td-session-scroll"></div>
                     </div>
                 </div>
             </div>
@@ -388,7 +547,7 @@
                             <h5 class="fw-bold text-dark fs-6 mb-0">Riwayat Assign Tugas kepada Murid</h5>
                             <a href="{{ $assignBukuUrl }}" class="small fw-semibold text-decoration-none"
                                 style="color: #120D54;">
-                                Lihat Semua &rarr;
+                                Lihat Semua →
                             </a>
                         </div>
 
@@ -450,6 +609,114 @@
     <script>
         window.TD_SCHEDULES = @json($schedulesPayload);
         window.TD_WEEKLY_SCHEDULES = @json($weeklySchedules);
+        window.TD_HOLIDAYS = @json($holidayMap);
     </script>
     @vite('resources/js/teacher-dashboard.js')
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const holidays = window.TD_HOLIDAYS || {};
+            const grid = document.getElementById('tdCalendarGrid');
+            const monthLabel = document.getElementById('tdCalMonthLabel');
+            const sessionContainer = document.getElementById('tdSessionListContainer');
+            const sessionBadge = document.getElementById('tdDetailSessionBadge');
+
+            const monthMapId = {
+                'januari': 0, 'january': 0,
+                'februari': 1, 'february': 1,
+                'maret': 2, 'march': 2,
+                'april': 3,
+                'mei': 4, 'may': 4,
+                'juni': 5, 'june': 5,
+                'juli': 6, 'july': 6,
+                'agustus': 7, 'august': 7,
+                'september': 8,
+                'oktober': 9, 'october': 9,
+                'november': 10,
+                'desember': 11, 'december': 11
+            };
+
+            function getCurrentYearMonth() {
+                const txt = (monthLabel?.textContent || '').trim().toLowerCase();
+                const yearMatch = txt.match(/\b(20\d{2})\b/);
+                const year = yearMatch ? parseInt(yearMatch[1], 10) : new Date().getFullYear();
+                let month = new Date().getMonth();
+                for (const [name, idx] of Object.entries(monthMapId)) {
+                    if (txt.includes(name)) {
+                        month = idx;
+                        break;
+                    }
+                }
+                return { year, month };
+            }
+
+            function pad2(n) {
+                return String(n).padStart(2, '0');
+            }
+
+            function markHolidayCells() {
+                if (!grid) return;
+                const { year, month } = getCurrentYearMonth();
+
+                grid.querySelectorAll('button, .td-cal-day, [data-date]').forEach((el) => {
+                    let dateStr = el.dataset.date || '';
+
+                    if (!dateStr) {
+                        const numText = (el.textContent || '').replace(/[^\d]/g, '').trim();
+                        const dayNum = parseInt(numText, 10);
+                        if (!dayNum || dayNum < 1 || dayNum > 31) return;
+                        dateStr = `${year}-${pad2(month + 1)}-${pad2(dayNum)}`;
+                    }
+
+                    const holidayTitle = holidays[dateStr];
+                    if (holidayTitle) {
+                        el.classList.add('is-holiday');
+                        el.title = `LIBUR: ${holidayTitle}`;
+                        el.style.setProperty('background-color', '#fee2e2', 'important');
+                        el.style.setProperty('border', '1.5px solid #fca5a5', 'important');
+                        el.style.setProperty('color', '#dc2626', 'important');
+                        el.style.setProperty('font-weight', '700', 'important');
+                        el.style.setProperty('width', '38px', 'important');
+                        el.style.setProperty('height', '38px', 'important');
+                        el.style.setProperty('aspect-ratio', '1 / 1', 'important');
+                        el.style.setProperty('padding', '0', 'important');
+                        el.style.setProperty('margin', '0 auto', 'important');
+                        el.style.setProperty('border-radius', '50%', 'important');
+                        el.style.setProperty('display', 'inline-flex', 'important');
+                        el.style.setProperty('align-items', 'center', 'important');
+                        el.style.setProperty('justify-content', 'center', 'important');
+                        el.style.setProperty('justify-self', 'center', 'important');
+                        el.style.setProperty('align-self', 'center', 'important');
+                        el.dataset.holidayDate = dateStr;
+                        el.dataset.holidayTitle = holidayTitle;
+                    }
+                });
+            }
+
+            if (grid) {
+                grid.addEventListener('click', (e) => {
+                    const target = e.target.closest('[data-holiday-date], .is-holiday');
+                    if (target && target.dataset.holidayTitle && sessionContainer) {
+                        setTimeout(() => {
+                            if (sessionBadge) {
+                                sessionBadge.textContent = 'LIBUR';
+                                sessionBadge.style.backgroundColor = '#fee2e2';
+                                sessionBadge.style.color = '#dc2626';
+                            }
+                            sessionContainer.innerHTML = `
+                                <div class="td-holiday-alert-box">
+                                    <div class="fw-bold"><i class="bi bi-calendar-x me-1"></i> HARI LIBUR NASIONAL</div>
+                                    <div class="small mt-1">${target.dataset.holidayTitle}</div>
+                                </div>
+                            `;
+                        }, 30);
+                    }
+                });
+
+                const observer = new MutationObserver(() => markHolidayCells());
+                observer.observe(grid, { childList: true, subtree: true });
+            }
+
+            markHolidayCells();
+        });
+    </script>
 @endsection
