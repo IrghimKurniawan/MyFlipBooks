@@ -36,7 +36,11 @@ use App\Http\Controllers\Wrm\CppGroupOptionController;
 use App\Http\Controllers\Wrm\UserManagementController;
 use App\Http\Controllers\Wrm\WrmDashboardController;
 use Illuminate\Support\Facades\Route;
+<<<<<<< HEAD
 use App\Http\Controllers\BookAccessCodeController;
+=======
+use App\Http\Controllers\Cpp\CppActivityLogController;
+>>>>>>> 09ac0666063be08e61116aa5356560d598af40ff
 
 /*
 |--------------------------------------------------------------------------
@@ -126,6 +130,8 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::resource('groups', CppGroupController::class)
                 ->except(['show'])
                 ->parameters(['groups' => 'group']);
+            Route::get('/activities', [CppActivityLogController::class, 'index'])
+                ->name('activities.index');
         });
 
     /*
