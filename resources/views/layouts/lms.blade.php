@@ -974,6 +974,15 @@
 
                             <form action="{{ route('logout', [], false) }}" method="POST" class="mb-0">
                                 @csrf
+                                @if ($role === 'murid')
+                                    <a href="{{ route('murid.profile', [], false) }}"
+                                        class="dropdown-item rounded-3 py-2">
+
+                                        <i class="bi bi-person me-2"></i>
+                                        Profil Saya
+
+                                    </a>
+                                @endif
                                 <button type="submit" class="dropdown-item text-danger profile-logout">
                                     <i class="bi bi-box-arrow-right me-2"></i>
                                     Logout

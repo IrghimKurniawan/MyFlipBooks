@@ -38,6 +38,7 @@ use App\Http\Controllers\Wrm\CppGroupOptionController;
 use App\Http\Controllers\Wrm\UserManagementController;
 use App\Http\Controllers\Wrm\WrmDashboardController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\MuridProfileController;
 
 /*
 |--------------------------------------------------------------------------
@@ -79,19 +80,19 @@ Route::prefix('guest-chat')
             ->name('admin.')
             ->middleware(['auth', 'active', 'role:wrm,aa'])
             ->group(function () {
-                Route::view('/', 'guest-chat.index')->name('index');
-                Route::get('/inbox', [GuestSupportChatController::class, 'inbox'])->name('inbox');
-                Route::post('/auth', [GuestSupportChatController::class, 'authAdmin'])
-                    ->middleware('throttle:30,1')
-                    ->name('auth');
-                Route::get('/{conversation}/messages', [GuestSupportChatController::class, 'adminMessages'])
-                    ->whereUuid('conversation')
-                    ->name('messages');
-                Route::post('/{conversation}/messages', [GuestSupportChatController::class, 'adminSend'])
-                    ->whereUuid('conversation')
-                    ->middleware('throttle:30,1')
-                    ->name('send');
-            });
+            Route::view('/', 'guest-chat.index')->name('index');
+            Route::get('/inbox', [GuestSupportChatController::class, 'inbox'])->name('inbox');
+            Route::post('/auth', [GuestSupportChatController::class, 'authAdmin'])
+                ->middleware('throttle:30,1')
+                ->name('auth');
+            Route::get('/{conversation}/messages', [GuestSupportChatController::class, 'adminMessages'])
+                ->whereUuid('conversation')
+                ->name('messages');
+            Route::post('/{conversation}/messages', [GuestSupportChatController::class, 'adminSend'])
+                ->whereUuid('conversation')
+                ->middleware('throttle:30,1')
+                ->name('send');
+        });
     });
 
 /*
@@ -407,6 +408,8 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/quizzes/{sessionId}/answer', [QuizPlayController::class, 'answer'])
                 ->whereNumber('sessionId')
                 ->name('quizzes.answer');
+            Route::get('/profile', [MuridProfileController::class, 'show'])
+                ->name('profile');
         });
 
     /*
