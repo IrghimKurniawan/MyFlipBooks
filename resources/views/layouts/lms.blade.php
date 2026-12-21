@@ -604,21 +604,13 @@
             border-color: #bfdbfe;
         }
 
-        .lms-main {
-            display: flex;
-            flex-direction: column;
-        }
-
-        .lms-content {
-            flex: 1;
-        }
-
         .lms-footer {
+            flex-shrink: 0;
             padding: 16px 20px;
-            border-top: 1px solid #e5e7eb;
+            border-top: 1px solid var(--lms-border);
             background: #ffffff;
             text-align: center;
-            color: #94a3b8;
+            color: #64748b;
             font-size: 12px;
         }
     </style>
@@ -677,44 +669,7 @@
                     <span>Dashboard</span>
                 </a>
 
-                @if (in_array($role ?? (auth()->user()->role ?? ''), ['manager_marketing', 'marketing_so', 'marketing_sc', 'marketing_sosmed'], true))
-                    <div class="menu-title">Marketing</div>
-                    <div class="submenu">
-                        <a href="{{ route('marketing.peserta-baru.create', [], false) }}"
-                            class="menu-link {{ request()->routeIs('marketing.peserta-baru.*') ? 'active' : '' }}">
-                            <i class="bi bi-person-plus"></i>
-                            Daftar Peserta Baru
-                        </a>
-                    </div>
-
-                    <div class="menu-title">Database Marketing</div>
-                    <div class="submenu">
-                        <a href="{{ route('marketing.database.index', ['category' => 'leads'], false) }}"
-                            class="menu-link {{ request()->is('marketing/database/leads*') ? 'active' : '' }}">
-                            <i class="bi bi-people"></i>
-                            Leads Baru Semua Platform
-                        </a>
-                        <a href="{{ route('marketing.database.index', ['category' => 'closing'], false) }}"
-                            class="menu-link {{ request()->is('marketing/database/closing*') ? 'active' : '' }}">
-                            <i class="bi bi-graph-up-arrow"></i>
-                            Closing &amp; Closing Rate
-                        </a>
-                        <a href="{{ route('marketing.database.index', ['category' => 'survey'], false) }}"
-                            class="menu-link {{ request()->is('marketing/database/survey*') ? 'active' : '' }}">
-                            <i class="bi bi-star"></i>
-                            Survey After Sales
-                        </a>
-                        <a href="{{ route('marketing.database.index', ['category' => 'pendatang'], false) }}"
-                            class="menu-link {{ request()->is('marketing/database/pendatang*') ? 'active' : '' }}">
-                            <i class="bi bi-person-walking"></i>
-                            Database Pendatang
-                        </a>
-                        <a href="{{ route('marketing.database.index', ['category' => 'corporate_trial'], false) }}"
-                            class="menu-link {{ request()->is('marketing/database/corporate_trial*') ? 'active' : '' }}">
-                            <i class="bi bi-building"></i>
-                            Corporate &amp; Trial Class
-                        </a>
-                    </div>
+                @if ($role === 'princecpp')
 
                     <div class="menu-title">Manajemen CPP</div>
 <<<<<<< HEAD
@@ -726,16 +681,17 @@
 =======
 
                     <div class="submenu">
+
+                        <a href="{{ route('book-access-codes.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('book-access-codes.*') ? 'active' : '' }}">
+                            <i class="bi bi-key"></i>
+                            <span>Kode Akses Buku</span>
+                        </a>
+
                         <a href="{{ route('princecpp.stocks.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('princecpp.stocks.*') ? 'active' : '' }}">
                             <i class="bi bi-box-seam"></i>
                             <span>Stok Buku</span>
-                        </a>
-
-                        <a href="{{ route('princecpp.activities.index', [], false) }}"
-                            class="menu-link {{ request()->routeIs('princecpp.activities.*') ? 'active' : '' }}">
-                            <i class="bi bi-clock-history"></i>
-                            <span>Riwayat Aktivitas</span>
                         </a>
 
                         <a href="{{ route('princecpp.groups.index', [], false) }}"
@@ -744,12 +700,74 @@
                             <span>Kelola Grup</span>
                         </a>
 
+<<<<<<< HEAD
                         <a href="{{ route('book-access-codes.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('book-access-codes.*') ? 'active' : '' }}">
                             <i class="bi bi-key"></i>
                             <span>Kode Akses Buku</span>
 >>>>>>> 7574be4200905c864ff843d4cdeffa908d63a7b0
+=======
+                        <a href="{{ route('princecpp.activities.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('princecpp.activities.*') ? 'active' : '' }}">
+                            <i class="bi bi-clock-history"></i>
+                            <span>Riwayat Aktivitas</span>
+>>>>>>> 52b0688e6eeea9e9d9bca4e77c089a48d6518fae
                         </a>
+
+                    </div>
+                @elseif ($user->isMarketing())
+                    <div class="menu-title">Marketing</div>
+
+                    <div class="submenu">
+
+                        <a href="{{ route('marketing.peserta-baru.create', [], false) }}"
+                            class="menu-link {{ request()->routeIs('marketing.peserta-baru.*') ? 'active' : '' }}">
+                            <i class="bi bi-person-plus"></i>
+                            <span>Daftar Peserta Baru</span>
+                        </a>
+
+                        <a href="{{ route('princecpp.stocks.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('princecpp.stocks.*') ? 'active' : '' }}">
+                            <i class="bi bi-box-seam"></i>
+                            <span>Stok Buku</span>
+                        </a>
+
+                    </div>
+
+                    <div class="menu-title">Database Marketing</div>
+
+                    <div class="submenu">
+
+                        <a href="{{ route('marketing.database.index', ['category' => 'leads'], false) }}"
+                            class="menu-link {{ request()->is('marketing/database/leads*') ? 'active' : '' }}">
+                            <i class="bi bi-people"></i>
+                            <span>Leads Baru Semua Platform</span>
+                        </a>
+
+                        <a href="{{ route('marketing.database.index', ['category' => 'closing'], false) }}"
+                            class="menu-link {{ request()->is('marketing/database/closing*') ? 'active' : '' }}">
+                            <i class="bi bi-graph-up-arrow"></i>
+                            <span>Closing &amp; Closing Rate</span>
+                        </a>
+
+                        <a href="{{ route('marketing.database.index', ['category' => 'survey'], false) }}"
+                            class="menu-link {{ request()->is('marketing/database/survey*') ? 'active' : '' }}">
+                            <i class="bi bi-star"></i>
+                            <span>Survey After Sales</span>
+                        </a>
+
+                        <a href="{{ route('marketing.database.index', ['category' => 'pendatang'], false) }}"
+                            class="menu-link {{ request()->is('marketing/database/pendatang*') ? 'active' : '' }}">
+                            <i class="bi bi-person-walking"></i>
+                            <span>Database Pendatang</span>
+                        </a>
+
+                        <a href="{{ route('marketing.database.index', ['category' => 'corporate_trial'], false) }}"
+                            class="menu-link {{ request()->is('marketing/database/corporate_trial*') ? 'active' : '' }}">
+                            <i class="bi bi-building"></i>
+                            <span>Corporate &amp; Trial Class</span>
+                        </a>
+
                     </div>
                 @else
                     <div class="menu-title">Pembelajaran</div>
@@ -1032,17 +1050,16 @@
 
                             <hr class="dropdown-divider">
 
+                            @if ($role === 'murid')
+                                <a href="{{ route('murid.profile', [], false) }}"
+                                    class="dropdown-item rounded-3 py-2">
+                                    <i class="bi bi-person me-2"></i>
+                                    Profil Saya
+                                </a>
+                            @endif
+
                             <form action="{{ route('logout', [], false) }}" method="POST" class="mb-0">
                                 @csrf
-                                @if ($role === 'murid')
-                                    <a href="{{ route('murid.profile', [], false) }}"
-                                        class="dropdown-item rounded-3 py-2">
-
-                                        <i class="bi bi-person me-2"></i>
-                                        Profil Saya
-
-                                    </a>
-                                @endif
                                 <button type="submit" class="dropdown-item text-danger profile-logout">
                                     <i class="bi bi-box-arrow-right me-2"></i>
                                     Logout
@@ -1069,12 +1086,13 @@
 
             </main>
 
+            <footer class="lms-footer">
+                &copy; {{ now()->timezone('Asia/Jakarta')->year }} <strong>WRM.</strong> All rights reserved.
+            </footer>
+
         </div>
 
     </div>
-    <footer class="lms-footer">
-        &copy; {{ now()->year }} <strong>WRM.</strong> All rights reserved.
-    </footer>
 
 
     {{-- MOBILE SIDEBAR & NOTIF POPOVER SCRIPT --}}
@@ -1087,9 +1105,12 @@
             const overlay = document.getElementById('sidebarOverlay');
 
             function setSidebar(open) {
+                if (!sidebar || !overlay || !toggle) return;
+
                 sidebar.classList.toggle('show', open);
                 overlay.classList.toggle('show', open);
                 toggle.setAttribute('aria-expanded', String(open));
+                toggle.setAttribute('aria-label', open ? 'Tutup menu' : 'Buka menu');
             }
 
             if (toggle && sidebar && overlay) {
@@ -1142,7 +1163,6 @@
         });
     </script>
 
-    @stack('scripts')
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     @auth
@@ -1159,7 +1179,7 @@
 
     @endauth
 
-    @vite('resources/js/support-chat.js')
+    @stack('scripts')
 </body>
 
 </html>
