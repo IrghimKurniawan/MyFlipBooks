@@ -77,6 +77,8 @@ class DatabaseInputController extends Controller
     {
         $user = $request->user();
         $this->authorizeWriter($user);
+        $categoryAliases = ['survey' => 'after_sales', 'pendatang' => 'visitors'];
+        $category = $categoryAliases[$category] ?? $category;
         abort_unless(array_key_exists($category, $this->configs), 404);
 
         $cfg = $this->configs[$category];
@@ -112,6 +114,8 @@ class DatabaseInputController extends Controller
     {
         $user = $request->user();
         $this->authorizeWriter($user);
+        $categoryAliases = ['survey' => 'after_sales', 'pendatang' => 'visitors'];
+        $category = $categoryAliases[$category] ?? $category;
         abort_unless(array_key_exists($category, $this->configs), 404);
 
         $cfg = $this->configs[$category];
@@ -136,7 +140,7 @@ class DatabaseInputController extends Controller
         $this->createRecordFromRow($validated, $recordType, $user, $request->boolean('is_closing'));
 
         return redirect()
-            ->route('marketing.database.create', $category)
+            ->route('marketing.database.index', $category)
             ->with('success', 'Data ' . $cfg['page_title'] . ' (' . $validated['full_name'] . ') berhasil disimpan.');
     }
 
@@ -144,6 +148,8 @@ class DatabaseInputController extends Controller
     {
         $user = $request->user();
         $this->authorizeWriter($user);
+        $categoryAliases = ['survey' => 'after_sales', 'pendatang' => 'visitors'];
+        $category = $categoryAliases[$category] ?? $category;
         abort_unless(array_key_exists($category, $this->configs), 404);
 
         $cfg = $this->configs[$category];
@@ -185,6 +191,11 @@ class DatabaseInputController extends Controller
         $importedSheetRows = [];
 
         foreach ($rows as $row) {
+            foreach ($row as $k => $v) {
+                if (is_string($v)) {
+                    $row[$k] = $this->sanitizeSheetValue($v);
+                }
+            }
             $name = $this->extractNameFromRow($row);
             if ($name === '') {
                 continue;
@@ -262,7 +273,7 @@ class DatabaseInputController extends Controller
         }
 
         return redirect()
-            ->route('marketing.database.create', $category)
+            ->route('marketing.database.index', $category)
             ->with('success', $importedCount . ' baris data dari sheet (' . $file->getClientOriginalName() . ') berhasil diimport dan ditampilkan di bawah.')
             ->with('imported_sheet_rows', array_slice($importedSheetRows, 0, 100))
             ->with('imported_sheet_name', $file->getClientOriginalName());
@@ -557,8 +568,10 @@ class DatabaseInputController extends Controller
                     if ($inlineTexts) {
                         $val = implode('', array_map(fn ($t) => (string) $t, $inlineTexts));
                     }
+                } elseif ($type === 'e') {
+                    $val = '';
                 } else {
-                    $val = (string) ($cNode->v ?? '');
+                    $val = $this->sanitizeSheetValue((string) ($cNode->v ?? ''));
                 }
                 $rowCells[$colIdx] = trim($val);
             }
@@ -713,6 +726,8 @@ class DatabaseInputController extends Controller
     {
         $user = $request->user();
         $this->authorizeWriter($user);
+        $categoryAliases = ['survey' => 'after_sales', 'pendatang' => 'visitors'];
+        $category = $categoryAliases[$category] ?? $category;
         abort_unless(array_key_exists($category, $this->configs), 404);
 
         $validated = $request->validate([
@@ -739,5 +754,17 @@ class DatabaseInputController extends Controller
         ]);
 
         return back()->with('success', 'Detail peserta (' . $record->full_name . ') berhasil di-send ke ' . strtoupper($target) . '.');
+    }
+
+    private function sanitizeSheetValue($value): string
+    {
+        $val = trim((string) $value);
+        if ($val === '') {
+            return '';
+        }
+        if (preg_match('/^#(DIV\/0!|VALUE!|REF!|N\/A|NAME\?|NUM!|NULL!)$/i', $val)) {
+            return '';
+        }
+        return $val;
     }
 }

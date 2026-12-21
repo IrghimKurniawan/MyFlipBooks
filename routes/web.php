@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 // ============================
 // IMPORT CONTROLLERS
@@ -293,6 +293,9 @@ Route::middleware(['auth', 'active'])->group(function () {
                 ->name('database.store');
             Route::post('/database/{category}/import', [\App\Http\Controllers\Marketing\DatabaseInputController::class, 'importExcel'])
                 ->name('database.import');
+            Route::post('/database/{category}/{recordId}/send', [\App\Http\Controllers\Marketing\DatabaseInputController::class, 'sendRecord'])
+                ->whereNumber('recordId')
+                ->name('database.send');
         });
 
     /*
@@ -438,6 +441,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->group(function () {
             // Dashboard
             Route::get('/dashboard', [MuridDashboardController::class, 'index'])->name('dashboard');
+            Route::get('/history', [MuridDashboardController::class, 'history'])->name('history');
 
             // Daftar Quiz
             Route::get('/quizzes', [StudentQuizController::class, 'index'])->name('quizzes.index');
@@ -458,6 +462,9 @@ Route::middleware(['auth', 'active'])->group(function () {
                 ->name('quizzes.answer');
             Route::get('/profile', [MuridProfileController::class, 'show'])
                 ->name('profile');
+            Route::get('/profile', [MuridProfileController::class, 'show'])->name('profile');
+            Route::put('/profile', [MuridProfileController::class, 'update'])->name('profile.update');
+
         });
 
     /*

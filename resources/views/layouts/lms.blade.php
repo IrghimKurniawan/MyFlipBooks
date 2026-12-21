@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="id">
 
 <head>
@@ -672,6 +672,13 @@
                 @if ($role === 'princecpp')
 
                     <div class="menu-title">Manajemen CPP</div>
+<<<<<<< HEAD
+                    <div class="submenu">
+                        <a href="{{ route('princecpp.stocks.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('princecpp.stocks.*') ? 'active' : '' }}">
+                            <i class="bi bi-journal-bookmark"></i>
+                            Stok Buku
+=======
 
                     <div class="submenu">
 
@@ -703,10 +710,18 @@
                             <span>Kelola Grup</span>
                         </a>
 
+<<<<<<< HEAD
+                        <a href="{{ route('book-access-codes.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('book-access-codes.*') ? 'active' : '' }}">
+                            <i class="bi bi-key"></i>
+                            <span>Kode Akses Buku</span>
+>>>>>>> 7574be4200905c864ff843d4cdeffa908d63a7b0
+=======
                         <a href="{{ route('princecpp.activities.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('princecpp.activities.*') ? 'active' : '' }}">
                             <i class="bi bi-clock-history"></i>
                             <span>Riwayat Aktivitas</span>
+>>>>>>> 52b0688e6eeea9e9d9bca4e77c089a48d6518fae
                         </a>
 
                     </div>
@@ -849,6 +864,17 @@
                             <span>Mini Games</span>
                         </a>
                     </div>
+                    @if ($role === 'murid')
+                        <div class="menu-title">History</div>
+
+                        <div class="submenu">
+                            <a href="{{ route('murid.history', [], false) }}"
+                                class="menu-link {{ request()->routeIs('murid.history*') ? 'active' : '' }}">
+                                <i class="bi bi-clock-history"></i>
+                                Sudah Dikerjakan
+                            </a>
+                        </div>
+                    @endif
 
                     @if (in_array($role, ['wrm', 'aa'], true))
                         <div class="menu-title">Manajemen Akses</div>
@@ -1167,3 +1193,4 @@
 </body>
 
 </html>
+

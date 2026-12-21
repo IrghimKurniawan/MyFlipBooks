@@ -32,6 +32,22 @@ class WrmDashboardController extends Controller
             ->whereRaw('LOWER(role) = ?', ['murid'])
             ->get();
 
+                $assignedStudents = \Illuminate\Support\Facades\Schema::hasTable('marketing_records')
+            ? \App\Models\MarketingRecord::query()
+                ->where('record_type', 'student_registration')
+                ->where('status', 'siap_assign')
+                ->whereNotNull('language_1')
+                ->whereNotNull('registered_branch_1')
+                ->where(function ($q) {
+                    $q->where('sent_to_role', 'like', '%wrm%')
+                        ->orWhere('assigned_roles', 'like', '%wrm%');
+                })
+                ->latest('sent_at')
+                ->latest('id')
+                ->limit(100)
+                ->get()
+            : collect();
+
         $countStats = function ($usersCollection) use ($now) {
             $total = $usersCollection->count();
             $aktif = 0;
@@ -232,6 +248,7 @@ class WrmDashboardController extends Controller
             'staffStats',
             'pengajarStats',
             'muridStats',
+            'assignedStudents',
             'totalStorageBytes',
             'folderSummaries',
             'topFolder',

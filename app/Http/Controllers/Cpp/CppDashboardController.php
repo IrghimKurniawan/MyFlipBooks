@@ -38,9 +38,26 @@ class CppDashboardController extends Controller
             ->limit(5)
             ->get();
 
+                $assignedStudents = \Illuminate\Support\Facades\Schema::hasTable('marketing_records')
+            ? \App\Models\MarketingRecord::query()
+                ->where('record_type', 'student_registration')
+                ->where('status', 'siap_assign')
+                ->whereNotNull('language_1')
+                ->whereNotNull('registered_branch_1')
+                ->where(function ($q) {
+                    $q->where('sent_to_role', 'like', '%cpp%')
+                        ->orWhere('assigned_roles', 'like', '%cpp%');
+                })
+                ->latest('sent_at')
+                ->latest('id')
+                ->limit(100)
+                ->get()
+            : collect();
+
         return view('dashboards.princecpp', compact(
             'stats',
-            'lowStockBooks'
+            'lowStockBooks',
+            'assignedStudents'
         ));
     }
 }
