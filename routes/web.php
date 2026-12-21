@@ -506,6 +506,9 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->group(function () {
             Route::get('/', [GradeController::class, 'index'])->name('index');
             Route::get('/export/pdf', [GradeController::class, 'exportPdf'])->name('export.pdf');
+            Route::post('/export/pdf', [GradeController::class, 'exportPdf'])
+                ->middleware('role:wrm,aa,pengajar')
+                ->name('export.pdf.details');
             Route::post('/', [GradeController::class, 'store'])
                 ->middleware('role:wrm,aa')
                 ->name('store');

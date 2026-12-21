@@ -2,14 +2,33 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CppGroup;
 use App\Models\Grade;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Str;
+use App\Models\CppGroupOption;
 
 class GradeController extends Controller
 {
+    private const QUALITY_STATUSES = [
+        'Kualitas Baik',
+        'Kualitas Kurang (Perlu Penguatan)',
+    ];
+
+    private const QUALITY_CATEGORIES = [
+        'Kualitas Baik',
+        'Review Materi',
+        'Pendampingan Ritme Belajar Bertahap',
+        'Absensi Peserta',
+        'Penguatan Motivasi & Konsistensi Belajar',
+        'Penyesuaian Level & Usia',
+        'Masa Transisi Pengajar',
+    ];
+
     // ==========================
     // LIST NILAI
     // ==========================
@@ -69,18 +88,18 @@ class GradeController extends Controller
                 $q->where(
                     'title',
                     'like',
-                    '%'.$search.'%'
+                    '%' . $search . '%'
                 )->orWhereHas(
-                    'student',
-                    function ($student) use ($search) {
+                        'student',
+                        function ($student) use ($search) {
 
-                        $student->where(
-                            'name',
-                            'like',
-                            '%'.$search.'%'
-                        );
-                    }
-                );
+                            $student->where(
+                                'name',
+                                'like',
+                                '%' . $search . '%'
+                            );
+                        }
+                    );
             });
         }
 
@@ -123,13 +142,24 @@ class GradeController extends Controller
                 ->get(['id', 'name']);
         }
 
+        $skills = Grade::SKILLS;
+        $qualityStatuses = self::QUALITY_STATUSES;
+        $qualityCategories = self::QUALITY_CATEGORIES;
+        $branchOptions = CppGroupOption::where('category', 'branch')
+            ->orderBy('name')
+            ->pluck('name');
+
         return view('grades.index', compact(
             'grades',
             'totalGrades',
             'gradedCount',
             'averageScore',
             'students',
-            'teachers'
+            'teachers',
+            'skills',
+            'qualityStatuses',
+            'branchOptions',
+            'qualityCategories'
         ));
     }
 
@@ -180,183 +210,205 @@ class GradeController extends Controller
             ->paginate(15)->withQueryString();
 
         return view('grades.quiz', compact(
-            'grades', 'totalResults', 'averageScore', 'highestScore'
+            'grades',
+            'totalResults',
+            'averageScore',
+            'highestScore'
         ));
     }
 
     // ==========================
-    // TAMBAH DATA PENILAIAN
+    // TAMBAH NILAI AKADEMIK
     // ==========================
 
     public function store(Request $request)
     {
-        abort_unless(
-            in_array(
-                $request->user()->role,
-                ['wrm', 'aa'],
-                true
-            ),
-            403
-        );
+        abort_unless(in_array($request->user()->role, ['wrm', 'aa'], true), 403);
 
-        $validated = $request->validate([
-
+        $validated = $request->validate(array_merge([
             'student_id' => [
                 'required',
                 'integer',
-                Rule::exists('users', 'id')
-                    ->where('role', 'murid')
-                    ->whereNull('deleted_at'),
+                Rule::exists('users', 'id')->where('role', 'murid')->whereNull('deleted_at'),
             ],
-
             'teacher_id' => [
                 'required',
                 'integer',
-                Rule::exists('users', 'id')
-                    ->where('role', 'pengajar')
-                    ->whereNull('deleted_at'),
+                Rule::exists('users', 'id')->where('role', 'pengajar')->whereNull('deleted_at'),
             ],
-
             'title' => 'required|string|max:255',
-
             'type' => 'required|in:tugas',
+        ], $this->scoreRules()));
 
-            'score' => [
-                'nullable',
-                'numeric',
-                'between:0,100',
-                'decimal:0,2',
-            ],
+        Grade::create($this->normalizeScores($validated));
 
-        ]);
-
-        Grade::create($validated);
-
-        return redirect()
-            ->route('grades.index')
-            ->with(
-                'success',
-                'Data penilaian berhasil ditambahkan.'
-            );
+        return redirect()->route('grades.index')
+            ->with('success', 'Data penilaian berhasil ditambahkan.');
     }
 
     // ==========================
-    // UPDATE NILAI
+    // UPDATE NILAI AKADEMIK
     // ==========================
 
-    public function update(
-        Request $request,
-        Grade $grade
-    ) {
+    public function update(Request $request, Grade $grade)
+    {
         $user = $request->user();
 
-        $isAdmin = in_array(
-            $user->role,
-            ['wrm', 'aa'],
-            true
-        );
-
-        $isAssignedTeacher =
-            $user->role === 'pengajar'
+        $isAdmin = in_array($user->role, ['wrm', 'aa'], true);
+        $isAssignedTeacher = $user->role === 'pengajar'
             && (int) $grade->teacher_id === (int) $user->id;
 
-        abort_unless(
-            $isAdmin || $isAssignedTeacher,
-            403
-        );
+        abort_unless($isAdmin || $isAssignedTeacher, 403);
+
         abort_if(
             $grade->type !== 'tugas' || $grade->quiz_attempt_id !== null,
             422,
             'Nilai Quiz tidak dapat diubah melalui Rekapitulasi Nilai.'
         );
 
-        $validated = $request->validate([
+        $validated = $request->validate($this->scoreRules());
+        $values = $this->normalizeScores($validated, $grade);
 
-            'score' => [
-                'required',
-                'numeric',
-                'between:0,100',
-                'decimal:0,2',
-            ],
+        if ($values['score'] === null) {
+            throw ValidationException::withMessages([
+                'score' => 'Isi nilai umum atau keempat nilai aspek bahasa.',
+            ]);
+        }
 
-        ]);
+        $grade->update($values);
 
-        $grade->update([
-            'score' => $validated['score'],
-        ]);
-
-        return redirect()
-            ->route('grades.index')
-            ->with(
-                'success',
-                'Nilai berhasil diperbarui.'
-            );
+        return redirect()->route('grades.index')
+            ->with('success', 'Nilai berhasil diperbarui.');
     }
+
+    private function scoreRules(): array
+    {
+        $number = ['nullable', 'numeric', 'between:0,100', 'decimal:0,2'];
+
+        $rules = [
+            'score' => $number,
+            'evaluation_date' => ['nullable', 'date_format:Y-m-d'],
+        ];
+
+        foreach (array_keys(Grade::SKILLS) as $field) {
+            $rules[$field] = $number;
+        }
+
+        return $rules;
+    }
+
+    // Nilai lama tetap memakai score. Jika empat aspek diisi,
+    // score dihitung ulang oleh backend, bukan dipercaya dari browser.
+    private function normalizeScores(array $data, ?Grade $grade = null): array
+    {
+        $scores = [];
+
+        foreach (array_keys(Grade::SKILLS) as $field) {
+            $value = array_key_exists($field, $data)
+                ? $data[$field]
+                : $grade?->{$field};
+
+            $scores[$field] = $value === '' ? null : $value;
+        }
+
+        $filled = count(array_filter($scores, fn($value) => $value !== null));
+
+        if ($filled !== 0 && $filled !== count(Grade::SKILLS)) {
+            throw ValidationException::withMessages([
+                'score_listening' => 'Isi keempat nilai aspek bahasa, atau kosongkan semuanya untuk memakai nilai umum.',
+            ]);
+        }
+
+        if ($filled === count(Grade::SKILLS)) {
+            $data['score'] = round(array_sum($scores) / count($scores), 2);
+        } else {
+            $data['score'] = array_key_exists('score', $data)
+                ? $data['score']
+                : $grade?->score;
+        }
+
+        return array_merge($data, $scores);
+    }
+
+    // ==========================
+    // RAPOR INDIVIDUAL PDF
+    // ==========================
 
     public function exportPdf(Request $request)
     {
         $user = $request->user();
+        $isStudent = $user->role === 'murid';
 
-        $request->validate([
-            'search' => 'nullable|string|max:255',
-            'type' => 'nullable|in:tugas',
-            'student_id' => 'nullable|integer',
-            'cabang' => 'nullable|string|max:100',
-            'tanggal_lahir' => 'nullable|string|max:100',
-            'program_bahasa' => 'nullable|string|max:100',
-            'buku' => 'nullable|string|max:150',
-            'level' => 'nullable|string|max:100',
-            'periode_rekap' => 'nullable|string|max:100',
-            'pengajar' => 'nullable|string|max:100',
-            'score_listening' => 'nullable|numeric|min:0|max:100',
-            'score_reading' => 'nullable|numeric|min:0|max:100',
-            'score_writing' => 'nullable|numeric|min:0|max:100',
-            'score_speaking' => 'nullable|numeric|min:0|max:100',
-            'karakter_belajar' => 'nullable|string|max:2000',
-            'rekomendasi_pengajar' => 'nullable|string|max:2000',
-            'tanggal_terbit' => 'nullable|string|max:100',
-            'koordinator' => 'nullable|string|max:100',
-        ]);
+        abort_unless(
+            in_array($user->role, ['wrm', 'aa', 'pengajar', 'murid'], true),
+            403
+        );
 
-        $query = Grade::with([
-            'student',
-            'teacher',
-        ])->where('type', 'tugas');
+        // Data naratif hanya diterima dari staf melalui POST ber-CSRF.
+        // GET (termasuk milik murid) hanya mencetak data akademik yang tersedia.
+        $canProvideReportDetails = !$isStudent && $request->isMethod('post');
 
-        // ==========================
-        // ROLE ACCESS
-        // ==========================
-        switch ($user->role) {
-            case 'wrm':
-            case 'aa':
-                // Bisa melihat seluruh nilai
-                break;
+        $rules = [
+            'search' => ['nullable', 'string', 'max:255'],
+            'type' => ['nullable', Rule::in(['tugas'])],
+            'student_id' => [
+                Rule::requiredIf(!$isStudent),
+                'nullable',
+                'integer',
+                'min:1',
+            ],
+        ];
 
-            case 'pengajar':
-                $query->where('teacher_id', $user->id);
-                break;
+        if ($canProvideReportDetails) {
+            $rules = array_merge($rules, [
+                'cabang' => [
+                    'nullable',
+                    'string',
+                    'max:80',
+                    Rule::exists('cpp_group_options', 'name')
+                        ->where('category', 'branch'),
+                ],
+                'level' => ['nullable', 'string', 'max:100'],
+                'buku' => ['nullable', 'string', 'max:150'],
+                'paket_jp' => ['nullable', 'string', 'max:100'],
+                'quality_status' => ['nullable', Rule::in(self::QUALITY_STATUSES)],
+                'quality_category' => ['nullable', Rule::in(self::QUALITY_CATEGORIES)],
+                'quality_reason' => ['nullable', 'string', 'max:1500'],
+                'karakter_belajar' => ['nullable', 'string', 'max:1500'],
+                'rekomendasi_pengajar' => ['nullable', 'string', 'max:1500'],
+                'nama_administrasi' => ['nullable', 'string', 'max:100'],
+                'nama_supervisor' => [
+                    'nullable',
+                    'string',
+                    Rule::in(config('raport.supervisors', [])),
+                ],
+            ]);
 
-            case 'murid':
-                $query->where('student_id', $user->id)
-                    ->whereNotNull('score');
-                break;
-
-            default:
-                abort(403);
+            foreach (Grade::SKILLS as $skill) {
+                $rules[$skill['note']] = ['nullable', 'string', 'max:1000'];
+            }
         }
 
-        // ==========================
-        // FILTER PER murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed (RAPORT INDIVIDUAL)
-        // ==========================
-        if ($request->filled('student_id') && $user->role !== 'murid') {
-            $query->where('student_id', $request->input('student_id'));
+        $validated = $request->validate($rules);
+
+        if ($isStudent && isset($validated['student_id'])) {
+            abort_unless((int) $validated['student_id'] === (int) $user->id, 403);
         }
 
-        // ==========================
-        // SEARCH
-        // ==========================
-        if ($request->filled('search')) {
-            $search = $request->input('search');
+        $studentId = $isStudent ? $user->id : $validated['student_id'];
+
+        $query = Grade::with(['student', 'teacher'])
+            ->where('type', 'tugas')
+            ->where('student_id', $studentId);
+
+        if ($isStudent) {
+            $query->whereNotNull('score');
+        } elseif ($user->role === 'pengajar') {
+            $query->where('teacher_id', $user->id);
+        }
+
+        if (!empty($validated['search'])) {
+            $search = $validated['search'];
 
             $query->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
@@ -366,68 +418,92 @@ class GradeController extends Controller
             });
         }
 
-        // ==========================
-        // FILTER TYPE
-        // ==========================
-        if ($request->filled('type')) {
-            $query->where('type', $request->input('type'));
+        $grades = $query->orderByRaw('COALESCE(evaluation_date, DATE(created_at)) ASC')
+            ->orderBy('id')
+            ->get();
+
+        abort_if($grades->isEmpty(), 404, 'Tidak ada nilai peserta yang dapat dicetak.');
+
+        $student = $grades->first()->student;
+        $languages = config('folder.languages', []);
+        $languageCode = $student?->language;
+        $languageName = $languages[$languageCode] ?? $languageCode ?? '-';
+
+        // Jangan menebak cabang jika peserta berada di lebih dari satu cabang.
+        $branches = CppGroup::where('student_id', $studentId)
+            ->whereNotNull('branch')
+            ->where('branch', '!=', '')
+            ->distinct()
+            ->pluck('branch');
+
+        $branch = $validated['cabang']
+            ?? ($branches->count() === 1 ? $branches->first() : '-');
+
+        $teacherNames = $grades->map(fn($grade) => $grade->teacher?->name)
+            ->filter()
+            ->unique()
+            ->values()
+            ->implode(', ');
+
+        // Gunakan bulan evaluasi yang benar. Data lama memakai tanggal pencatatan.
+        $periodDates = $grades->map(function ($grade) {
+            return $grade->evaluation_date?->copy()
+                ?? $grade->created_at?->copy()->timezone('Asia/Jakarta');
+        })->filter()->sortBy(fn($date) => $date->timestamp)->values();
+
+        $firstMonth = $periodDates->first()?->locale('id')->translatedFormat('F Y');
+        $lastMonth = $periodDates->last()?->locale('id')->translatedFormat('F Y');
+
+        $period = $firstMonth === $lastMonth
+            ? ($firstMonth ?? '-')
+            : $firstMonth . ' – ' . $lastMonth;
+
+        $skills = Grade::SKILLS;
+        $skillAverages = [];
+        foreach (array_keys($skills) as $field) {
+            // Collection::avg mengabaikan NULL, tetapi tetap menghitung skor 0.
+            $skillAverages[$field] = $grades->avg($field);
         }
 
-        // ==========================
-        // GET DATA
-        // ==========================
-        $grades = $query->oldest()->get();
-
-        $totalGrades = $grades->count();
-
-        $gradedCount = $grades
-            ->whereNotNull('score')
-            ->count();
-
         $averageScore = $grades->avg('score');
+        $now = now('Asia/Jakarta');
 
-        // ==========================
-        // PDF INFORMATION
-        // ==========================
-        $printedBy = $user->name;
+        $report = [
+            'student' => $student?->name ?? '-',
+            'branch' => $branch,
+            'language' => $languageName,
+            'level' => $validated['level'] ?? '-',
+            'period' => $period,
+            'book' => $validated['buku'] ?? '-',
+            'teacher' => $teacherNames ?: '-',
+            'package' => $validated['paket_jp'] ?? '-',
+            'quality_status' => $validated['quality_status'] ?? '-',
+            'quality_category' => $validated['quality_category'] ?? '-',
+            'quality_reason' => $validated['quality_reason'] ?? '-',
+            'attitude' => $validated['karakter_belajar'] ?? '-',
+            'recommendation' => $validated['rekomendasi_pengajar'] ?? '-',
+            'administration' => $validated['nama_administrasi'] ?? '-',
+            'supervisor' => $validated['nama_supervisor'] ?? '-',
+            'issued' => $now->copy()->locale('id')->translatedFormat('d F Y'),
+            'student_copy' => $isStudent,
+            'has_details' => $canProvideReportDetails,
+        ];
 
-        $printedAt = now('Asia/Jakarta')
-            ->format('d/m/Y H:i').' WIB';
+        foreach ($skills as $skill) {
+            $report[$skill['note']] = $validated[$skill['note']] ?? '-';
+        }
 
-        $filterType = match ($request->input('type')) {
-            'tugas' => 'Tugas',
-            default => 'Tugas',
-        };
-
-        $searchKeyword = $request->input('search');
-
-        // ==========================
-        // GENERATE PDF (A4 PORTRAIT RAPORT INDIVIDUAL)
-        // ==========================
         $pdf = Pdf::loadView('grades.pdf', compact(
             'grades',
-            'totalGrades',
-            'gradedCount',
+            'skills',
+            'skillAverages',
             'averageScore',
-            'printedBy',
-            'printedAt',
-            'filterType',
-            'searchKeyword'
-        ));
+            'report'
+        ))->setPaper('a4', 'portrait');
 
-        $pdf->setPaper('a4', 'portrait');
+        $studentSlug = Str::slug($student?->name ?? 'peserta', '_') ?: 'peserta';
+        $filename = 'Raport_' . $studentSlug . '_' . $now->format('Y-m-d') . '.pdf';
 
-        $studentSlug = $grades->isNotEmpty()
-            ? \Illuminate\Support\Str::slug($grades->first()->student->name ?? 'peserta', '_')
-            : 'rekapitulasi';
-
-        $filename = 'Raport_'
-            .$studentSlug.'_'
-            .now('Asia/Jakarta')->format('Y-m-d')
-            .'.pdf';
-
-        return $pdf->download($filename)
-            ->header('Cache-Control', 'private, no-store');
+        return $pdf->download($filename)->header('Cache-Control', 'private, no-store');
     }
 }
-
