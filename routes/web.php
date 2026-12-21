@@ -235,6 +235,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             'pengajar' => redirect()->route('pengajar.dashboard'),
             'murid' => redirect()->route('murid.dashboard'),
             'princecpp' => redirect()->route('princecpp.dashboard'),
+            'manager_marketing', 'marketing_so', 'marketing_sc', 'marketing_sosmed' => redirect()->route('marketing.dashboard'),
             default => abort(403, 'Role tidak dikenali.'),
         };
     })->name('dashboard');
@@ -246,6 +247,35 @@ Route::middleware(['auth', 'active'])->group(function () {
     */
 
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+    /*
+    |--------------------------------------------------------------------------
+    | MARKETING
+    |--------------------------------------------------------------------------
+    */
+    Route::prefix('marketing')
+        ->name('marketing.')
+        ->middleware('role:manager_marketing,marketing_so,marketing_sc,marketing_sosmed')
+        ->group(function () {
+            Route::get('/dashboard', [\App\Http\Controllers\Marketing\DashboardController::class, 'index'])
+                ->name('dashboard');
+
+            Route::get('/peserta-baru', [\App\Http\Controllers\Marketing\DashboardController::class, 'createStudentForm'])
+                ->name('peserta-baru.create');
+            Route::post('/peserta-baru', [\App\Http\Controllers\Marketing\DashboardController::class, 'storeStudentForm'])
+                ->name('peserta-baru.store');
+            Route::get('/peserta-baru/{id}/edit', [\App\Http\Controllers\Marketing\DashboardController::class, 'editStudentForm'])
+                ->name('peserta-baru.edit');
+            Route::put('/peserta-baru/{id}', [\App\Http\Controllers\Marketing\DashboardController::class, 'updateStudentForm'])
+                ->name('peserta-baru.update');
+
+            Route::get('/database/{category}', [\App\Http\Controllers\Marketing\DatabaseInputController::class, 'create'])
+                ->name('database.index');
+            Route::post('/database/{category}', [\App\Http\Controllers\Marketing\DatabaseInputController::class, 'store'])
+                ->name('database.store');
+            Route::post('/database/{category}/import', [\App\Http\Controllers\Marketing\DatabaseInputController::class, 'importExcel'])
+                ->name('database.import');
+        });
 
     /*
     |--------------------------------------------------------------------------

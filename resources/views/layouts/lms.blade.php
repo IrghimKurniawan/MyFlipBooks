@@ -634,13 +634,17 @@
 
         $role = $user->role;
 
-        $roleName = match ($role) {
+        $roleName = match (strtolower((string) $role)) {
             'wrm' => 'WRM',
             'aa' => 'Staff',
             'pengajar' => 'Pengajar',
             'murid' => 'Murid',
             'princecpp' => 'PrinceCPP',
-            default => 'Unknown',
+            'manager_marketing' => 'Manager Marketing',
+            'marketing_so' => 'Marketing SO',
+            'marketing_sc' => 'Marketing SC',
+            'marketing_sosmed' => 'Marketing Sosmed',
+            default => \Illuminate\Support\Str::headline((string) $role ?: 'User'),
         };
 
         $dashboardRoute = match ($role) {
@@ -673,7 +677,15 @@
                     <span>Dashboard</span>
                 </a>
 
-                @if ($role === 'princecpp')
+                @if (in_array($role ?? (auth()->user()->role ?? ''), ['manager_marketing', 'marketing_so', 'marketing_sc', 'marketing_sosmed'], true))
+                    <div class="menu-title">Marketing</div>
+                    <div class="submenu">
+                        <a href="{{ route('marketing.peserta-baru.create', [], false) }}"
+                            class="menu-link {{ request()->routeIs('marketing.peserta-baru.*') ? 'active' : '' }}">
+                            <i class="bi bi-person-plus"></i>
+                            Daftar Peserta Baru
+                        </a>
+                    </div>
 
                     <div class="menu-title">Manajemen CPP</div>
 
@@ -700,6 +712,32 @@
                             class="menu-link {{ request()->routeIs('book-access-codes.*') ? 'active' : '' }}">
                             <i class="bi bi-key"></i>
                             <span>Kode Akses Buku</span>
+                    <div class="menu-title">Database Marketing</div>
+                    <div class="submenu">
+                        <a href="{{ route('marketing.database.index', ['category' => 'leads'], false) }}"
+                            class="menu-link {{ request()->is('marketing/database/leads*') ? 'active' : '' }}">
+                            <i class="bi bi-people"></i>
+                            Leads Baru Semua Platform
+                        </a>
+                        <a href="{{ route('marketing.database.index', ['category' => 'closing'], false) }}"
+                            class="menu-link {{ request()->is('marketing/database/closing*') ? 'active' : '' }}">
+                            <i class="bi bi-graph-up-arrow"></i>
+                            Closing &amp; Closing Rate
+                        </a>
+                        <a href="{{ route('marketing.database.index', ['category' => 'survey'], false) }}"
+                            class="menu-link {{ request()->is('marketing/database/survey*') ? 'active' : '' }}">
+                            <i class="bi bi-star"></i>
+                            Survey After Sales
+                        </a>
+                        <a href="{{ route('marketing.database.index', ['category' => 'pendatang'], false) }}"
+                            class="menu-link {{ request()->is('marketing/database/pendatang*') ? 'active' : '' }}">
+                            <i class="bi bi-person-walking"></i>
+                            Database Pendatang
+                        </a>
+                        <a href="{{ route('marketing.database.index', ['category' => 'corporate_trial'], false) }}"
+                            class="menu-link {{ request()->is('marketing/database/corporate_trial*') ? 'active' : '' }}">
+                            <i class="bi bi-building"></i>
+                            Corporate &amp; Trial Class
                         </a>
                     </div>
                 @else
