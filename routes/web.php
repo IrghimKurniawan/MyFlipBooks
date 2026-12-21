@@ -9,9 +9,11 @@ use App\Http\Controllers\BookAccessCodeController;
 use App\Http\Controllers\BookAssignmentController;
 use App\Http\Controllers\BookController;
 use App\Http\Controllers\Cpp\CppActivityLogController;
+use App\Http\Controllers\Cpp\CppBookIsbnController;
 use App\Http\Controllers\Cpp\CppBookStockController;
 use App\Http\Controllers\Cpp\CppDashboardController;
 use App\Http\Controllers\Cpp\CppGroupController;
+use App\Http\Controllers\Cpp\CppShipmentController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DashboardNotificationController;
 use App\Http\Controllers\FlashcardController;
@@ -23,6 +25,7 @@ use App\Http\Controllers\LearningBookController;
 use App\Http\Controllers\MatchUpController;
 use App\Http\Controllers\MinigameController;
 use App\Http\Controllers\MuridDashboardController;
+use App\Http\Controllers\MuridProfileController;
 use App\Http\Controllers\QuizController;
 use App\Http\Controllers\QuizEssayController;
 use App\Http\Controllers\QuizPlayController;
@@ -37,9 +40,7 @@ use App\Http\Controllers\UnjumbleController;
 use App\Http\Controllers\Wrm\CppGroupOptionController;
 use App\Http\Controllers\Wrm\UserManagementController;
 use App\Http\Controllers\Wrm\WrmDashboardController;
-use App\Http\Controllers\Cpp\CppBookIsbnController;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\MuridProfileController;
 
 /*
 |--------------------------------------------------------------------------
@@ -81,19 +82,19 @@ Route::prefix('guest-chat')
             ->name('admin.')
             ->middleware(['auth', 'active', 'role:wrm,aa'])
             ->group(function () {
-            Route::view('/', 'guest-chat.index')->name('index');
-            Route::get('/inbox', [GuestSupportChatController::class, 'inbox'])->name('inbox');
-            Route::post('/auth', [GuestSupportChatController::class, 'authAdmin'])
-                ->middleware('throttle:30,1')
-                ->name('auth');
-            Route::get('/{conversation}/messages', [GuestSupportChatController::class, 'adminMessages'])
-                ->whereUuid('conversation')
-                ->name('messages');
-            Route::post('/{conversation}/messages', [GuestSupportChatController::class, 'adminSend'])
-                ->whereUuid('conversation')
-                ->middleware('throttle:30,1')
-                ->name('send');
-        });
+                Route::view('/', 'guest-chat.index')->name('index');
+                Route::get('/inbox', [GuestSupportChatController::class, 'inbox'])->name('inbox');
+                Route::post('/auth', [GuestSupportChatController::class, 'authAdmin'])
+                    ->middleware('throttle:30,1')
+                    ->name('auth');
+                Route::get('/{conversation}/messages', [GuestSupportChatController::class, 'adminMessages'])
+                    ->whereUuid('conversation')
+                    ->name('messages');
+                Route::post('/{conversation}/messages', [GuestSupportChatController::class, 'adminSend'])
+                    ->whereUuid('conversation')
+                    ->middleware('throttle:30,1')
+                    ->name('send');
+            });
     });
 
 /*
@@ -141,6 +142,12 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::resource('isbns', CppBookIsbnController::class)
                 ->except(['show'])
                 ->parameters(['isbns' => 'isbn']);
+            // Pengiriman Buku (otomatis terhubung ke stock_out Stok Buku)
+            Route::patch('/shipments/{shipment}/status', [CppShipmentController::class, 'updateStatus'])
+                ->name('shipments.status');
+            Route::resource('shipments', CppShipmentController::class)
+                ->except(['show'])
+                ->parameters(['shipments' => 'shipment']);
         });
     // Kode Akses Buku (WRM, AA, dan PrinceCPP)
     Route::prefix('book-access-codes')

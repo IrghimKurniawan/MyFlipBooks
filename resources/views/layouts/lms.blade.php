@@ -691,6 +691,11 @@
                             <i class="bi bi-upc-scan"></i>
                             <span>ISBN Buku</span>
                         </a>
+                        <a href="{{ route('princecpp.shipments.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('princecpp.shipments.*') ? 'active' : '' }}">
+                            <i class="bi bi-truck"></i>
+                            <span>Pengiriman</span>
+                        </a>
 
                         <a href="{{ route('princecpp.groups.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('princecpp.groups.*') ? 'active' : '' }}">
