@@ -138,7 +138,7 @@ class DashboardController extends Controller
                 'meta' => trim(($lp->program ?? ($lp->language_program ?? ($lp->level ?? ($lp->description ?? '-'))))),
             ]);
         }
-        return view('marketing.dashboard', compact(
+        return view('dashboards.marketing', compact(
             'user',
             'activeTab',
             'platformFilter',

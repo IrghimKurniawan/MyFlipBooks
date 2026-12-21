@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="id">
 
 <head>
@@ -636,7 +636,6 @@
                         </a>
                     </div>
 
-<<<<<<< HEAD
                     <div class="menu-title">Database Marketing</div>
                     <div class="submenu">
                         <a href="{{ route('marketing.database.index', ['category' => 'leads'], false) }}"
@@ -665,27 +664,15 @@
                             Corporate &amp; Trial Class
                         </a>
                     </div>
-=======
+
                     <div class="menu-title">Manajemen CPP</div>
-
-                    <a href="{{ route('princecpp.stocks.index', [], false) }}"
-                        class="menu-link {{ request()->routeIs('princecpp.stocks.*') ? 'active' : '' }}">
-                        <i class="bi bi-box-seam"></i>
-                        Stok Buku
-                    </a>
-                    <a href="{{ route('princecpp.activities.index', [], false) }}"
-                        class="menu-link {{ request()->routeIs('princecpp.activities.*') ? 'active' : '' }}">
-
-                        <i class="bi bi-clock-history"></i>
-                        Riwayat Aktivitas
-
-                    </a>
-                    <a href="{{ route('princecpp.groups.index', [], false) }}"
-                        class="menu-link {{ request()->routeIs('princecpp.groups.*') ? 'active' : '' }}">
-                        <i class="bi bi-people"></i>
-                        Kelola Grup
-                    </a>
->>>>>>> 09ac0666063be08e61116aa5356560d598af40ff
+                    <div class="submenu">
+                        <a href="{{ route('princecpp.stocks.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('princecpp.stocks.*') ? 'active' : '' }}">
+                            <i class="bi bi-journal-bookmark"></i>
+                            Stok Buku
+                        </a>
+                    </div>
                 @else
                     <div class="menu-title">Pembelajaran</div>
 
@@ -766,6 +753,17 @@
                             Mini Games
                         </a>
                     </div>
+                    @if ($role === 'murid')
+                        <div class="menu-title">History</div>
+
+                        <div class="submenu">
+                            <a href="{{ route('murid.history', [], false) }}"
+                                class="menu-link {{ request()->routeIs('murid.history*') ? 'active' : '' }}">
+                                <i class="bi bi-clock-history"></i>
+                                Sudah Dikerjakan
+                            </a>
+                        </div>
+                    @endif
 
                     @if (in_array($role, ['wrm', 'aa'], true))
                         <div class="menu-title">Manajemen Akses</div>
@@ -1113,3 +1111,4 @@
 </body>
 
 </html>
+

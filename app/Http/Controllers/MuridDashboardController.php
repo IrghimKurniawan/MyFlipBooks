@@ -104,4 +104,9 @@ class MuridDashboardController extends Controller
             'recentGrades'
         ));
     }
+
+    public function history()
+    {
+        return view('murid.history', ['completedItems' => collect()]);
+    }
 }
