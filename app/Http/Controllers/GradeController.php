@@ -64,6 +64,11 @@ class GradeController extends Controller
                 break;
 
             case 'murid':
+            case 'manager_marketing':
+            case 'marketing_so':
+            case 'marketing_sc':
+            case 'marketing_sosmed':
+
                 $query->where(
                     'student_id',
                     $user->id
@@ -74,7 +79,7 @@ class GradeController extends Controller
                 abort(403);
         }
 
-        if ($request->filled('student_id') && $user->role !== 'murid') {
+        if ($request->filled('student_id') && !in_array($user->role, ['murid', 'manager_marketing', 'marketing_so', 'marketing_sc', 'marketing_sosmed'], true)) {
             $query->where('student_id', $request->input('student_id'));
         }
 
@@ -133,7 +138,7 @@ class GradeController extends Controller
         // Data dropdown hanya untuk WRM dan AA
         if (in_array($user->role, ['wrm', 'aa'], true)) {
 
-            $students = User::where('role', 'murid')
+            $students = User::whereIn('role', ['murid', 'manager_marketing', 'marketing_so', 'marketing_sc', 'marketing_sosmed'])
                 ->orderBy('name')
                 ->get(['id', 'name']);
 
@@ -186,6 +191,10 @@ class GradeController extends Controller
                 $query->where('teacher_id', $user->id);
                 break;
             case 'murid':
+            case 'manager_marketing':
+            case 'marketing_so':
+            case 'marketing_sc':
+            case 'marketing_sosmed':
                 $query->where('student_id', $user->id)
                     ->whereNotNull('score');
                 break;

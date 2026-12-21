@@ -16,6 +16,30 @@ class MuridDashboardController extends Controller
         $user = $request->user();
 
         abort_unless($user->role === 'murid', 403);
+            $user = $request->user();
+
+        abort_unless($user->role === 'murid', 403);
+
+        // GATE ONBOARDING: wajib lengkapi data profil dulu sebelum masuk dashboard
+        $hasRecord = \App\Models\MarketingRecord::where('record_type', 'student_registration')
+            ->where(function ($q) use ($user) {
+                $q->where('email', $user->email)
+                    ->orWhere('full_name', $user->name);
+            })
+            ->whereNotNull('national_id')
+            ->whereNotNull('birth_date')
+            ->whereNotNull('phone')
+            ->exists();
+
+        if (!$hasRecord) {
+            return redirect()
+                ->route('murid.profile')
+                ->with('info', 'Silakan lengkapi data profil terlebih dahulu sebelum mengakses dashboard.');
+        }
+
+        // BUKU PEMBELAJARAN
+        $bookQuery = $access->books($user);
+    
 
         // BUKU PEMBELAJARAN
 
@@ -103,5 +127,10 @@ class MuridDashboardController extends Controller
             'averageScore',
             'recentGrades'
         ));
+    }
+
+    public function history()
+    {
+        return view('murid.history', ['completedItems' => collect()]);
     }
 }

@@ -375,6 +375,14 @@
 
     </div>
 </div>
+@php
+    $matchedMkt = $mktByEmail[strtolower(trim((string) ($item->email ?? '')))] ?? ($mktById[$item->id ?? 0] ?? null);
+@endphp
+@if ($matchedMkt)
+    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#detailPesertaModal{{ $matchedMkt->id }}">
+        Detail Lengkap
+    </button>
+@endif
 
 @include('partials.peserta-baru-completeness-table', ['targetRole' => 'wrm'])
 @endsection
