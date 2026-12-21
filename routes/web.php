@@ -455,6 +455,9 @@ Route::middleware(['auth', 'active'])->group(function () {
                 ->name('quizzes.answer');
             Route::get('/profile', [MuridProfileController::class, 'show'])
                 ->name('profile');
+            Route::get('/profile', [MuridProfileController::class, 'show'])->name('profile');
+            Route::put('/profile', [MuridProfileController::class, 'update'])->name('profile.update');
+
         });
 
     /*
