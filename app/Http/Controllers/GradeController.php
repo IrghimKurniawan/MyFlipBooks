@@ -60,11 +60,7 @@ class GradeController extends Controller
                 abort(403);
         }
 
-<<<<<<< HEAD
         if ($request->filled('student_id') && !in_array($user->role, ['murid', 'manager_marketing', 'marketing_so', 'marketing_sc', 'marketing_sosmed'], true)) {
-=======
-        if ($request->filled('student_id') && $user->role !== 'murid') {
->>>>>>> 7574be4200905c864ff843d4cdeffa908d63a7b0
             $query->where('student_id', $request->input('student_id'));
         }
 
@@ -123,11 +119,7 @@ class GradeController extends Controller
         // Data dropdown hanya untuk WRM dan AA
         if (in_array($user->role, ['wrm', 'aa'], true)) {
 
-<<<<<<< HEAD
             $students = User::whereIn('role', ['murid', 'manager_marketing', 'marketing_so', 'marketing_sc', 'marketing_sosmed'])
-=======
-            $students = User::where('role', 'murid')
->>>>>>> 7574be4200905c864ff843d4cdeffa908d63a7b0
                 ->orderBy('name')
                 ->get(['id', 'name']);
 
@@ -169,67 +161,10 @@ class GradeController extends Controller
                 $query->where('teacher_id', $user->id);
                 break;
             case 'murid':
-<<<<<<< HEAD
             case 'manager_marketing':
             case 'marketing_so':
             case 'marketing_sc':
             case 'marketing_sosmed':
-=======
->>>>>>> 7574be4200905c864ff843d4cdeffa908d63a7b0
-                $query->where('student_id', $user->id)
-                    ->whereNotNull('score');
-                break;
-            default:
-                abort(403);
-        }
-
-        if ($request->filled('search')) {
-            $search = $validated['search'];
-            $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
-                    ->orWhereHas('student', function ($student) use ($search) {
-                        $student->where('name', 'like', "%{$search}%");
-                    });
-            });
-        }
-
-        $totalResults = (clone $query)->whereNotNull('score')->count();
-        $averageScore = (clone $query)->avg('score');
-        $highestScore = (clone $query)->max('score');
-        $grades = $query->latest()->orderByDesc('id')
-            ->paginate(15)->withQueryString();
-
-        return view('grades.quiz', compact(
-            'grades', 'totalResults', 'averageScore', 'highestScore'
-        ));
-    }
-
-    // ==========================
-    // TAMBAH DATA PENILAIAN
-    // ==========================
-
-    public function store(Request $request)
-    {
-        abort_unless(
-            in_array(
-                $request->user()->role,
-                ['wrm', 'aa'],
-                true
-            ),
-            403
-        );
-
-        $validated = $request->validate([
-
-            'student_id' => [
-                'required',
-                'integer',
-                Rule::exists('users', 'id')
-<<<<<<< HEAD
-                    ->whereIn('role', ['murid', 'manager_marketing', 'marketing_so', 'marketing_sc', 'marketing_sosmed'])
-=======
-                    ->where('role', 'murid')
->>>>>>> 7574be4200905c864ff843d4cdeffa908d63a7b0
                     ->whereNull('deleted_at'),
             ],
 
@@ -361,29 +296,10 @@ class GradeController extends Controller
                 break;
 
             case 'murid':
-<<<<<<< HEAD
             case 'manager_marketing':
             case 'marketing_so':
             case 'marketing_sc':
             case 'marketing_sosmed':
-=======
->>>>>>> 7574be4200905c864ff843d4cdeffa908d63a7b0
-                $query->where('student_id', $user->id)
-                    ->whereNotNull('score');
-                break;
-
-            default:
-                abort(403);
-        }
-
-        // ==========================
-        // FILTER PER murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed (RAPORT INDIVIDUAL)
-        // ==========================
-<<<<<<< HEAD
-        if ($request->filled('student_id') && !in_array($user->role, ['murid', 'manager_marketing', 'marketing_so', 'marketing_sc', 'marketing_sosmed'], true)) {
-=======
-        if ($request->filled('student_id') && $user->role !== 'murid') {
->>>>>>> 7574be4200905c864ff843d4cdeffa908d63a7b0
             $query->where('student_id', $request->input('student_id'));
         }
 
