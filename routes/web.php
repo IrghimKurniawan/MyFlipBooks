@@ -37,6 +37,7 @@ use App\Http\Controllers\UnjumbleController;
 use App\Http\Controllers\Wrm\CppGroupOptionController;
 use App\Http\Controllers\Wrm\UserManagementController;
 use App\Http\Controllers\Wrm\WrmDashboardController;
+use App\Http\Controllers\Cpp\CppBookIsbnController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -129,6 +130,16 @@ Route::middleware(['auth', 'active'])->group(function () {
 
             Route::get('/activities', [CppActivityLogController::class, 'index'])
                 ->name('activities.index');
+            // Scan Barcode Cepat (Masuk / Keluar)
+            Route::post('/stocks/quick-scan', [CppBookStockController::class, 'quickScan'])
+                ->name('stocks.quick-scan');
+
+            // Master ISBN Buku
+            Route::get('/isbns/lookup', [CppBookIsbnController::class, 'lookup'])
+                ->name('isbns.lookup');
+            Route::resource('isbns', CppBookIsbnController::class)
+                ->except(['show'])
+                ->parameters(['isbns' => 'isbn']);
         });
     // Kode Akses Buku (WRM, AA, dan PrinceCPP)
     Route::prefix('book-access-codes')

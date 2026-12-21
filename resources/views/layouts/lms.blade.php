@@ -683,6 +683,11 @@
                             <i class="bi bi-box-seam"></i>
                             <span>Stok Buku</span>
                         </a>
+                        <a href="{{ route('princecpp.isbns.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('princecpp.isbns.*') ? 'active' : '' }}">
+                            <i class="bi bi-upc-scan"></i>
+                            <span>ISBN Buku</span>
+                        </a>
 
                         <a href="{{ route('princecpp.activities.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('princecpp.activities.*') ? 'active' : '' }}">
