@@ -138,10 +138,27 @@ class DashboardController extends Controller
                 'meta' => trim(($lp->program ?? ($lp->language_program ?? ($lp->level ?? ($lp->description ?? '-'))))),
             ]);
         }
+                $assignedStudents = \Illuminate\Support\Facades\Schema::hasTable('marketing_records')
+            ? \App\Models\MarketingRecord::query()
+                ->where('record_type', 'student_registration')
+                ->where('status', 'siap_assign')
+                ->whereNotNull('language_1')
+                ->whereNotNull('registered_branch_1')
+                ->where(function ($q) {
+                    $q->where('sent_to_role', 'like', '%aa%')
+                        ->orWhere('assigned_roles', 'like', '%aa%');
+                })
+                ->latest('sent_at')
+                ->latest('id')
+                ->limit(100)
+                ->get()
+            : collect();
+
         return view('dashboards.marketing', compact(
             'user',
             'activeTab',
             'platformFilter',
+            'assignedStudents',
             'totalPesertaBaru',
             'totalLeads',
             'totalClosing',
@@ -166,10 +183,19 @@ class DashboardController extends Controller
         $user = $request->user();
         abort_unless($user->role === 'manager_marketing', 403, 'Akses ditolak. Khusus Manager Marketing.');
 
+        $pendingStudents = MarketingRecord::where('record_type', 'student_registration')
+            ->latest('id')
+            ->limit(100)
+            ->get();
+
+        $showManualForm = $request->boolean('manual');
+
         return view('marketing.daftar-peserta-baru', [
             'user' => $user,
             'peserta' => null,
             'isEdit' => false,
+            'pendingStudents' => $pendingStudents,
+            'showManualForm' => $showManualForm,
         ]);
     }
 
