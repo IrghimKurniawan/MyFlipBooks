@@ -87,6 +87,18 @@
 
     $selectedMonthLabel = \Illuminate\Support\Carbon::createFromFormat('Y-m', $selectedMonth)->locale('id')->isoFormat('MMMM YYYY');
     [$defaultYearFilter, $defaultMonthFilter] = explode('-', $selectedMonth);
+    $currentYearWib = (int) now()->timezone('Asia/Jakarta')->year;
+
+    // Kumpulkan daftar tahun unik untuk dropdown Tahun pada filter utama List Pengajar
+    $mainFilterYears = collect($availableMonths ?? [])
+        ->map(fn ($m) => substr((string) $m, 0, 4))
+        ->merge(range($currentYearWib - 1, $currentYearWib + 4))
+        ->push($defaultYearFilter)
+        ->filter(fn ($y) => preg_match('/^\d{4}$/', (string) $y))
+        ->map(fn ($y) => (int) $y)
+        ->unique()
+        ->sort()
+        ->values();
 
     $canManageHolidays = in_array(strtolower((string) auth()->user()->role), ['wrm', 'admin'], true);
 
@@ -106,7 +118,7 @@
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <div>
             <h4 class="fw-bold text-dark mb-1">Manajemen Jadwal Mengajar</h4>
-            <p class="text-muted small mb-0">Filter berdasarkan bulan & bahasa, lalu klik <strong>Kelola Jadwal</strong> pada masing-masing pengajar.</p>
+            <p class="text-muted small mb-0">Filter berdasarkan bulan, tahun & bahasa, lalu klik <strong>Kelola Jadwal</strong> pada masing-masing pengajar.</p>
         </div>
         @if (\Illuminate\Support\Facades\Route::has('schedules.clear'))
             <form action="{{ route('schedules.clear', [], false) }}" method="POST" onsubmit="return confirm('Yakin ingin mengosongkan SEMUA jadwal mengajar di semua bulan?')">
@@ -133,19 +145,25 @@
         </div>
     @endif
 
-    {{-- LIST PENGAJAR + SEARCH + FILTER BULAN & BAHASA --}}
+    {{-- LIST PENGAJAR + SEARCH + FILTER BULAN, TAHUN & BAHASA --}}
     <div class="card border-0 shadow-sm rounded-4">
         <div class="card-body p-4">
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div class="d-flex flex-column flex-xl-row align-items-xl-center justify-content-between gap-3 mb-3">
                 <div>
-                    <h5 class="fw-bold fs-6 text-dark mb-0">
+                    <h5 class="fw-bold fs-6 text-dark mb-1">
                         List Pengajar
                         <span class="badge rounded-pill ms-1 fw-semibold" style="background-color: #EEF0FA; color: #120D54;">{{ $selectedMonthLabel }}</span>
                     </h5>
-                    <p class="text-muted small mb-0">Upload jadwal bulan depan (misal Januari saat masih Desember) atau cek riwayat bulan sebelumnya langsung dari filter bulan.</p>
+                    <p class="text-muted small mb-0">Upload jadwal bulan depan (misal Januari saat masih Desember) atau cek riwayat bulan sebelumnya langsung dari filter bulan & tahun.</p>
                 </div>
-                <form method="GET" action="{{ route('schedules.index', [], false) }}" class="d-flex flex-wrap align-items-center gap-2">
-                    <div class="input-group input-group-sm" style="width: 210px;">
+
+                <form method="GET"
+                      action="{{ route('schedules.index', [], false) }}"
+                      id="mainScheduleFilterForm"
+                      class="d-flex flex-wrap align-items-center justify-content-xl-end gap-2 flex-shrink-0">
+                    <input type="hidden" name="month" id="mainFilterMonthHidden" value="{{ $selectedMonth }}">
+
+                    <div class="input-group input-group-sm" style="width: 205px;">
                         <span class="input-group-text bg-white border-end-0 text-muted rounded-start-3">
                             <i class="bi bi-search"></i>
                         </span>
@@ -155,15 +173,33 @@
                                placeholder="Cari nama / email...">
                     </div>
 
-                    <select name="month" class="form-select form-select-sm rounded-3" onchange="this.form.submit()" style="min-width: 165px;">
-                        @foreach ($availableMonths as $mCode)
-                            <option value="{{ $mCode }}" {{ $selectedMonth === $mCode ? 'selected' : '' }}>
-                                {{ \Illuminate\Support\Carbon::createFromFormat('Y-m', $mCode)->locale('id')->isoFormat('MMMM YYYY') }}
+                    <select id="mainFilterMonthPart"
+                            class="form-select form-select-sm rounded-3"
+                            style="width: 130px;"
+                            aria-label="Filter Bulan">
+                        @foreach ($monthNamesId as $mNum => $mLabel)
+                            <option value="{{ $mNum }}" {{ $defaultMonthFilter === $mNum ? 'selected' : '' }}>
+                                {{ $mLabel }}
                             </option>
                         @endforeach
                     </select>
 
-                    <select name="language" class="form-select form-select-sm rounded-3" onchange="this.form.submit()" style="min-width: 155px;">
+                    <select id="mainFilterYearPart"
+                            class="form-select form-select-sm rounded-3"
+                            style="width: 92px;"
+                            aria-label="Filter Tahun">
+                        @foreach ($mainFilterYears as $yrOpt)
+                            <option value="{{ $yrOpt }}" {{ (int) $defaultYearFilter === (int) $yrOpt ? 'selected' : '' }}>
+                                {{ $yrOpt }}
+                            </option>
+                        @endforeach
+                    </select>
+
+                    <select name="language"
+                            class="form-select form-select-sm rounded-3"
+                            onchange="this.form.submit()"
+                            style="width: 150px;"
+                            aria-label="Filter Bahasa">
                         <option value="">Semua Bahasa</option>
                         @foreach ($availableLanguages as $langCode)
                             <option value="{{ $langCode }}" {{ $selectedLanguage === $langCode ? 'selected' : '' }}>
@@ -497,7 +533,7 @@
                                         @endforeach
                                     </select>
                                     <select class="form-select form-select-sm rounded-3 py-2 target-year-part" data-teacher-id="{{ $t->id }}" style="max-width: 95px;" required>
-                                        @foreach (range((int) now()->year - 1, (int) now()->year + 4) as $yrOpt)
+                                        @foreach (range($currentYearWib - 1, $currentYearWib + 4) as $yrOpt)
                                             <option value="{{ $yrOpt }}" {{ (int) $defaultYearFilter === $yrOpt ? 'selected' : '' }}>
                                                 {{ $yrOpt }}
                                             </option>
@@ -764,6 +800,21 @@
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', () => {
+    // 0. Sync dropdown Bulan + Tahun filter utama ke hidden input month (YYYY-MM) lalu submit
+    const mainFilterForm = document.getElementById('mainScheduleFilterForm');
+    const mainMonthPart = document.getElementById('mainFilterMonthPart');
+    const mainYearPart = document.getElementById('mainFilterYearPart');
+    const mainMonthHidden = document.getElementById('mainFilterMonthHidden');
+
+    function syncAndSubmitMainFilter() {
+        if (!mainFilterForm || !mainMonthPart || !mainYearPart || !mainMonthHidden) return;
+        mainMonthHidden.value = `${mainYearPart.value}-${mainMonthPart.value}`;
+        mainFilterForm.submit();
+    }
+
+    if (mainMonthPart) mainMonthPart.addEventListener('change', syncAndSubmitMainFilter);
+    if (mainYearPart) mainYearPart.addEventListener('change', syncAndSubmitMainFilter);
+
     // 1. Live Filter Tahun pada Tabel Kalender Akademik / Hari Libur Nasional
     const holidayYearFilter = document.getElementById('holidayYearFilter');
     const holidayRows = document.querySelectorAll('#holidayTable tbody tr.holiday-row');

@@ -5,8 +5,10 @@
 // ============================
 use App\Http\Controllers\AccessAssignmentController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BookAccessCodeController;
 use App\Http\Controllers\BookAssignmentController;
 use App\Http\Controllers\BookController;
+use App\Http\Controllers\Cpp\CppActivityLogController;
 use App\Http\Controllers\Cpp\CppBookStockController;
 use App\Http\Controllers\Cpp\CppDashboardController;
 use App\Http\Controllers\Cpp\CppGroupController;
@@ -21,8 +23,6 @@ use App\Http\Controllers\LearningBookController;
 use App\Http\Controllers\MatchUpController;
 use App\Http\Controllers\MinigameController;
 use App\Http\Controllers\MuridDashboardController;
-use App\Http\Controllers\PengajarDashboardController;
-use App\Http\Controllers\PengajarScheduleController;
 use App\Http\Controllers\QuizController;
 use App\Http\Controllers\QuizEssayController;
 use App\Http\Controllers\QuizPlayController;
@@ -38,7 +38,7 @@ use App\Http\Controllers\Wrm\CppGroupOptionController;
 use App\Http\Controllers\Wrm\UserManagementController;
 use App\Http\Controllers\Wrm\WrmDashboardController;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Cpp\CppActivityLogController;
+use App\Http\Controllers\MuridProfileController;
 
 /*
 |--------------------------------------------------------------------------
@@ -108,7 +108,6 @@ Route::middleware(['auth', 'active'])->group(function () {
     | PRINCECPP ROUTES
     |--------------------------------------------------------------------------
     */
-
     Route::prefix('princecpp')
         ->name('princecpp.')
         ->middleware('role:princecpp')
@@ -128,8 +127,23 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::resource('groups', CppGroupController::class)
                 ->except(['show'])
                 ->parameters(['groups' => 'group']);
+
             Route::get('/activities', [CppActivityLogController::class, 'index'])
                 ->name('activities.index');
+        });
+    // Kode Akses Buku (WRM, AA, dan PrinceCPP)
+    Route::prefix('book-access-codes')
+        ->name('book-access-codes.')
+        ->middleware('role:wrm,aa,princecpp')
+        ->group(function () {
+            Route::get('/', [BookAccessCodeController::class, 'index'])->name('index');
+            Route::post('/', [BookAccessCodeController::class, 'store'])->name('store');
+            Route::patch('/{codeId}/toggle', [BookAccessCodeController::class, 'toggle'])
+                ->whereNumber('codeId')
+                ->name('toggle');
+            Route::delete('/{codeId}', [BookAccessCodeController::class, 'destroy'])
+                ->whereNumber('codeId')
+                ->name('destroy');
         });
 
     /*
@@ -331,10 +345,9 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->group(function () {
             Route::get('/dashboard', [TeacherDashboardController::class, 'index'])->name('dashboard');
             Route::get('/jadwal', [TeachingScheduleController::class, 'teacherIndex'])->name('schedules.index');
-            Route::post('/jadwal', [TeachingScheduleController::class, 'teacherStore'])->name('schedules.store');
-            Route::post('/jadwal/import', [TeachingScheduleController::class, 'teacherImport'])->name('schedules.import');
-            Route::get('/jadwal/template', [TeachingScheduleController::class, 'teacherTemplate'])->name('schedules.template');
-            Route::delete('/jadwal/{scheduleId}', [TeachingScheduleController::class, 'teacherDestroy'])->name('schedules.destroy');
+            Route::put('/jadwal/{scheduleId}', [TeachingScheduleController::class, 'teacherUpdate'])
+                ->whereNumber('scheduleId')
+                ->name('schedules.update');
         });
 
     /*
@@ -429,6 +442,8 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/quizzes/{sessionId}/answer', [QuizPlayController::class, 'answer'])
                 ->whereNumber('sessionId')
                 ->name('quizzes.answer');
+            Route::get('/profile', [MuridProfileController::class, 'show'])
+                ->name('profile');
         });
 
     /*
@@ -513,6 +528,15 @@ Route::middleware(['auth', 'active'])->group(function () {
                 ->whereNumber('assignmentId')
                 ->name('destroy');
         });
+    /*
+    |--------------------------------------------------------------------------
+    | KODE AKSES BUKU (REDEEM CODE)
+    |--------------------------------------------------------------------------
+    */
+
+    Route::post('/learning/books/redeem-code', [BookAccessCodeController::class, 'redeem'])
+        ->middleware(['role:murid', 'throttle:10,1'])
+        ->name('learning.books.redeem');
 
     /*
     |--------------------------------------------------------------------------

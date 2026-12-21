@@ -45,10 +45,13 @@ class GradeController extends Controller
                 break;
 
             case 'murid':
+<<<<<<< HEAD
             case 'manager_marketing':
             case 'marketing_so':
             case 'marketing_sc':
             case 'marketing_sosmed':
+=======
+>>>>>>> 7574be4200905c864ff843d4cdeffa908d63a7b0
                 $query->where(
                     'student_id',
                     $user->id
@@ -59,7 +62,11 @@ class GradeController extends Controller
                 abort(403);
         }
 
+<<<<<<< HEAD
         if ($request->filled('student_id') && !in_array($user->role, ['murid', 'manager_marketing', 'marketing_so', 'marketing_sc', 'marketing_sosmed'], true)) {
+=======
+        if ($request->filled('student_id') && $user->role !== 'murid') {
+>>>>>>> 7574be4200905c864ff843d4cdeffa908d63a7b0
             $query->where('student_id', $request->input('student_id'));
         }
 
@@ -118,7 +125,11 @@ class GradeController extends Controller
         // Data dropdown hanya untuk WRM dan AA
         if (in_array($user->role, ['wrm', 'aa'], true)) {
 
+<<<<<<< HEAD
             $students = User::whereIn('role', ['murid', 'manager_marketing', 'marketing_so', 'marketing_sc', 'marketing_sosmed'])
+=======
+            $students = User::where('role', 'murid')
+>>>>>>> 7574be4200905c864ff843d4cdeffa908d63a7b0
                 ->orderBy('name')
                 ->get(['id', 'name']);
 
@@ -160,10 +171,13 @@ class GradeController extends Controller
                 $query->where('teacher_id', $user->id);
                 break;
             case 'murid':
+<<<<<<< HEAD
             case 'manager_marketing':
             case 'marketing_so':
             case 'marketing_sc':
             case 'marketing_sosmed':
+=======
+>>>>>>> 7574be4200905c864ff843d4cdeffa908d63a7b0
                 $query->where('student_id', $user->id)
                     ->whereNotNull('score');
                 break;
@@ -213,7 +227,11 @@ class GradeController extends Controller
                 'required',
                 'integer',
                 Rule::exists('users', 'id')
+<<<<<<< HEAD
                     ->whereIn('role', ['murid', 'manager_marketing', 'marketing_so', 'marketing_sc', 'marketing_sosmed'])
+=======
+                    ->where('role', 'murid')
+>>>>>>> 7574be4200905c864ff843d4cdeffa908d63a7b0
                     ->whereNull('deleted_at'),
             ],
 
@@ -345,10 +363,13 @@ class GradeController extends Controller
                 break;
 
             case 'murid':
+<<<<<<< HEAD
             case 'manager_marketing':
             case 'marketing_so':
             case 'marketing_sc':
             case 'marketing_sosmed':
+=======
+>>>>>>> 7574be4200905c864ff843d4cdeffa908d63a7b0
                 $query->where('student_id', $user->id)
                     ->whereNotNull('score');
                 break;
@@ -360,7 +381,11 @@ class GradeController extends Controller
         // ==========================
         // FILTER PER murid,manager_marketing,marketing_so,marketing_sc,marketing_sosmed (RAPORT INDIVIDUAL)
         // ==========================
+<<<<<<< HEAD
         if ($request->filled('student_id') && !in_array($user->role, ['murid', 'manager_marketing', 'marketing_so', 'marketing_sc', 'marketing_sosmed'], true)) {
+=======
+        if ($request->filled('student_id') && $user->role !== 'murid') {
+>>>>>>> 7574be4200905c864ff843d4cdeffa908d63a7b0
             $query->where('student_id', $request->input('student_id'));
         }
 

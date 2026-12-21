@@ -10,25 +10,35 @@
 
     <title>@yield('title') - Kukche LMS</title>
 
-    {{-- Bootstrap Icons --}}
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-
     <!-- Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/support-chat.css') }}">
 
     <style>
+        :root {
+            --lms-sidebar-w: 240px;
+            --lms-header-h: 68px;
+            --lms-border: #e5e7eb;
+            --lms-bg-body: #f8fafc;
+            --lms-text-main: #334155;
+            --lms-text-muted: #94a3b8;
+            --lms-icon-muted: #64748b;
+            --lms-active-bg: #eff6ff;
+            --lms-active-border: #dbeafe;
+            --lms-active-text: #1d4ed8;
+        }
+
         * {
             box-sizing: border-box;
         }
 
         body {
             margin: 0;
-            font-family: Arial, sans-serif;
-            background: #f8f9fa;
-            color: #222;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: var(--lms-bg-body);
+            color: #1e293b;
         }
 
         a {
@@ -46,111 +56,171 @@
         }
 
         /* =========================
-           SIDEBAR
+           SIDEBAR (CLEAN WHITE SAAS)
         ========================= */
 
         .lms-sidebar {
-            width: 250px;
+            width: var(--lms-sidebar-w);
             height: 100vh;
             position: sticky;
             top: 0;
             flex-shrink: 0;
             background: #ffffff;
-            border-right: 1px solid #e5e5e5;
+            border-right: 1px solid var(--lms-border);
             display: flex;
             flex-direction: column;
+            z-index: 1000;
         }
 
         .sidebar-brand {
-            padding: 25px 20px;
-            font-size: 17px;
-            font-weight: bold;
+            height: var(--lms-header-h);
+            min-height: var(--lms-header-h);
+            padding: 0 20px;
+            border-bottom: 1px solid var(--lms-border);
             display: flex;
             align-items: center;
             gap: 10px;
+            flex-shrink: 0;
         }
 
-        .sidebar-brand i {
-            font-size: 24px;
+        .sidebar-brand img {
+            max-width: 165px;
+            max-height: 36px;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            display: block;
         }
 
         .sidebar-menu {
-            flex: 1;
+            flex: 1 1 auto;
             overflow-y: auto;
-            padding: 15px 18px;
+            padding: 16px 12px 24px;
+            scrollbar-width: thin;
+            scrollbar-color: #cbd5e1 transparent;
+        }
+
+        .sidebar-menu::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .sidebar-menu::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 999px;
         }
 
         .menu-title {
-            font-size: 13px;
-            color: #555;
-            margin: 18px 0 8px;
+            font-size: 11.5px;
             font-weight: 500;
+            color: var(--lms-text-muted);
+            margin: 18px 0 6px;
+            padding: 0 12px;
+            letter-spacing: 0.01em;
+            user-select: none;
+        }
+
+        .submenu {
+            padding-left: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
         }
 
         .menu-link {
             display: flex;
             align-items: center;
             gap: 10px;
-            padding: 10px 12px;
-            margin-bottom: 3px;
-            font-size: 14px;
-            border-radius: 5px;
-            transition: background 0.2s;
+            padding: 8px 12px;
+            margin-bottom: 2px;
+            font-size: 13.5px;
+            font-weight: 500;
+            line-height: 1.35;
+            color: var(--lms-text-main);
+            border: 1px solid transparent;
+            border-radius: 8px;
+            transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+            white-space: nowrap;
+            overflow: hidden;
+        }
+
+        .menu-link span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
 
         .menu-link i {
-            font-size: 18px;
-            width: 22px;
+            font-size: 16px;
+            width: 18px;
+            flex-shrink: 0;
             text-align: center;
+            color: var(--lms-icon-muted);
+            transition: color 0.15s ease;
         }
 
         a.menu-link:hover {
-            background: #f0f0f0;
+            background: #f8fafc;
+            color: #0f172a;
+        }
+
+        a.menu-link:hover i {
+            color: #334155;
         }
 
         .menu-link.active {
-            background: #e9ecef;
+            background: var(--lms-active-bg);
+            border-color: var(--lms-active-border);
+            color: var(--lms-active-text);
             font-weight: 600;
+        }
+
+        .menu-link.active i {
+            color: var(--lms-active-text);
+        }
+
+        a.menu-link.active:hover {
+            background: #e8f1ff;
+            color: var(--lms-active-text);
+        }
+
+        a.menu-link.active:hover i {
+            color: var(--lms-active-text);
         }
 
         .menu-link.disabled {
             cursor: default;
-            color: #666;
-        }
-
-        .submenu {
-            padding-left: 15px;
+            color: #94a3b8;
         }
 
         .sidebar-footer {
-            padding: 20px;
-            border-top: 1px solid #eeeeee;
+            padding: 16px 20px;
+            border-top: 1px solid var(--lms-border);
             text-align: center;
         }
 
         .sidebar-role {
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 600;
-            margin-bottom: 12px;
+            margin-bottom: 10px;
         }
 
         .sidebar-user {
-            font-size: 13px;
-            color: #666;
-            margin-bottom: 12px;
+            font-size: 12.5px;
+            color: #64748b;
+            margin-bottom: 10px;
         }
 
         .logout-button {
             width: 100%;
-            padding: 10px;
+            padding: 9px;
             background: #fff;
-            border: 1px solid #ddd;
-            border-radius: 5px;
+            border: 1px solid var(--lms-border);
+            border-radius: 8px;
             cursor: pointer;
         }
 
         .logout-button:hover {
-            background: #f1f1f1;
+            background: #f8fafc;
         }
 
         /* =========================
@@ -160,20 +230,13 @@
         .lms-main {
             flex: 1;
             min-width: 0;
-        }
-
-        .lms-header {
-            background: #fff;
-            padding: 20px 25px;
-            border-bottom: 1px solid #e5e5e5;
             display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 15px;
+            flex-direction: column;
         }
 
         .lms-content {
-            padding: 25px;
+            padding: 24px;
+            flex: 1 1 auto;
         }
 
         .card {
@@ -186,8 +249,7 @@
 
         .modules {
             display: grid;
-            grid-template-columns:
-                repeat(auto-fit, minmax(220px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
             gap: 15px;
         }
 
@@ -226,7 +288,10 @@
             background: transparent;
             border: 0;
             font-size: 24px;
+            color: #334155;
             cursor: pointer;
+            padding: 0;
+            line-height: 1;
         }
 
         .sidebar-overlay {
@@ -234,74 +299,71 @@
         }
 
         @media (max-width: 768px) {
-
             .lms-sidebar {
                 position: fixed;
                 top: 0;
-                left: -250px;
+                left: calc(var(--lms-sidebar-w) * -1);
                 z-index: 1000;
-                transition: left 0.25s ease;
+                transition: left 0.25s ease, box-shadow 0.25s ease;
             }
 
             .lms-sidebar.show {
                 left: 0;
+                box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
             }
 
             .sidebar-toggle {
-                display: block;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
             }
 
             .sidebar-overlay.show {
                 display: block;
                 position: fixed;
                 inset: 0;
-                background: rgba(0, 0, 0, 0.4);
+                background: rgba(15, 23, 42, 0.35);
                 z-index: 999;
-            }
-
-            .lms-header {
-                padding: 15px;
             }
 
             .lms-content {
                 padding: 15px;
             }
-
         }
 
         /* ==========================
-   LMS HEADER PROFILE & NOTIF
-========================== */
+           LMS HEADER PROFILE & NOTIF
+        ========================== */
 
         .lms-header {
             position: sticky;
             top: 0;
             z-index: 100;
-
-            min-height: 76px;
+            height: var(--lms-header-h);
+            min-height: var(--lms-header-h);
             background: #ffffff;
-            padding: 15px 25px;
-            border-bottom: 1px solid #e5e7eb;
-
+            padding: 0 24px;
+            border-bottom: 1px solid var(--lms-border);
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 15px;
-
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
         }
 
         .lms-header-left {
             display: flex;
             align-items: center;
-            gap: 15px;
+            gap: 14px;
             min-width: 0;
         }
 
         .lms-page-title {
-            font-size: 17px;
+            font-size: 16px;
             font-weight: 600;
-            color: #1f2937;
+            color: #1e293b;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         .lms-header-profile {
@@ -317,8 +379,8 @@
 
         .header-notif-btn {
             position: relative;
-            width: 40px;
-            height: 40px;
+            width: 38px;
+            height: 38px;
             flex-shrink: 0;
             display: inline-flex;
             align-items: center;
@@ -326,14 +388,14 @@
             border-radius: 50%;
             border: 1px solid #e2e8f0;
             background: #ffffff;
-            color: #334155;
-            font-size: 18px;
+            color: #475569;
+            font-size: 17px;
             cursor: pointer;
-            transition: background 0.2s ease, border-color 0.2s ease;
+            transition: background 0.15s ease, border-color 0.15s ease;
         }
 
         .header-notif-btn:hover {
-            background: #f1f5f9;
+            background: #f8fafc;
             border-color: #cbd5e1;
             color: #1e293b;
         }
@@ -358,48 +420,49 @@
             display: flex;
             flex-direction: column;
             align-items: flex-end;
-            gap: 4px;
+            gap: 2px;
             min-width: 0;
         }
 
         .header-profile-name {
-            font-size: 14px;
+            font-size: 13.5px;
             font-weight: 600;
             color: #1e293b;
             max-width: 200px;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
+            line-height: 1.25;
         }
 
         .header-profile-role {
-            font-size: 12px;
-            font-weight: 400;
+            font-size: 11.5px;
+            font-weight: 500;
             color: #64748b;
+            line-height: 1.2;
         }
 
         .header-profile-avatar {
-            width: 44px;
-            height: 44px;
+            width: 38px;
+            height: 38px;
             flex-shrink: 0;
             display: flex;
             justify-content: center;
             align-items: center;
             border-radius: 50%;
-            background: #e5e7eb;
-            border: 1px solid #d1d5db;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
             color: #64748b;
             overflow: hidden;
         }
 
         .header-profile-avatar i {
-            font-size: 27px;
+            font-size: 22px;
         }
 
         @media (max-width: 768px) {
-
             .lms-header {
-                padding: 12px 15px;
+                padding: 0 15px;
             }
 
             .lms-page-title {
@@ -422,12 +485,12 @@
             }
 
             .header-profile-avatar {
-                width: 38px;
-                height: 38px;
+                width: 34px;
+                height: 34px;
             }
 
             .header-profile-avatar i {
-                font-size: 23px;
+                font-size: 20px;
             }
 
             .lms-header-profile {
@@ -436,23 +499,23 @@
         }
 
         /* ==========================
-   PROFILE DROPDOWN
-========================== */
+           PROFILE DROPDOWN
+        ========================== */
 
         .profile-dropdown-toggle {
             display: flex;
             align-items: center;
-            gap: 12px;
+            gap: 10px;
             background: transparent;
             border: none;
-            padding: 5px;
+            padding: 5px 6px;
             border-radius: 10px;
             cursor: pointer;
-            transition: background 0.2s ease;
+            transition: background 0.15s ease;
         }
 
         .profile-dropdown-toggle:hover {
-            background: #f1f5f9;
+            background: #f8fafc;
         }
 
         .profile-chevron {
@@ -567,7 +630,6 @@
 <body>
 
     @php
-
         $user = auth()->user();
 
         $role = $user->role;
@@ -593,7 +655,6 @@
             'princecpp' => 'princecpp.dashboard',
             default => 'dashboard',
         };
-
     @endphp
 
     <div class="lms-layout">
@@ -604,26 +665,16 @@
 
         <aside class="lms-sidebar" id="lmsSidebar">
 
-            <div class="sidebar-brand">
-
-                <img src="{{ asset('images/header.png') }}" alt="Kukche Languages"
-                    style="
-        width: 170px !important;
-        height: 50px !important;
-        max-width: 100% !important;
-        object-fit: contain !important;
-        display: block;
-    ">
-
-            </div>
-
+            <a href="{{ route($dashboardRoute, [], false) }}" class="sidebar-brand">
+                <img src="{{ asset('images/header.png') }}" alt="Kukche Languages">
+            </a>
 
             <nav class="sidebar-menu">
 
                 <a href="{{ route($dashboardRoute, [], false) }}"
                     class="menu-link {{ request()->routeIs($dashboardRoute) ? 'active' : '' }}">
                     <i class="bi bi-house-door"></i>
-                    Dashboard
+                    <span>Dashboard</span>
                 </a>
 
                 @if (in_array($role ?? (auth()->user()->role ?? ''), ['manager_marketing', 'marketing_so', 'marketing_sc', 'marketing_sosmed'], true))
@@ -666,11 +717,38 @@
                     </div>
 
                     <div class="menu-title">Manajemen CPP</div>
+<<<<<<< HEAD
                     <div class="submenu">
                         <a href="{{ route('princecpp.stocks.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('princecpp.stocks.*') ? 'active' : '' }}">
                             <i class="bi bi-journal-bookmark"></i>
                             Stok Buku
+=======
+
+                    <div class="submenu">
+                        <a href="{{ route('princecpp.stocks.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('princecpp.stocks.*') ? 'active' : '' }}">
+                            <i class="bi bi-box-seam"></i>
+                            <span>Stok Buku</span>
+                        </a>
+
+                        <a href="{{ route('princecpp.activities.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('princecpp.activities.*') ? 'active' : '' }}">
+                            <i class="bi bi-clock-history"></i>
+                            <span>Riwayat Aktivitas</span>
+                        </a>
+
+                        <a href="{{ route('princecpp.groups.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('princecpp.groups.*') ? 'active' : '' }}">
+                            <i class="bi bi-people"></i>
+                            <span>Kelola Grup</span>
+                        </a>
+
+                        <a href="{{ route('book-access-codes.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('book-access-codes.*') ? 'active' : '' }}">
+                            <i class="bi bi-key"></i>
+                            <span>Kode Akses Buku</span>
+>>>>>>> 7574be4200905c864ff843d4cdeffa908d63a7b0
                         </a>
                     </div>
                 @else
@@ -682,7 +760,7 @@
                             <a href="{{ route('books.index', [], false) }}"
                                 class="menu-link {{ request()->routeIs('books.*', 'folders.*') ? 'active' : '' }}">
                                 <i class="bi bi-bookshelf"></i>
-                                List Buku
+                                <span>List Buku</span>
                             </a>
                         @endif
 
@@ -690,7 +768,7 @@
                             <a href="{{ route('learning.books.index', [], false) }}"
                                 class="menu-link {{ request()->routeIs('learning.books.*') ? 'active' : '' }}">
                                 <i class="bi bi-book-half"></i>
-                                Buku Pembelajaran
+                                <span>Buku Pembelajaran</span>
                             </a>
                         @endif
 
@@ -698,13 +776,13 @@
                             <a href="{{ route('homework.student.index', [], false) }}"
                                 class="menu-link {{ request()->routeIs('homework.student.*') ? 'active' : '' }}">
                                 <i class="bi bi-journal-arrow-up"></i>
-                                Tugas Saya
+                                <span>Tugas Saya</span>
                             </a>
                         @elseif ($role === 'pengajar')
                             <a href="{{ route('homework.teacher.index', [], false) }}"
                                 class="menu-link {{ request()->routeIs('homework.teacher.*') ? 'active' : '' }}">
                                 <i class="bi bi-clipboard-check"></i>
-                                Pemeriksaan Tugas
+                                <span>Pemeriksaan Tugas</span>
                             </a>
                         @endif
 
@@ -712,34 +790,39 @@
                             <a href="{{ route('schedules.index', [], false) }}"
                                 class="menu-link {{ request()->routeIs('schedules.*') ? 'active' : '' }}">
                                 <i class="bi bi-calendar-week"></i>
-                                Jadwal Mengajar
+                                <span>Jadwal Mengajar</span>
+                            </a>
+                            <a href="{{ route('book-access-codes.index', [], false) }}"
+                                class="menu-link {{ request()->routeIs('book-access-codes.*') ? 'active' : '' }}">
+                                <i class="bi bi-key"></i>
+                                <span>Kode Akses Buku</span>
                             </a>
                         @endif
 
                         <a href="{{ route('grades.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('grades.*') ? 'active' : '' }}">
                             <i class="bi bi-bar-chart-line"></i>
-                            Rekapitulasi Nilai
+                            <span>Rekapitulasi Nilai</span>
                         </a>
 
                         @if (in_array($role, ['wrm', 'aa', 'pengajar'], true))
                             <a href="{{ route('quizzes.index', [], false) }}"
                                 class="menu-link {{ request()->routeIs('quizzes.*', 'quiz-sessions.*') ? 'active' : '' }}">
                                 <i class="bi bi-ui-checks-grid"></i>
-                                Daftar Quiz
+                                <span>Daftar Quiz</span>
                             </a>
                         @elseif ($role === 'murid')
                             <a href="{{ route('murid.quizzes.index', [], false) }}"
                                 class="menu-link {{ request()->routeIs('murid.quizzes.*') ? 'active' : '' }}">
                                 <i class="bi bi-ui-checks-grid"></i>
-                                Daftar Quiz
+                                <span>Daftar Quiz</span>
                             </a>
                         @endif
 
                         <a href="{{ route('quiz-grades.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('quiz-grades.*') ? 'active' : '' }}">
                             <i class="bi bi-clipboard-check"></i>
-                            Nilai Quiz
+                            <span>Nilai Quiz</span>
                         </a>
 
                     </div>
@@ -750,7 +833,7 @@
                         <a href="{{ route('minigames.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('minigames.*') ? 'active' : '' }}">
                             <i class="bi bi-controller"></i>
-                            Mini Games
+                            <span>Mini Games</span>
                         </a>
                     </div>
                     @if ($role === 'murid')
@@ -773,38 +856,35 @@
                             <a href="{{ route('wrm.users.index', [], false) }}"
                                 class="menu-link {{ request()->routeIs('wrm.users.*') ? 'active' : '' }}">
                                 <i class="bi bi-person-lock"></i>
-                                Kelola Akses
+                                <span>Kelola Akses</span>
                             </a>
 
                             <a href="{{ route('book-assignments.index', [], false) }}"
                                 class="menu-link {{ request()->routeIs('book-assignments.*') ? 'active' : '' }}">
                                 <i class="bi bi-bookmark-plus"></i>
-                                Assign Buku
+                                <span>Assign Buku</span>
                             </a>
 
                             <a href="{{ route('access-assignments.students', [], false) }}"
                                 class="menu-link {{ request()->routeIs('access-assignments.*') ? 'active' : '' }}">
                                 <i class="bi bi-person-video3"></i>
-                                Assign Pengajar
+                                <span>Assign Pengajar</span>
                             </a>
 
                         </div>
                     @endif
 
                 @endif
+
                 @if ($role === 'wrm')
                     <div class="menu-title">Master Data</div>
 
                     <div class="submenu">
-
                         <a href="{{ route('wrm.cpp-group-options.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('wrm.cpp-group-options.*') ? 'active' : '' }}">
-
                             <i class="bi bi-database"></i>
-                            Master Data CPP
-
+                            <span>Master Data CPP</span>
                         </a>
-
                     </div>
                 @endif
 
@@ -815,8 +895,7 @@
 
         {{-- MOBILE OVERLAY --}}
 
-        <div class="sidebar-overlay" id="sidebarOverlay">
-        </div>
+        <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
 
         {{-- =========================
@@ -825,10 +904,7 @@
 
         <div class="lms-main">
 
-
-            {{-- ==========================
-     LMS HEADER
-========================== --}}
+            {{-- LMS HEADER --}}
 
             <header class="lms-header">
 
@@ -838,19 +914,14 @@
 
                     <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="Buka menu"
                         aria-controls="lmsSidebar" aria-expanded="false">
-
                         <i class="bi bi-list"></i>
-
                     </button>
 
                     <div class="lms-page-title">
-
                         @yield('title')
-
                     </div>
 
                 </div>
-
 
                 {{-- RIGHT HEADER PROFILE & NOTIF BUTTON --}}
                 @php
@@ -877,7 +948,7 @@
                                 <div class="fw-bold text-dark small">Notifikasi</div>
                                 <div class="text-muted" style="font-size: 0.72rem;">
                                     @if ($isStaffOrAdminHeader)
-                                        Pendaftaran akun baru &amp; chat Pengajar / Murid
+                                        Pendaftaran akun baru & chat Pengajar / Murid
                                     @else
                                         Jawaban / balasan chat dari Admin atau Staff
                                     @endif
@@ -912,7 +983,7 @@
                                         <a href="{{ $notif->target_url }}"
                                             class="d-inline-block mt-1 fw-semibold text-primary"
                                             style="font-size: 0.73rem;">
-                                            Buka halaman &rarr;
+                                            Buka halaman →
                                         </a>
                                     @endif
                                 </div>
@@ -930,15 +1001,12 @@
                             aria-expanded="false">
 
                             <div class="header-profile-info">
-
                                 <div class="header-profile-name">
                                     {{ $user->name }}
                                 </div>
-
                                 <div class="header-profile-role">
                                     {{ $roleName }}
                                 </div>
-
                             </div>
 
                             <div class="header-profile-avatar">
@@ -954,30 +1022,31 @@
                         <div class="dropdown-menu dropdown-menu-end profile-dropdown-menu">
 
                             <div class="px-3 py-2">
-
                                 <div class="fw-semibold text-dark">
                                     {{ $user->name }}
                                 </div>
-
                                 <small class="text-muted">
                                     {{ $roleName }}
                                 </small>
-
                             </div>
 
                             <hr class="dropdown-divider">
 
                             <form action="{{ route('logout', [], false) }}" method="POST" class="mb-0">
-
                                 @csrf
+                                @if ($role === 'murid')
+                                    <a href="{{ route('murid.profile', [], false) }}"
+                                        class="dropdown-item rounded-3 py-2">
 
+                                        <i class="bi bi-person me-2"></i>
+                                        Profil Saya
+
+                                    </a>
+                                @endif
                                 <button type="submit" class="dropdown-item text-danger profile-logout">
-
                                     <i class="bi bi-box-arrow-right me-2"></i>
                                     Logout
-
                                 </button>
-
                             </form>
 
                         </div>
@@ -988,14 +1057,11 @@
 
             </header>
 
-
             <main class="lms-content">
 
                 @if (session('success'))
                     <div class="alert-success">
-
                         {{ session('success') }}
-
                     </div>
                 @endif
 
@@ -1017,44 +1083,30 @@
         document.addEventListener('DOMContentLoaded', function() {
 
             const sidebar = document.getElementById('lmsSidebar');
-
             const toggle = document.getElementById('sidebarToggle');
-
             const overlay = document.getElementById('sidebarOverlay');
 
             function setSidebar(open) {
-
                 sidebar.classList.toggle('show', open);
-
                 overlay.classList.toggle('show', open);
-
                 toggle.setAttribute('aria-expanded', String(open));
-
             }
 
             if (toggle && sidebar && overlay) {
                 toggle.addEventListener('click', function() {
-
                     setSidebar(!sidebar.classList.contains('show'));
-
                 });
 
                 overlay.addEventListener('click', function() {
-
                     setSidebar(false);
-
                 });
             }
 
             document.addEventListener('keydown', function(event) {
-
                 if (event.key === 'Escape') {
-
                     setSidebar(false);
                     closeNotifPopover();
-
                 }
-
             });
 
             const bellBtn = document.getElementById('layoutNotifBellBtn');

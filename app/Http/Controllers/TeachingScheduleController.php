@@ -79,8 +79,6 @@ class TeachingScheduleController extends Controller
                 ->get()
             : collect();
 
-        // Filter jadwal berdasarkan bulan terpilih (YYYY-MM)
-        // Jadwal tanpa schedule_date (data lama mingguan) tetap ikut ditampilkan jika belum dihapus
         $schedules = $allSchedules->filter(function ($s) use ($selectedMonth) {
             if (empty($s->schedule_date)) {
                 return true;
@@ -89,7 +87,6 @@ class TeachingScheduleController extends Controller
             return str_starts_with((string) $s->schedule_date, $selectedMonth);
         })->values();
 
-        // Kumpulkan daftar bulan yang tersedia di database + bulan berjalan & 1 bulan ke depan
         $availableMonths = collect([
             now()->timezone('Asia/Jakarta')->format('Y-m'),
             now()->timezone('Asia/Jakarta')->addMonth()->format('Y-m'),
@@ -102,7 +99,6 @@ class TeachingScheduleController extends Controller
         }
         $availableMonths = $availableMonths->filter()->unique()->sort()->values()->all();
 
-        // Hitung jumlah jadwal & total sesi (1 jam = 1 sesi) per pengajar pada bulan terpilih
         $teacherStats = [];
         foreach ($schedules as $s) {
             $tid = (int) ($s->teacher_id ?? 0);
@@ -158,7 +154,7 @@ class TeachingScheduleController extends Controller
         $file = $request->file('schedule_file');
         $ext = strtolower($file->getClientOriginalExtension());
         $defaultTeacher = User::query()->findOrFail((int) $request->teacher_id);
-        $targetMonthStr = $request->target_month; // YYYY-MM
+        $targetMonthStr = $request->target_month;
         [$targetYear, $targetMonth] = array_map('intval', explode('-', $targetMonthStr));
 
         $teachersByName = User::query()
@@ -175,7 +171,6 @@ class TeachingScheduleController extends Controller
             $sheet = $spreadsheet->getSheetByName('Jadwal_Desember_2026')
                 ?? $spreadsheet->getActiveSheet();
 
-            // Deteksi otomatis apakah file berformat MATRIKS (ada kolom Senin..Minggu & Jam di baris 2)
             $row2 = $sheet->rangeToArray('A2:K2', null, true, true, false)[0] ?? [];
             $row2Text = strtolower(implode(' ', array_map('strval', $row2)));
             $isMatrixFormat = str_contains($row2Text, 'senin') && str_contains($row2Text, 'jam');
@@ -222,7 +217,6 @@ class TeachingScheduleController extends Controller
                             : [$targetMonthStr.'-01']);
 
                     foreach ($datesToInsert as $dStr) {
-                        // Otomatis kosong / skip jika jatuh pada hari libur nasional peserta
                         if (in_array($dStr, $holidayDates, true)) {
                             continue;
                         }
@@ -432,7 +426,6 @@ class TeachingScheduleController extends Controller
             $saved++;
         }
 
-        // Hapus otomatis kelas / jadwal yang jatuh pada tanggal libur nasional
         $removedSchedules = 0;
         if (Schema::hasTable('teaching_schedules')) {
             $removedSchedules = DB::table('teaching_schedules')
@@ -540,7 +533,7 @@ class TeachingScheduleController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | PENGAJAR: KALENDER MINGGUAN, IMPORT EXCEL & TEMPLATE FORMAT EXCEL
+    | PENGAJAR: KALENDER VIEW-ONLY + ISI / UPDATE MATERI AJAR
     |--------------------------------------------------------------------------
     */
 
@@ -560,7 +553,6 @@ class TeachingScheduleController extends Controller
                 ->all();
         }
 
-        // Fallback otomatis jika tabel academic_holidays masih kosong pada tahun kalender tersebut
         if (empty($holidayMap)) {
             $yearInt = (int) $weekStart->format('Y');
             $holidayMap = $yearInt === 2027
@@ -629,6 +621,51 @@ class TeachingScheduleController extends Controller
             'totalSessionsWeek' => round($totalMinutesWeek / 60, 2),
             'holidayMap' => $holidayMap,
         ]);
+    }
+
+    /**
+     * Pengajar hanya boleh mengisi/mengupdate materi (topic & book_title) pada jadwal miliknya.
+     */
+    public function teacherUpdate(Request $request, int $scheduleId)
+    {
+        $teacher = $request->user();
+        abort_unless($teacher && strtolower((string) $teacher->role) === 'pengajar', 403);
+
+        if (! Schema::hasTable('teaching_schedules')) {
+            return back()->with('error', 'Tabel teaching_schedules belum tersedia di database.');
+        }
+
+        $validated = $request->validate([
+            'book_title' => 'nullable|string|max:255',
+            'topic' => 'required|string|max:1000',
+        ], [
+            'topic.required' => 'Materi / topik mengajar wajib diisi.',
+        ]);
+
+        $schedule = DB::table('teaching_schedules')
+            ->where('id', $scheduleId)
+            ->where(function ($q) use ($teacher) {
+                $q->where('teacher_id', $teacher->id)
+                    ->orWhere('teacher_name', 'like', '%'.$teacher->name.'%');
+            })
+            ->first();
+
+        if (! $schedule) {
+            return back()->with('error', 'Jadwal tidak ditemukan atau bukan milik Anda.');
+        }
+
+        $payload = [
+            'book_title' => trim((string) ($validated['book_title'] ?? '')) ?: '-',
+            'topic' => trim($validated['topic']),
+            'updated_at' => now(),
+        ];
+
+        $validCols = Schema::getColumnListing('teaching_schedules');
+        DB::table('teaching_schedules')
+            ->where('id', $scheduleId)
+            ->update(array_intersect_key($payload, array_flip($validCols)));
+
+        return back()->with('success', 'Materi mengajar berhasil disimpan.');
     }
 
     public function teacherStore(Request $request)
@@ -879,9 +916,6 @@ class TeachingScheduleController extends Controller
             ->all();
     }
 
-    /**
-     * Daftar 27 Tanggal Libur Peserta Kursus Tahun 2026 (CV Kukche Mitra Sukses)
-     */
     private function presetPesertaHolidays2026(): array
     {
         return [
@@ -915,9 +949,6 @@ class TeachingScheduleController extends Controller
         ];
     }
 
-    /**
-     * Daftar 29 Tanggal Libur Peserta Tahun 2027 (CV Kukche Mitra Sukses)
-     */
     private function presetPesertaHolidays2027(): array
     {
         return [
@@ -1122,7 +1153,6 @@ class TeachingScheduleController extends Controller
                 $monthDates = $this->getDatesForWeekdayInMonth($targetYear, $targetMonth, $dayInfo['dow']);
 
                 foreach ($monthDates as $dateStr) {
-                    // Otomatis kosong / skip jika jatuh pada hari libur nasional peserta
                     if (in_array($dateStr, $holidayDates, true)) {
                         continue;
                     }
