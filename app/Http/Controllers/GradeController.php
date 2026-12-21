@@ -45,13 +45,11 @@ class GradeController extends Controller
                 break;
 
             case 'murid':
-<<<<<<< HEAD
             case 'manager_marketing':
             case 'marketing_so':
             case 'marketing_sc':
             case 'marketing_sosmed':
-=======
->>>>>>> 7574be4200905c864ff843d4cdeffa908d63a7b0
+
                 $query->where(
                     'student_id',
                     $user->id
