@@ -886,6 +886,11 @@
                     <tbody id="shp-table-body">
                         @forelse ($students as $student)
                             @php
+                                $mp = $marketingProfiles[$student->id] ?? null;
+                                $mpBranch = $mp['branch'] ?? '';
+                                $mpRawBranch = $mp['raw_branch'] ?? '';
+                                $mpPhone = $mp['phone'] ?? '';
+
                                 $studentShipments = $shipmentsByStudent->get($student->id, collect());
                                 $shipmentCount = $studentShipments->count();
                                 $activeShipment =
@@ -894,21 +899,27 @@
                                         $branch,
                                         $statuses,
                                         $branches,
+                                        $mpBranch,
                                     ) {
                                         $matchStatus =
                                             $status !== '' && array_key_exists($status, $statuses)
                                                 ? $sh->status === $status
                                                 : true;
 
+                                        $effectiveShBranch = $sh->branch ?: $mpBranch;
                                         $matchBranch = true;
                                         if ($branch === 'none') {
-                                            $matchBranch = blank($sh->branch);
+                                            $matchBranch = blank($effectiveShBranch);
                                         } elseif ($branch !== '' && in_array($branch, $branches, true)) {
-                                            $matchBranch = $sh->branch === $branch;
+                                            $matchBranch = $effectiveShBranch === $branch;
                                         }
 
                                         return $matchStatus && $matchBranch;
                                     }) ?? $studentShipments->first();
+
+                                $effectiveBranch = $activeShipment?->branch ?: ($mpBranch ?: $mpRawBranch);
+                                $branchFromMarketing = blank($activeShipment?->branch) && $effectiveBranch !== '';
+                                $displaySubtext = $activeShipment?->recipient_phone ?: ($mpPhone ?: $student->email);
 
                                 $firstItem = $activeShipment?->items->first();
                                 $extraItems = $activeShipment ? max(0, $activeShipment->items->count() - 1) : 0;
@@ -923,8 +934,7 @@
 
                             <tr data-student-id="{{ $student->id }}" data-student-name="{{ $student->name }}"
                                 data-student-email="{{ $student->email }}"
-                                data-student-lang="{{ $student->language ?? '' }}"
-                                data-branch="{{ $activeShipment?->branch ?? '' }}"
+                                data-student-lang="{{ $student->language ?? '' }}" data-branch="{{ $effectiveBranch }}"
                                 data-code="{{ $activeShipment?->shipment_code ?? '' }}" data-books="{{ $bookSummary }}"
                                 data-courier="{{ $activeShipment?->courier ?? '' }}"
                                 data-resi="{{ $activeShipment?->tracking_number ?? '' }}"
@@ -946,17 +956,18 @@
                                                 @endif
                                             </div>
                                             <span class="shp-subtext" title="{{ $student->email }}">
-                                                {{ $activeShipment?->recipient_phone ?: $student->email }}
+                                                {{ $displaySubtext }}
                                             </span>
                                         </div>
                                     </div>
                                 </td>
 
                                 <td class="al-left">
-                                    @if ($activeShipment?->branch)
-                                        <span class="shp-branch-badge" title="{{ $activeShipment->branch }}">
+                                    @if ($effectiveBranch !== '')
+                                        <span class="shp-branch-badge"
+                                            title="{{ $effectiveBranch }}{{ $branchFromMarketing ? ' (dari Profil / Marketing)' : '' }}">
                                             <i class="bi bi-geo-alt flex-shrink-0"></i>
-                                            <span>{{ $activeShipment->branch }}</span>
+                                            <span>{{ $effectiveBranch }}</span>
                                         </span>
                                     @else
                                         <span class="text-muted small">-</span>

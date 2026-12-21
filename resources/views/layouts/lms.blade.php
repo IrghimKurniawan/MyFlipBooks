@@ -672,13 +672,6 @@
                 @if ($role === 'princecpp')
 
                     <div class="menu-title">Manajemen CPP</div>
-<<<<<<< HEAD
-                    <div class="submenu">
-                        <a href="{{ route('princecpp.stocks.index', [], false) }}"
-                            class="menu-link {{ request()->routeIs('princecpp.stocks.*') ? 'active' : '' }}">
-                            <i class="bi bi-journal-bookmark"></i>
-                            Stok Buku
-=======
 
                     <div class="submenu">
 
@@ -693,11 +686,13 @@
                             <i class="bi bi-box-seam"></i>
                             <span>Stok Buku</span>
                         </a>
+
                         <a href="{{ route('princecpp.isbns.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('princecpp.isbns.*') ? 'active' : '' }}">
                             <i class="bi bi-upc-scan"></i>
                             <span>ISBN Buku</span>
                         </a>
+
                         <a href="{{ route('princecpp.shipments.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('princecpp.shipments.*') ? 'active' : '' }}">
                             <i class="bi bi-truck"></i>
@@ -710,18 +705,10 @@
                             <span>Kelola Grup</span>
                         </a>
 
-<<<<<<< HEAD
-                        <a href="{{ route('book-access-codes.index', [], false) }}"
-                            class="menu-link {{ request()->routeIs('book-access-codes.*') ? 'active' : '' }}">
-                            <i class="bi bi-key"></i>
-                            <span>Kode Akses Buku</span>
->>>>>>> 7574be4200905c864ff843d4cdeffa908d63a7b0
-=======
                         <a href="{{ route('princecpp.activities.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('princecpp.activities.*') ? 'active' : '' }}">
                             <i class="bi bi-clock-history"></i>
                             <span>Riwayat Aktivitas</span>
->>>>>>> 52b0688e6eeea9e9d9bca4e77c089a48d6518fae
                         </a>
 
                     </div>
@@ -1193,4 +1180,3 @@
 </body>
 
 </html>
-

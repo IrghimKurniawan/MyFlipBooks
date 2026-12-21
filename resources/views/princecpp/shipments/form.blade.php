@@ -63,8 +63,10 @@
 
         $displayShippedAt = $shipment->shipped_at ?? now('Asia/Jakarta');
         $isAutoToday = !$shipment->exists || $shipment->shipped_at === null;
+        $selectedStudentId = (string) old('student_id', $shipment->student_id);
         $selectedCourier = (string) old('courier', $shipment->courier);
         $selectedBranch = (string) old('branch', $shipment->branch);
+        $initialAutofillInfo = $selectedStudentId !== '' ? $studentAutofill[$selectedStudentId] ?? null : null;
     @endphp
 
     <div class="cpp-module">
@@ -101,6 +103,7 @@
         @endif
 
         <form id="cpp-shipment-form" class="cpp-surface cpp-form" method="POST"
+            data-is-edit="{{ $shipment->exists ? '1' : '0' }}"
             action="{{ $shipment->exists
                 ? route('princecpp.shipments.update', $shipment, false)
                 : route('princecpp.shipments.store', [], false) }}">
@@ -110,7 +113,12 @@
                 @method('PUT')
             @endif
 
-            <h2>Penerima & Status</h2>
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <h2 class="mb-0">Penerima & Status</h2>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="btn-autofill-profile">
+                    <i class="bi bi-arrow-repeat"></i> Ambil dari Profil
+                </button>
+            </div>
 
             <div class="cpp-form-grid">
                 <div>
@@ -118,12 +126,25 @@
                     <select class="form-select" id="student_id" name="student_id" required>
                         <option value="">-- Pilih Murid --</option>
                         @foreach ($students as $student)
-                            <option value="{{ $student->id }}" @selected((string) old('student_id', $shipment->student_id) === (string) $student->id)>
+                            <option value="{{ $student->id }}" @selected($selectedStudentId === (string) $student->id)>
                                 {{ $student->name }}
                                 ({{ $student->email }}){{ $student->language ? ' — ' . $student->language : '' }}{{ method_exists($student, 'trashed') && $student->trashed() ? ' [Nonaktif]' : '' }}
                             </option>
                         @endforeach
                     </select>
+                    <div class="form-text text-muted" id="autofill-status-note">
+                        @if ($shipment->exists)
+                            Klik <strong>Ambil dari Profil</strong> jika ingin menyinkronkan ulang cabang, no. HP & alamat
+                            peserta.
+                        @elseif ($initialAutofillInfo && $initialAutofillInfo['source'] === 'marketing')
+                            Cabang, no. HP & alamat terisi otomatis dari Profil / Data Marketing peserta.
+                        @elseif ($initialAutofillInfo && $initialAutofillInfo['source'] === 'shipment')
+                            Cabang, no. HP & alamat terisi otomatis dari pengiriman terakhir peserta.
+                        @else
+                            Saat memilih murid, cabang, no. HP & alamat otomatis ditarik dari Profil / Data Marketing
+                            peserta.
+                        @endif
+                    </div>
                 </div>
 
                 <div>
@@ -275,12 +296,24 @@
                 ],
             )
             ->values();
+        $studentAutofillPayload = (object) $studentAutofill;
+        $allocatedByStockPayload = (object) $allocatedByStock;
     @endphp
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const stocks = @json($stocksPayload);
-            const allocatedMap = @json($allocatedByStock);
+            const allocatedMap = @json($allocatedByStockPayload);
             const initialItems = @json($initialItems);
+            const studentAutofill = @json($studentAutofillPayload);
+
+            const form = document.getElementById('cpp-shipment-form');
+            const isEditMode = form && form.dataset.isEdit === '1';
+            const studentSelect = document.getElementById('student_id');
+            const branchSelect = document.getElementById('branch');
+            const phoneInput = document.getElementById('recipient_phone');
+            const addressInput = document.getElementById('shipping_address');
+            const autofillBtn = document.getElementById('btn-autofill-profile');
+            const autofillNote = document.getElementById('autofill-status-note');
 
             const wrap = document.getElementById('shipment-items-wrap');
             const addBtn = document.getElementById('btn-add-item');
@@ -288,6 +321,83 @@
             const scanBtn = document.getElementById('btn-scan-add');
             const scanFeedback = document.getElementById('scan-add-feedback');
             const statusSelect = document.getElementById('status');
+
+            function setAutofillNote(message, className) {
+                if (!autofillNote) return;
+                autofillNote.className = 'form-text ' + (className || 'text-muted');
+                autofillNote.textContent = message;
+            }
+
+            function applyStudentAutofill(clearWhenEmpty) {
+                if (!studentSelect) return;
+                const sid = String(studentSelect.value || '');
+                if (!sid) {
+                    if (clearWhenEmpty) {
+                        if (branchSelect) branchSelect.value = '';
+                        if (phoneInput) phoneInput.value = '';
+                        if (addressInput) addressInput.value = '';
+                    }
+                    setAutofillNote('Pilih murid untuk menarik data cabang, no. HP & alamat otomatis.',
+                        'text-muted');
+                    return;
+                }
+
+                const info = studentAutofill[sid];
+                if (!info || info.source === 'none') {
+                    if (clearWhenEmpty) {
+                        if (branchSelect) branchSelect.value = '';
+                        if (phoneInput) phoneInput.value = '';
+                        if (addressInput) addressInput.value = '';
+                    }
+                    setAutofillNote('Belum ada data Profil / Marketing untuk peserta ini. Silakan isi manual.',
+                        'text-muted');
+                    return;
+                }
+
+                if (branchSelect && (clearWhenEmpty || info.branch)) {
+                    branchSelect.value = info.branch || '';
+                }
+                if (phoneInput && (clearWhenEmpty || info.phone)) {
+                    phoneInput.value = info.phone || '';
+                }
+                if (addressInput && (clearWhenEmpty || info.address)) {
+                    addressInput.value = info.address || '';
+                }
+
+                const sourceLabel = info.source === 'marketing' ?
+                    'Profil / Data Marketing peserta' :
+                    'riwayat pengiriman terakhir peserta';
+
+                if (!info.branch && !info.phone && !info.address) {
+                    setAutofillNote('Data ' + sourceLabel +
+                        ' ditemukan tetapi cabang, no. HP & alamat masih kosong.', 'text-muted');
+                } else {
+                    let note = 'Data cabang, no. HP & alamat diisi otomatis dari ' + sourceLabel + '.';
+                    if (info.raw_branch && !info.branch) {
+                        note += ' (Cabang lama "' + info.raw_branch + '" belum sesuai opsi dropdown.)';
+                    }
+                    setAutofillNote(note, 'text-success');
+                }
+            }
+
+            if (studentSelect) {
+                studentSelect.addEventListener('change', () => {
+                    if (!isEditMode) {
+                        applyStudentAutofill(true);
+                    }
+                });
+            }
+
+            if (autofillBtn) {
+                autofillBtn.addEventListener('click', () => {
+                    if (!studentSelect || !studentSelect.value) {
+                        setAutofillNote('Pilih murid penerima terlebih dahulu sebelum menarik data.',
+                            'text-danger');
+                        return;
+                    }
+                    applyStudentAutofill(false);
+                });
+            }
 
             if (!wrap || !addBtn) return;
 

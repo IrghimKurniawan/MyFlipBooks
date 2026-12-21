@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Cpp;
 use App\Http\Controllers\Controller;
 use App\Models\CppBookStock;
 use App\Models\CppShipment;
+use App\Models\MarketingRecord;
 use App\Models\User;
 use App\Services\CppActivityLogger;
 use Illuminate\Http\Request;
@@ -87,21 +88,42 @@ class CppShipmentController extends Controller
                                             });
                                     });
                             });
+                    })
+                    ->orWhereExists(function ($mr) use ($like) {
+                        $mr->selectRaw('1')
+                            ->from('marketing_records')
+                            ->whereNotNull('marketing_records.email')
+                            ->whereRaw('LOWER(TRIM(marketing_records.email)) = LOWER(TRIM(users.email))')
+                            ->where(function ($mq) use ($like) {
+                                $mq->where('marketing_records.phone', 'like', $like)
+                                    ->orWhere('marketing_records.whatsapp_number', 'like', $like)
+                                    ->orWhere('marketing_records.registered_branch_1', 'like', $like)
+                                    ->orWhere('marketing_records.branch', 'like', $like)
+                                    ->orWhere('marketing_records.city', 'like', $like);
+                            });
                     });
             });
         }
 
         $hasValidStatus = $status !== '' && array_key_exists($status, CppShipment::STATUSES);
         $hasValidBranch = $branch !== '' && in_array($branch, self::BRANCHES, true);
+        $branchValues = $hasValidBranch ? $this->branchSqlValues($branch) : [];
+        $includeOnlineMode = $branch === 'Online';
 
         if ($status === 'none') {
+            $query->whereNotExists(function ($sub) {
+                $sub->selectRaw('1')
+                    ->from('cpp_shipments')
+                    ->whereColumn('cpp_shipments.student_id', 'users.id');
+            });
+
             if ($hasValidBranch) {
-                $query->whereRaw('1 = 0');
-            } else {
-                $query->whereNotExists(function ($sub) {
-                    $sub->selectRaw('1')
-                        ->from('cpp_shipments')
-                        ->whereColumn('cpp_shipments.student_id', 'users.id');
+                $query->whereExists(function ($mr) use ($branchValues, $includeOnlineMode) {
+                    $this->applyMarketingBranchExists($mr, $branchValues, $includeOnlineMode);
+                });
+            } elseif ($branch === 'none') {
+                $query->whereNotExists(function ($mr) {
+                    $this->applyMarketingHasAnyBranch($mr);
                 });
             }
         } elseif ($branch === 'none') {
@@ -115,6 +137,8 @@ class CppShipmentController extends Controller
                             $bq->whereNull('cpp_shipments.branch')
                                 ->orWhere('cpp_shipments.branch', '');
                         });
+                })->whereNotExists(function ($mr) {
+                    $this->applyMarketingHasAnyBranch($mr);
                 });
             } else {
                 $query->whereNotExists(function ($sub) {
@@ -123,20 +147,53 @@ class CppShipmentController extends Controller
                         ->whereColumn('cpp_shipments.student_id', 'users.id')
                         ->whereNotNull('cpp_shipments.branch')
                         ->where('cpp_shipments.branch', '!=', '');
+                })->whereNotExists(function ($mr) {
+                    $this->applyMarketingHasAnyBranch($mr);
                 });
             }
-        } elseif ($hasValidStatus || $hasValidBranch) {
-            $query->whereExists(function ($sub) use ($hasValidStatus, $status, $hasValidBranch, $branch) {
+        } elseif ($hasValidStatus && $hasValidBranch) {
+            $query->whereExists(function ($sub) use ($status, $branch, $branchValues, $includeOnlineMode) {
                 $sub->selectRaw('1')
                     ->from('cpp_shipments')
-                    ->whereColumn('cpp_shipments.student_id', 'users.id');
-
-                if ($hasValidStatus) {
-                    $sub->where('cpp_shipments.status', $status);
-                }
-                if ($hasValidBranch) {
-                    $sub->where('cpp_shipments.branch', $branch);
-                }
+                    ->whereColumn('cpp_shipments.student_id', 'users.id')
+                    ->where('cpp_shipments.status', $status)
+                    ->where(function ($bq) use ($branch, $branchValues, $includeOnlineMode) {
+                        $bq->where('cpp_shipments.branch', $branch)
+                            ->orWhere(function ($fb) use ($branchValues, $includeOnlineMode) {
+                                $fb->where(function ($empty) {
+                                    $empty->whereNull('cpp_shipments.branch')
+                                        ->orWhere('cpp_shipments.branch', '');
+                                })->whereExists(function ($mr) use ($branchValues, $includeOnlineMode) {
+                                    $this->applyMarketingBranchExists($mr, $branchValues, $includeOnlineMode);
+                                });
+                            });
+                    });
+            });
+        } elseif ($hasValidStatus) {
+            $query->whereExists(function ($sub) use ($status) {
+                $sub->selectRaw('1')
+                    ->from('cpp_shipments')
+                    ->whereColumn('cpp_shipments.student_id', 'users.id')
+                    ->where('cpp_shipments.status', $status);
+            });
+        } elseif ($hasValidBranch) {
+            $query->where(function ($outer) use ($branch, $branchValues, $includeOnlineMode) {
+                $outer->whereExists(function ($sub) use ($branch) {
+                    $sub->selectRaw('1')
+                        ->from('cpp_shipments')
+                        ->whereColumn('cpp_shipments.student_id', 'users.id')
+                        ->where('cpp_shipments.branch', $branch);
+                })->orWhere(function ($fb) use ($branchValues, $includeOnlineMode) {
+                    $fb->whereNotExists(function ($sub) {
+                        $sub->selectRaw('1')
+                            ->from('cpp_shipments')
+                            ->whereColumn('cpp_shipments.student_id', 'users.id')
+                            ->whereNotNull('cpp_shipments.branch')
+                            ->where('cpp_shipments.branch', '!=', '');
+                    })->whereExists(function ($mr) use ($branchValues, $includeOnlineMode) {
+                        $this->applyMarketingBranchExists($mr, $branchValues, $includeOnlineMode);
+                    });
+                });
             });
         }
 
@@ -145,7 +202,8 @@ class CppShipmentController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        $studentIds = $students->getCollection()->pluck('id')->all();
+        $studentCollection = $students->getCollection();
+        $studentIds = $studentCollection->pluck('id')->all();
 
         $shipmentsByStudent = $studentIds === []
             ? collect()
@@ -156,12 +214,22 @@ class CppShipmentController extends Controller
                 ->get()
                 ->groupBy('student_id');
 
+        $marketingByEmail = $this->getMarketingProfilesByEmails($studentCollection->pluck('email')->all());
+        $marketingProfiles = [];
+        foreach ($studentCollection as $student) {
+            $emailKey = strtolower(trim((string) $student->email));
+            if ($emailKey !== '' && isset($marketingByEmail[$emailKey])) {
+                $marketingProfiles[$student->id] = $marketingByEmail[$emailKey];
+            }
+        }
+
         $statuses = CppShipment::STATUSES;
         $branches = self::BRANCHES;
 
         return view('princecpp.shipments.index', compact(
             'students',
             'shipmentsByStudent',
+            'marketingProfiles',
             'search',
             'status',
             'branch',
@@ -178,27 +246,21 @@ class CppShipmentController extends Controller
             $prefillStudentId = null;
         }
 
-        $lastShipment = null;
-        if ($prefillStudentId) {
-            $lastShipment = CppShipment::where('student_id', $prefillStudentId)
-                ->orderByDesc('id')
-                ->first();
-        }
-
-        // Nanti jika users.branch sudah tersedia di pendaftaran akun,
-        // ubah jadi: $selectedUser?->branch ?? $lastShipment?->branch
-        $shipment = new CppShipment([
-            'student_id' => $prefillStudentId,
-            'branch' => $lastShipment?->branch,
-            'status' => CppShipment::STATUS_PENDING,
-            'recipient_phone' => $lastShipment?->recipient_phone,
-            'shipping_address' => $lastShipment?->shipping_address,
-            'shipped_at' => now('Asia/Jakarta')->toDateString(),
-        ]);
-
         $students = User::where('role', 'murid')
             ->orderBy('name')
             ->get(['id', 'name', 'email', 'language']);
+
+        $studentAutofill = $this->buildStudentAutofillMap($students);
+        $prefill = $prefillStudentId ? ($studentAutofill[(string) $prefillStudentId] ?? null) : null;
+
+        $shipment = new CppShipment([
+            'student_id' => $prefillStudentId,
+            'branch' => ($prefill['branch'] ?? null) ?: null,
+            'status' => CppShipment::STATUS_PENDING,
+            'recipient_phone' => ($prefill['phone'] ?? '') !== '' ? $prefill['phone'] : null,
+            'shipping_address' => ($prefill['address'] ?? '') !== '' ? $prefill['address'] : null,
+            'shipped_at' => now('Asia/Jakarta')->toDateString(),
+        ]);
 
         $stocks = CppBookStock::orderBy('book_name')
             ->get(['id', 'isbn', 'book_name', 'type', 'ending_stock']);
@@ -211,6 +273,7 @@ class CppShipmentController extends Controller
         return view('princecpp.shipments.form', compact(
             'shipment',
             'students',
+            'studentAutofill',
             'stocks',
             'allocatedByStock',
             'statuses',
@@ -311,6 +374,8 @@ class CppShipmentController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'email', 'language', 'deleted_at']);
 
+        $studentAutofill = $this->buildStudentAutofillMap($students);
+
         $stocks = CppBookStock::orderBy('book_name')
             ->get(['id', 'isbn', 'book_name', 'type', 'ending_stock']);
 
@@ -329,6 +394,7 @@ class CppShipmentController extends Controller
         return view('princecpp.shipments.form', compact(
             'shipment',
             'students',
+            'studentAutofill',
             'stocks',
             'allocatedByStock',
             'statuses',
@@ -650,6 +716,233 @@ class CppShipmentController extends Controller
 
         return redirect()->route('princecpp.shipments.index')
             ->with('success', 'Data pengiriman dihapus dan stok keluar yang sebelumnya terpotong telah dikembalikan.');
+    }
+
+    private function buildStudentAutofillMap($students): array
+    {
+        $studentIds = $students->pluck('id')->all();
+        $marketingByEmail = $this->getMarketingProfilesByEmails($students->pluck('email')->all());
+
+        $lastShipmentsByStudent = $studentIds === []
+            ? collect()
+            : CppShipment::query()
+                ->whereIn('id', function ($q) use ($studentIds) {
+                    $q->selectRaw('MAX(id)')
+                        ->from('cpp_shipments')
+                        ->whereIn('student_id', $studentIds)
+                        ->groupBy('student_id');
+                })
+                ->get(['student_id', 'branch', 'recipient_phone', 'shipping_address'])
+                ->keyBy('student_id');
+
+        $map = [];
+        foreach ($students as $student) {
+            $emailKey = strtolower(trim((string) $student->email));
+            $mp = $emailKey !== '' ? ($marketingByEmail[$emailKey] ?? null) : null;
+            $last = $lastShipmentsByStudent->get($student->id);
+
+            $branch = ($mp['branch'] ?? null) ?: ($this->normalizeBranch($last?->branch) ?? '');
+            $phone = ($mp['phone'] ?? '') !== '' ? $mp['phone'] : trim((string) ($last?->recipient_phone ?? ''));
+            $address = ($mp['address'] ?? '') !== '' ? $mp['address'] : trim((string) ($last?->shipping_address ?? ''));
+
+            $source = 'none';
+            if ($mp !== null) {
+                $source = 'marketing';
+            } elseif ($last !== null) {
+                $source = 'shipment';
+            }
+
+            $map[(string) $student->id] = [
+                'branch' => $branch,
+                'raw_branch' => $mp['raw_branch'] ?? '',
+                'learning_mode' => $mp['learning_mode'] ?? '',
+                'phone' => $phone,
+                'address' => $address,
+                'source' => $source,
+            ];
+        }
+
+        return $map;
+    }
+
+    private function getMarketingProfilesByEmails(array $emails): array
+    {
+        $normalized = collect($emails)
+            ->map(fn ($e) => strtolower(trim((string) $e)))
+            ->filter(fn ($e) => $e !== '')
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($normalized === []) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($normalized), '?'));
+
+        $records = MarketingRecord::query()
+            ->whereNotNull('email')
+            ->whereRaw("LOWER(TRIM(email)) IN ({$placeholders})", $normalized)
+            ->orderByRaw("CASE WHEN record_type = 'student_registration' THEN 0 ELSE 1 END ASC")
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->get([
+                'id',
+                'record_type',
+                'email',
+                'phone',
+                'whatsapp_number',
+                'address',
+                'city',
+                'post_code',
+                'learning_mode',
+                'registered_branch_1',
+                'branch',
+            ]);
+
+        $byEmail = [];
+        foreach ($records as $rec) {
+            $key = strtolower(trim((string) $rec->email));
+            if ($key === '') {
+                continue;
+            }
+
+            $phone = trim((string) ($rec->phone ?: $rec->whatsapp_number));
+            $address = $this->formatAddressFromMarketing($rec);
+            $branch = $this->resolveBranchFromMarketing($rec);
+            $rawBranch = trim((string) ($rec->registered_branch_1 ?: $rec->branch));
+            $learningMode = trim((string) $rec->learning_mode);
+
+            if (! isset($byEmail[$key])) {
+                $byEmail[$key] = [
+                    'branch' => $branch,
+                    'raw_branch' => $rawBranch,
+                    'learning_mode' => $learningMode,
+                    'phone' => $phone,
+                    'address' => $address,
+                    'record_type' => (string) $rec->record_type,
+                ];
+            } else {
+                if ($byEmail[$key]['phone'] === '' && $phone !== '') {
+                    $byEmail[$key]['phone'] = $phone;
+                }
+                if ($byEmail[$key]['address'] === '' && $address !== '') {
+                    $byEmail[$key]['address'] = $address;
+                }
+                if ($byEmail[$key]['branch'] === null && $branch !== null) {
+                    $byEmail[$key]['branch'] = $branch;
+                    $byEmail[$key]['raw_branch'] = $rawBranch;
+                } elseif ($byEmail[$key]['raw_branch'] === '' && $rawBranch !== '') {
+                    $byEmail[$key]['raw_branch'] = $rawBranch;
+                }
+                if ($byEmail[$key]['learning_mode'] === '' && $learningMode !== '') {
+                    $byEmail[$key]['learning_mode'] = $learningMode;
+                }
+            }
+        }
+
+        return $byEmail;
+    }
+
+    private function formatAddressFromMarketing(MarketingRecord $rec): string
+    {
+        $address = trim((string) $rec->address);
+        $city = trim((string) $rec->city);
+        $postCode = trim((string) $rec->post_code);
+
+        $location = implode(' ', array_filter([$city, $postCode], fn ($v) => $v !== ''));
+
+        return implode(', ', array_filter([$address, $location], fn ($v) => $v !== ''));
+    }
+
+    private function resolveBranchFromMarketing(MarketingRecord $rec): ?string
+    {
+        foreach ([$rec->registered_branch_1, $rec->branch] as $raw) {
+            $normalized = $this->normalizeBranch($raw);
+            if ($normalized !== null) {
+                return $normalized;
+            }
+        }
+
+        if (strtolower(trim((string) $rec->learning_mode)) === 'online') {
+            return 'Online';
+        }
+
+        return null;
+    }
+
+    private function normalizeBranch(?string $raw): ?string
+    {
+        $clean = trim((string) $raw);
+        if ($clean === '') {
+            return null;
+        }
+
+        $aliases = [
+            'pajajaran' => 'Pajajaran',
+            'sholeh iskandar' => 'Sholeh Iskandar',
+            'pondok indah' => 'Pondok Indah',
+            'fatmawati' => 'Fatmawati',
+            'taman palem' => 'Taman Palem',
+            'kelapa gading' => 'Kelapa Gading',
+            'riau' => 'Riau Bandung',
+            'riau bandung' => 'Riau Bandung',
+            'paskal' => 'Paskal Bandung',
+            'paskal bandung' => 'Paskal Bandung',
+            'online' => 'Online',
+        ];
+
+        $key = strtolower((string) preg_replace('/\s+/', ' ', $clean));
+
+        return $aliases[$key] ?? null;
+    }
+
+    private function branchSqlValues(string $branch): array
+    {
+        return match ($branch) {
+            'Riau Bandung' => ['Riau Bandung', 'Riau'],
+            'Paskal Bandung' => ['Paskal Bandung', 'Paskal'],
+            default => [$branch],
+        };
+    }
+
+    private function applyMarketingBranchExists($mr, array $branchValues, bool $includeOnlineMode = false): void
+    {
+        $lowerVals = array_map(fn ($v) => strtolower(trim($v)), $branchValues);
+        $placeholders = implode(',', array_fill(0, count($lowerVals), '?'));
+
+        $mr->selectRaw('1')
+            ->from('marketing_records')
+            ->whereNotNull('marketing_records.email')
+            ->whereRaw('LOWER(TRIM(marketing_records.email)) = LOWER(TRIM(users.email))')
+            ->where(function ($bq) use ($placeholders, $lowerVals, $includeOnlineMode) {
+                $bq->whereRaw("LOWER(TRIM(COALESCE(marketing_records.registered_branch_1, ''))) IN ({$placeholders})", $lowerVals)
+                    ->orWhere(function ($fb) use ($placeholders, $lowerVals) {
+                        $fb->whereRaw("TRIM(COALESCE(marketing_records.registered_branch_1, '')) = ''")
+                            ->whereRaw("LOWER(TRIM(COALESCE(marketing_records.branch, ''))) IN ({$placeholders})", $lowerVals);
+                    });
+
+                if ($includeOnlineMode) {
+                    $bq->orWhere(function ($om) {
+                        $om->whereRaw("TRIM(COALESCE(marketing_records.registered_branch_1, '')) = ''")
+                            ->whereRaw("TRIM(COALESCE(marketing_records.branch, '')) = ''")
+                            ->whereRaw("LOWER(TRIM(COALESCE(marketing_records.learning_mode, ''))) = 'online'");
+                    });
+                }
+            });
+    }
+
+    private function applyMarketingHasAnyBranch($mr): void
+    {
+        $mr->selectRaw('1')
+            ->from('marketing_records')
+            ->whereNotNull('marketing_records.email')
+            ->whereRaw('LOWER(TRIM(marketing_records.email)) = LOWER(TRIM(users.email))')
+            ->where(function ($bq) {
+                $bq->whereRaw("TRIM(COALESCE(marketing_records.registered_branch_1, '')) != ''")
+                    ->orWhereRaw("TRIM(COALESCE(marketing_records.branch, '')) != ''")
+                    ->orWhereRaw("LOWER(TRIM(COALESCE(marketing_records.learning_mode, ''))) = 'online'");
+            });
     }
 
     private function validateShipment(array $input, ?CppShipment $shipment = null): array
