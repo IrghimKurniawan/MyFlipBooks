@@ -18,11 +18,13 @@ class HomeworkSubmission extends Model
         'original_filename',
         'status',
         'feedback',
+        'score',
         'reviewed_at',
     ];
 
     protected $casts = [
         'reviewed_at' => 'datetime',
+        'score' => 'decimal:2',
     ];
 
     protected $hidden = [

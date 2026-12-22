@@ -671,7 +671,7 @@
 
                 @if ($role === 'princecpp')
 
-                    <div class="menu-title">Manajemen CPP</div>
+                    <div class="menu-title">Buku & Akses</div>
 
                     <div class="submenu">
 
@@ -693,6 +693,12 @@
                             <span>ISBN Buku</span>
                         </a>
 
+                    </div>
+
+                    <div class="menu-title">Operasional</div>
+
+                    <div class="submenu">
+
                         <a href="{{ route('princecpp.shipments.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('princecpp.shipments.*') ? 'active' : '' }}">
                             <i class="bi bi-truck"></i>
@@ -704,6 +710,12 @@
                             <i class="bi bi-people"></i>
                             <span>Kelola Grup</span>
                         </a>
+
+                    </div>
+
+                    <div class="menu-title">History</div>
+
+                    <div class="submenu">
 
                         <a href="{{ route('princecpp.activities.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('princecpp.activities.*') ? 'active' : '' }}">
@@ -811,6 +823,14 @@
                                 class="menu-link {{ request()->routeIs('book-access-codes.*') ? 'active' : '' }}">
                                 <i class="bi bi-key"></i>
                                 <span>Kode Akses Buku</span>
+                            </a>
+                        @endif
+                        @if (in_array($role, ['wrm', 'aa', 'pengajar', 'murid'], true))
+                            <a href="{{ route('homework.grades.index', [], false) }}"
+                                class="menu-link {{ request()->routeIs('homework.grades.*') ? 'active' : '' }}">
+
+                                <i class="bi bi-journal-check"></i>
+                                <span>Nilai Tugas</span>
                             </a>
                         @endif
 

@@ -53,7 +53,7 @@
                     <a href="{{ route('quiz-grades.index', [], false) }}" class="btn btn-outline-primary rounded-3">
                         <i class="bi bi-clipboard-check me-1"></i> Nilai Quiz
                     </a>
-                    @if ($isAdmin)
+                    @if ($canEdit)
                         <button type="button" class="btn btn-primary rounded-3 fw-semibold" data-bs-toggle="modal"
                             data-bs-target="#createGradeModal">
                             <i class="bi bi-plus-lg me-1"></i> Tambah Nilai
@@ -480,7 +480,7 @@
     @endif
 
     {{-- MODAL TAMBAH NILAI --}}
-    @if ($isAdmin)
+    @if ($canEdit)
         <div class="modal fade" id="createGradeModal" tabindex="-1">
             <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
                 <div class="modal-content rounded-4">
@@ -505,14 +505,21 @@
                             </div>
                             <div class="mb-3">
                                 <label class="form-label">Pengajar</label>
-                                <select name="teacher_id" class="form-select" required>
-                                    <option value="">Pilih Pengajar</option>
-                                    @foreach ($teachers as $teacher)
-                                        <option value="{{ $teacher->id }}" @selected(old('teacher_id') == $teacher->id)>
-                                            {{ $teacher->name }}
-                                        </option>
-                                    @endforeach
-                                </select>
+
+                                @if ($isAdmin)
+                                    <select name="teacher_id" class="form-select" required>
+                                        <option value="">Pilih Pengajar</option>
+
+                                        @foreach ($teachers as $teacher)
+                                            <option value="{{ $teacher->id }}">
+                                                {{ $teacher->name }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                @else
+                                    <input type="text" class="form-control" value="{{ auth()->user()->name }}"
+                                        readonly>
+                                @endif
                             </div>
                             <div class="mb-3">
                                 <label class="form-label">Judul Penilaian</label>
