@@ -214,6 +214,14 @@
             font-size: 7pt;
             margin-top: 7pt;
         }
+
+        .subsection-title {
+            color: #203a84;
+            font-size: 8pt;
+            font-weight: bold;
+            margin: 9pt 0 5pt;
+            page-break-after: avoid;
+        }
     </style>
 </head>
 
@@ -305,6 +313,13 @@
         B. REKAPITULASI NILAI EVALUASI
         <span class="section-en">Evaluation Score Summary</span>
     </div>
+    <div class="subsection-title">
+        B.1 Penilaian Akademik
+
+        <span class="label-en">
+            Academic Assessments
+        </span>
+    </div>
     <table class="data-table score-table">
         <colgroup>
             <col style="width: 6%">
@@ -330,7 +345,7 @@
             </tr>
         </thead>
         <tbody>
-            @foreach ($grades as $grade)
+            @forelse ($grades as $grade)
                 @php
                     $date = $grade->evaluation_date?->copy() ?? $grade->created_at?->copy()->timezone('Asia/Jakarta');
                     $rowPredicate = $predicate($grade->score);
@@ -345,10 +360,24 @@
                     <td class="center"><strong>{{ $formatScore($grade->score) }}</strong></td>
                     <td class="center"><strong>{{ $rowPredicate['letter'] }}</strong></td>
                 </tr>
-            @endforeach
+            @empty
+
+                <tr>
+                    <td colspan="{{ 5 + count($skills) }}" class="center">
+                        Belum ada penilaian akademik.
+                    </td>
+                </tr>
+
+            @endforelse
             <tr class="overall">
                 <td></td>
-                <td class="test-label">Rata-rata Keseluruhan<span class="label-en">Overall Average</span></td>
+                <div class="subsection-title">
+                    B.1 Penilaian Akademik
+
+                    <span class="label-en">
+                        Academic Assessments
+                    </span>
+                </div>
                 <td></td>
                 @foreach ($skills as $field => $skill)
                     <td class="center">{{ $formatScore($skillAverages[$field] ?? null) }}</td>
@@ -362,7 +391,118 @@
         <p class="score-note">— = nilai belum tersedia. Rata-rata aspek dihitung hanya dari skor aspek yang tersedia;
             nilai umum lama tetap dihitung dalam rata-rata akhir.</p>
     @endif
+    {{-- B.2 NILAI TUGAS --}}
 
+    <div class="subsection-title">
+        B.2 Nilai Tugas
+
+        <span class="label-en">
+            Homework Scores
+        </span>
+    </div>
+
+    <table class="data-table score-table">
+
+        <colgroup>
+            <col style="width: 6%">
+            <col style="width: 38%">
+            <col style="width: 24%">
+            <col style="width: 20%">
+            <col style="width: 12%">
+        </colgroup>
+
+        <thead>
+            <tr>
+
+                <th class="center">No.</th>
+
+                <th>
+                    Judul Tugas
+                    <small>Assignment</small>
+                </th>
+
+                <th>
+                    Pengajar
+                    <small>Teacher</small>
+                </th>
+
+                <th class="center">
+                    Tanggal Pemeriksaan
+                    <small>Review Date</small>
+                </th>
+
+                <th class="center">
+                    Nilai
+                    <small>Score</small>
+                </th>
+
+            </tr>
+        </thead>
+
+        <tbody>
+
+            @forelse ($homeworkGrades as $homework)
+                <tr class="{{ $loop->even ? 'stripe' : '' }}">
+
+                    <td class="center">
+                        {{ $loop->iteration }}
+                    </td>
+
+                    <td class="test-label">
+                        {{ $homework->title }}
+                    </td>
+
+                    <td>
+                        {{ $homework->teacher?->name ?? '-' }}
+                    </td>
+
+                    <td class="center">
+                        {{ $homework->reviewed_at?->copy()->timezone('Asia/Jakarta')->format('d/m/Y') ?? '-' }}
+                    </td>
+
+                    <td class="center">
+                        <strong>
+                            {{ $formatScore($homework->score) }}
+                        </strong>
+                    </td>
+
+                </tr>
+
+            @empty
+
+                <tr>
+                    <td colspan="5" class="center">
+                        Belum ada nilai tugas.
+                    </td>
+                </tr>
+            @endforelse
+
+            {{-- RATA-RATA TUGAS --}}
+            <tr class="overall">
+
+                <td colspan="4" class="test-label">
+
+                    Rata-rata Tugas
+
+                    <span class="label-en">
+                        Homework Average
+                    </span>
+
+                </td>
+
+                <td class="center">
+
+                    <strong>
+                        {{ $formatScore($homeworkAverage) }}
+                    </strong>
+
+                </td>
+
+            </tr>
+
+        </tbody>
+
+    </table>
     <div class="section-title">
         C. EVALUASI KEMAMPUAN PER ASPEK BAHASA
         <span class="section-en">Skill-by-Skill Competency Evaluation</span>
@@ -390,7 +530,8 @@
                     <td style="color: #203a84; font-weight: bold;">{{ $skill['label'] }}<span
                             class="label-en">{{ $skill['english'] }}</span></td>
                     <td class="center">
-                        <strong>{{ $formatScore($value) }}</strong><br>({{ $skillPredicate['letter'] }})</td>
+                        <strong>{{ $formatScore($value) }}</strong><br>({{ $skillPredicate['letter'] }})
+                    </td>
                     <td class="preserve">{{ $report[$skill['note']] }}</td>
                 </tr>
             @endforeach
@@ -440,7 +581,8 @@
                 <td class="preserve">{{ $report['attitude'] }}</td>
             </tr>
             <tr>
-                <td class="label-cell">Pesan &amp; Rekomendasi Pengajar<span class="label-en">Instructor Feedback &amp;
+                <td class="label-cell">Pesan &amp; Rekomendasi Pengajar<span class="label-en">Instructor Feedback
+                        &amp;
                         Recommendations</span></td>
                 <td class="preserve">{{ $report['recommendation'] }}</td>
             </tr>

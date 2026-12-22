@@ -9,11 +9,9 @@
         $canEdit = in_array($role, ['wrm', 'aa', 'pengajar'], true);
 
         // Kelompokkan koleksi nilai yang tampil berdasarkan student_id
-        $gradeCollection = collect(
-            $grades instanceof \Illuminate\Pagination\AbstractPaginator ? $grades->items() : $grades,
-        );
-        $groupedByStudent = $gradeCollection->groupBy(fn($g) => $g->student_id ?? 'unknown');
+        $groupedByStudent = $grades->groupBy('student_id');
 
+        $homeworkByStudent = $homeworkGrades->groupBy('student_id');
         // Helper predikat sesuai standar Kukche Languages (KKM 75)
         $getPredikat = function ($avg) {
             if ($avg === null) {
@@ -151,14 +149,33 @@
             </div>
 
             {{-- DAFTAR REKAPITULASI PER PESERTA (MASING-MASING PUNYA RAPORT PDF SENDIRI) --}}
-            @forelse ($groupedByStudent as $studentId => $studentGrades)
+            @forelse ($participants as $participant)
                 @php
-                    $firstGrade = $studentGrades->first();
-                    $studentName = $firstGrade->student->name ?? 'Peserta';
+                    $studentId = $participant->student_id;
+
+                    $studentGrades = $groupedByStudent->get($studentId, collect());
+
+                    $studentHomework = $homeworkByStudent->get($studentId, collect());
+
+                    $student = $studentGrades->first()?->student ?? $studentHomework->first()?->student;
+
+                    $studentName = $student?->name ?? 'Peserta';
+
                     $teacherName =
-                        $studentGrades->map(fn($g) => $g->teacher?->name)->filter()->unique()->implode(', ') ?: '-';
-                    $scoredItems = $studentGrades->whereNotNull('score');
-                    $studentAvg = $scoredItems->isNotEmpty() ? round($scoredItems->avg('score'), 1) : null;
+                        $studentGrades
+                            ->map(fn($g) => $g->teacher?->name)
+                            ->concat($studentHomework->map(fn($h) => $h->teacher?->name))
+                            ->filter()
+                            ->unique()
+                            ->implode(', ') ?:
+                        '-';
+
+                    // Rata-rata akademik
+                    $studentAvg = $studentGrades->avg('score');
+
+                    // Rata-rata tugas
+                    $studentHomeworkAvg = $studentHomework->avg('score');
+
                     $predikatInfo = $getPredikat($studentAvg);
 
                     // URL PDF khusus 1 peserta ini saja
@@ -188,9 +205,8 @@
                                 </div>
                                 <div class="text-muted small mt-1">
                                     Pengajar: <strong class="text-dark">{{ $teacherName }}</strong>
-                                    &bull; {{ $studentGrades->count() }} Penilaian di halaman ini
-                                    &bull; Rata-rata halaman: <strong
-                                        class="text-primary">{{ $studentAvg !== null ? number_format($studentAvg, 1, '.', ',') : '-' }}</strong>
+                                    &bull; {{ $studentGrades->count() }} Penilaian Akademik
+                                    &bull; {{ $studentHomework->count() }} Nilai Tugas
                                 </div>
                             </div>
                         </div>
@@ -211,6 +227,21 @@
                                 </a>
                             @endif
                         </div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center px-4 py-3 border-bottom">
+
+                        <h6 class="fw-bold mb-0">
+                            <i class="bi bi-clipboard-data text-primary me-2"></i>
+                            Penilaian Akademik
+                        </h6>
+
+                        <div class="small text-muted">
+                            Rata-rata:
+                            <strong class="text-primary">
+                                {{ $studentAvg !== null ? number_format($studentAvg, 2, ',', '.') : '-' }}
+                            </strong>
+                        </div>
+
                     </div>
 
                     {{-- Tabel Nilai Khusus Peserta Ini --}}
@@ -301,6 +332,84 @@
                             </tbody>
                         </table>
                     </div>
+                    {{-- NILAI TUGAS --}}
+                    <div class="d-flex justify-content-between align-items-center px-4 py-3 border-top border-bottom mt-3">
+
+                        <h6 class="fw-bold mb-0">
+                            <i class="bi bi-journal-check text-primary me-2"></i>
+                            Nilai Tugas
+                        </h6>
+
+                        <div class="small text-muted">
+                            Rata-rata:
+                            <strong class="text-primary">
+                                {{ $studentHomeworkAvg !== null ? number_format($studentHomeworkAvg, 2, ',', '.') : '-' }}
+                            </strong>
+                        </div>
+
+                    </div>
+
+                    <div class="table-responsive">
+
+                        <table class="table table-hover align-middle mb-0">
+
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-4">No</th>
+                                    <th>Judul Tugas</th>
+                                    <th>Pengajar</th>
+                                    <th>Tanggal Pemeriksaan</th>
+                                    <th class="text-end pe-4">Nilai</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+
+                                @forelse ($studentHomework as $homework)
+                                    <tr>
+
+                                        <td class="ps-4">
+                                            {{ $loop->iteration }}
+                                        </td>
+
+                                        <td class="fw-semibold">
+                                            {{ $homework->title }}
+                                        </td>
+
+                                        <td>
+                                            {{ $homework->teacher?->name ?? '-' }}
+                                        </td>
+
+                                        <td>
+                                            {{ $homework->reviewed_at?->format('d/m/Y') ?? '-' }}
+                                        </td>
+
+                                        <td class="text-end pe-4">
+
+                                            <strong class="text-primary">
+                                                {{ number_format($homework->score, 2, ',', '.') }}
+                                            </strong>
+
+                                        </td>
+
+                                    </tr>
+
+                                @empty
+
+                                    <tr>
+                                        <td colspan="5" class="text-center text-muted py-4">
+
+                                            Belum ada nilai tugas.
+
+                                        </td>
+                                    </tr>
+                                @endforelse
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
                 </div>
             @empty
                 <div class="card border shadow-sm rounded-4">
@@ -311,9 +420,9 @@
                 </div>
             @endforelse
 
-            @if ($grades instanceof \Illuminate\Pagination\AbstractPaginator && $grades->hasPages())
+            @if ($participants->hasPages())
                 <div class="mt-3">
-                    {{ $grades->withQueryString()->links('pagination::bootstrap-5') }}
+                    {{ $participants->links('pagination::bootstrap-5') }}
                 </div>
             @endif
 
