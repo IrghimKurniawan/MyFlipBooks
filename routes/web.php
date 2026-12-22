@@ -82,19 +82,19 @@ Route::prefix('guest-chat')
             ->name('admin.')
             ->middleware(['auth', 'active', 'role:wrm,aa'])
             ->group(function () {
-                Route::view('/', 'guest-chat.index')->name('index');
-                Route::get('/inbox', [GuestSupportChatController::class, 'inbox'])->name('inbox');
-                Route::post('/auth', [GuestSupportChatController::class, 'authAdmin'])
-                    ->middleware('throttle:30,1')
-                    ->name('auth');
-                Route::get('/{conversation}/messages', [GuestSupportChatController::class, 'adminMessages'])
-                    ->whereUuid('conversation')
-                    ->name('messages');
-                Route::post('/{conversation}/messages', [GuestSupportChatController::class, 'adminSend'])
-                    ->whereUuid('conversation')
-                    ->middleware('throttle:30,1')
-                    ->name('send');
-            });
+            Route::view('/', 'guest-chat.index')->name('index');
+            Route::get('/inbox', [GuestSupportChatController::class, 'inbox'])->name('inbox');
+            Route::post('/auth', [GuestSupportChatController::class, 'authAdmin'])
+                ->middleware('throttle:30,1')
+                ->name('auth');
+            Route::get('/{conversation}/messages', [GuestSupportChatController::class, 'adminMessages'])
+                ->whereUuid('conversation')
+                ->name('messages');
+            Route::post('/{conversation}/messages', [GuestSupportChatController::class, 'adminSend'])
+                ->whereUuid('conversation')
+                ->middleware('throttle:30,1')
+                ->name('send');
+        });
     });
 
 /*
@@ -238,6 +238,14 @@ Route::middleware(['auth', 'active'])->group(function () {
                 ->middleware('role:murid,pengajar')
                 ->whereNumber('submission')
                 ->name('download');
+            Route::get('/grades', [HomeworkController::class, 'gradesIndex'])
+                ->middleware('role:wrm,aa,pengajar,murid')
+                ->name('grades.index');
+
+            Route::patch('/grades/{submission}', [HomeworkController::class, 'gradeReviewed'])
+                ->middleware('role:pengajar')
+                ->whereNumber('submission')
+                ->name('grades.update');
         });
 
     /*

@@ -135,16 +135,23 @@ class GradeController extends Controller
         $students = collect();
         $teachers = collect();
 
-        // Data dropdown hanya untuk WRM dan AA
         if (in_array($user->role, ['wrm', 'aa'], true)) {
 
-            $students = User::whereIn('role', ['murid', 'manager_marketing', 'marketing_so', 'marketing_sc', 'marketing_sosmed'])
+            $students = User::where('role', 'murid')
                 ->orderBy('name')
                 ->get(['id', 'name']);
 
             $teachers = User::where('role', 'pengajar')
                 ->orderBy('name')
                 ->get(['id', 'name']);
+
+        } elseif ($user->role === 'pengajar') {
+
+            $students = $user->assignedStudents()
+                ->where('users.role', 'murid')
+                ->orderBy('users.name')
+                ->get(['users.id', 'users.name']);
+
         }
 
         $skills = Grade::SKILLS;

@@ -420,6 +420,7 @@ class HomeworkController extends Controller
         $validated = $request->validate([
 
             'feedback' => 'required|string|max:5000',
+            'score' => ['required', 'numeric', 'between:0,100', 'decimal:0,2'],
 
         ], [
 
@@ -441,6 +442,7 @@ class HomeworkController extends Controller
             ->update([
 
                 'feedback' => $validated['feedback'],
+                'score' => $validated['score'],
 
                 'status' => 'reviewed',
 
@@ -471,5 +473,103 @@ class HomeworkController extends Controller
                 'success',
                 'Hasil pemeriksaan tugas berhasil disimpan.'
             );
+    }
+
+    // ========================================
+    // NILAI TUGAS (TERPISAH DARI REKAP AKADEMIK DAN QUIZ)
+    // ========================================
+    public function gradesIndex(Request $request)
+    {
+        $user = $request->user();
+
+        abort_unless(in_array($user->role, ['wrm', 'aa', 'pengajar', 'murid'], true), 403);
+
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+            'status' => ['nullable', 'in:graded,ungraded'],
+        ]);
+
+        // Hanya tugas yang sudah diperiksa. Tugas lama tanpa skor tetap terlihat.
+        $query = HomeworkSubmission::query()
+            ->with(['student', 'teacher'])
+            ->where('status', 'reviewed');
+
+        if ($user->role === 'pengajar') {
+            $query->where('teacher_id', $user->id);
+        } elseif ($user->role === 'murid') {
+            $query->where('student_id', $user->id);
+        }
+
+        $search = trim((string) ($validated['search'] ?? ''));
+        $status = $validated['status'] ?? '';
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', '%' . $search . '%')
+                    ->orWhereHas('student', fn($student) => $student->where('name', 'like', '%' . $search . '%'))
+                    ->orWhereHas('teacher', fn($teacher) => $teacher->where('name', 'like', '%' . $search . '%'));
+            });
+        }
+
+        // Statistik mengikuti pencarian dan pembatasan role, bukan pagination.
+        $reviewedCount = (clone $query)->count();
+        $gradedCount = (clone $query)->whereNotNull('score')->count();
+        $averageScore = (clone $query)->avg('score');
+
+        if ($status === 'graded') {
+            $query->whereNotNull('score');
+        } elseif ($status === 'ungraded') {
+            $query->whereNull('score');
+        }
+
+        $submissions = $query->orderByDesc('reviewed_at')
+            ->orderByDesc('id')
+            ->paginate(15)
+            ->withQueryString();
+
+        $canGrade = $user->role === 'pengajar';
+        $isStudent = $user->role === 'murid';
+
+        return view('homework.grades', compact(
+            'submissions',
+            'reviewedCount',
+            'gradedCount',
+            'averageScore',
+            'search',
+            'status',
+            'canGrade',
+            'isStudent'
+        ));
+    }
+
+    // Nilai tugas lama yang sudah diperiksa, atau koreksi skor.
+    // Tidak mengubah feedback, status, atau tanggal pemeriksaan sebelumnya.
+    public function gradeReviewed(Request $request, HomeworkSubmission $submission)
+    {
+        $teacher = $request->user();
+
+        abort_unless(
+            $teacher->role === 'pengajar'
+            && (int) $submission->teacher_id === (int) $teacher->id,
+            403,
+            'Kamu tidak memiliki akses ke tugas ini.'
+        );
+
+        abort_unless($submission->isReviewed(), 422, 'Periksa tugas terlebih dahulu.');
+
+        $validated = $request->validate([
+            'score' => ['required', 'numeric', 'between:0,100', 'decimal:0,2'],
+        ]);
+
+        HomeworkSubmission::query()
+            ->whereKey($submission->id)
+            ->where('teacher_id', $teacher->id)
+            ->where('status', 'reviewed')
+            ->update([
+                'score' => $validated['score'],
+                'updated_at' => now(),
+            ]);
+
+        return back()->with('success', 'Nilai tugas berhasil disimpan.');
     }
 }

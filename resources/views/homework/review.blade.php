@@ -192,7 +192,7 @@
                         </h5>
 
                         <p class="text-muted small mb-4">
-                            Berikan catatan mengenai hasil tugas murid.
+                            Berikan nilai dan catatan mengenai hasil tugas murid.
                         </p>
 
                         @if ($submission->isReviewed())
@@ -204,6 +204,21 @@
 
                                 Tugas ini sudah diperiksa.
 
+                            </div>
+
+                            <div class="border rounded-3 bg-light p-3 mb-3">
+                                <div class="small text-muted">Nilai Tugas</div>
+                                @if ($submission->score !== null)
+                                    <div class="fw-bold fs-4 text-primary">
+                                        {{ number_format((float) $submission->score, 2, ',', '.') }}</div>
+                                @else
+                                    <span class="badge bg-warning-subtle text-warning-emphasis">Belum dinilai</span>
+                                @endif
+                                <a href="{{ route('homework.grades.index', ['search' => $submission->title], false) }}"
+                                    class="btn btn-outline-primary btn-sm mt-2">
+                                    <i class="bi bi-pencil-square me-1"></i>
+                                    {{ $submission->score === null ? 'Isi Nilai' : 'Ubah Nilai' }}
+                                </a>
                             </div>
 
                             <div class="mb-3">
@@ -245,6 +260,18 @@
                                 @method('PATCH')
 
                                 <div class="mb-4">
+                                    <label for="homeworkScore" class="form-label fw-semibold">Nilai Tugas <span
+                                            class="text-danger">*</span></label>
+                                    <input id="homeworkScore" type="number" name="score" min="0" max="100"
+                                        step="0.01" value="{{ old('score') }}"
+                                        class="form-control @error('score') is-invalid @enderror" required>
+                                    <div class="form-text">Masukkan nilai dari 0 sampai 100.</div>
+                                    @error('score')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                </div>
+
+                                <div class="mb-4">
 
                                     <label class="form-label fw-semibold">
 
@@ -271,7 +298,7 @@
 
                                     Setelah pemeriksaan disimpan,
                                     murid dapat langsung melihat hasil
-                                    koreksi pada halaman Tugas Saya.
+                                    koreksi pada halaman Tugas Saya dan nilainya pada halaman Nilai Tugas.
 
                                     Catatan tidak dapat diubah kembali.
 

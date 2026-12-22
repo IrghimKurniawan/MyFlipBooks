@@ -813,6 +813,14 @@
                                 <span>Kode Akses Buku</span>
                             </a>
                         @endif
+                        @if (in_array($role, ['wrm', 'aa', 'pengajar', 'murid'], true))
+                            <a href="{{ route('homework.grades.index', [], false) }}"
+                                class="menu-link {{ request()->routeIs('homework.grades.*') ? 'active' : '' }}">
+
+                                <i class="bi bi-journal-check"></i>
+                                <span>Nilai Tugas</span>
+                            </a>
+                        @endif
 
                         <a href="{{ route('grades.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('grades.*') ? 'active' : '' }}">
