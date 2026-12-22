@@ -93,12 +93,47 @@ class DatabaseInputController extends Controller
             'Paskal',
         ];
 
+                $monthLabels = [
+            '01' => 'Jan', '02' => 'Feb', '03' => 'Mar', '04' => 'Apr',
+            '05' => 'Mei', '06' => 'Jun', '07' => 'Jul', '08' => 'Agu',
+            '09' => 'Sep', '10' => 'Okt', '11' => 'Nov', '12' => 'Des',
+        ];
+
+        $monthCounts = MarketingRecord::query()
+            ->where('record_type', $cfg['record_type'])
+            ->whereNotNull('event_date')
+            ->selectRaw("DATE_FORMAT(event_date, '%Y-%m') as ym, COUNT(*) as total")
+            ->groupBy('ym')
+            ->orderByDesc('ym')
+            ->pluck('total', 'ym');
+
+        $selectedMonth = $request->query('bulan');
+        if ($selectedMonth === null || $selectedMonth === '') {
+            $selectedMonth = $monthCounts->keys()->first() ?? 'all';
+        }
+
         $baseCatQuery = MarketingRecord::query()
             ->where('record_type', $cfg['record_type'])
-            ->latest();
+            ->when($selectedMonth !== 'all', function ($q) use ($selectedMonth) {
+                $q->whereRaw("DATE_FORMAT(event_date, '%Y-%m') = ?", [$selectedMonth]);
+            })
+            ->orderBy('event_date')
+            ->orderBy('id');
 
         $totalCategoryCount = (clone $baseCatQuery)->count();
-        $recordsList = (clone $baseCatQuery)->limit(50)->get();
+
+        if ($selectedMonth === 'all') {
+            $perPage = (int) $request->query('per_page', 500);
+            if (!in_array($perPage, [100, 250, 500, 1000, 2500], true)) {
+                $perPage = 500;
+            }
+            $recordsList = $baseCatQuery->paginate($perPage)->withQueryString();
+            $isAllMonthsPaginated = true;
+        } else {
+            $recordsList = $baseCatQuery->get();
+            $perPage = $recordsList->count();
+            $isAllMonthsPaginated = false;
+        }
 
         return view('marketing.input-database', [
             'user' => $user,
@@ -107,7 +142,12 @@ class DatabaseInputController extends Controller
             'branches' => $branches,
             'recordsList' => $recordsList,
             'totalCategoryCount' => $totalCategoryCount,
+            'monthCounts' => $monthCounts,
+            'monthLabels' => $monthLabels,
+            'selectedMonth' => $selectedMonth,
+            'perPage' => $perPage,
         ]);
+
     }
 
     public function store(Request $request, string $category)
@@ -146,6 +186,8 @@ class DatabaseInputController extends Controller
 
     public function importExcel(Request $request, string $category)
     {
+        @set_time_limit(300);
+        ini_set('max_execution_time', '300');
         $user = $request->user();
         $this->authorizeWriter($user);
         $categoryAliases = ['survey' => 'after_sales', 'pendatang' => 'visitors'];
@@ -161,6 +203,7 @@ class DatabaseInputController extends Controller
 
         $file = $request->file('excel_file');
         if (!$file || !$file->isValid()) {
+
             return back()->withErrors(['excel_file' => 'File gagal diupload. Coba simpan ulang sebagai .xlsx atau .csv lalu upload kembali.']);
         }
 
@@ -209,7 +252,7 @@ class DatabaseInputController extends Controller
             $rawCategoryVal = trim((string) ($this->pickValue($row, ['kategori', 'category', 'jenis', 'tipe', 'type', 'divisi', 'program', 'language_program', 'bahasa', 'platform_source', 'platform', 'sumber'])));
             $finalCategory = $rawCategoryVal !== '' ? $rawCategoryVal : ($sectionCategory !== '' ? $sectionCategory : null);
 
-            $explicitPlatform = trim((string) ($this->pickValue($row, ['platform_source', 'platform', 'sumber', 'source', 'channel', 'asal_leads'])));
+            $explicitPlatform = trim((string) ($this->pickValue($row, ['platform_source', 'platform', 'sumber', 'source', 'channel', 'asal_leads', 'qontak_wa', 'info'])));
             $fallbackPlatform = ($sectionCategory !== '' && mb_strlen($sectionCategory) <= 45) ? $sectionCategory : null;
 
             $noteParts = [];
@@ -223,10 +266,18 @@ class DatabaseInputController extends Controller
             if ($existingNotes !== '') {
                 $noteParts[] = $existingNotes;
             }
+            $picCc = trim((string) ($this->pickValue($row, ['nama_cc', 'pic', 'nama_pic', 'sc'])));
+            if ($picCc !== '' && $picCc !== '-') {
+                $noteParts[] = 'PIC: ' . $this->clip($picCc, 60);
+            }
+            $tagVal = trim((string) ($this->pickValue($row, ['tag'])));
+            if ($tagVal !== '' && $tagVal !== '-') {
+                $noteParts[] = 'Tag: ' . $this->clip($tagVal, 60);
+            }
 
             $payload = [
                 'full_name' => $this->clip($name, 150) ?? '-',
-                'phone' => $this->clip((string) ($this->pickValue($row, ['phone', 'hp', 'no_hp', 'no_wa', 'wa', 'whatsapp', 'nomor_hp', 'nomor_wa', 'kontak', 'telepon', 'telp'])), 40),
+                'phone' => $this->clip($this->normalizePhone((string) ($this->pickValue($row, ['phone', 'hp', 'no_hp', 'no_wa', 'wa', 'whatsapp', 'nomor_hp', 'nomor_wa', 'kontak', 'telepon', 'telp']))), 40),
                 'email' => $this->clip((string) ($this->pickValue($row, ['email', 'e_mail', 'surel'])), 150),
                 'branch' => $this->clip((string) ($this->pickValue($row, ['branch', 'cabang', 'registered_branch_1', 'cabang_tujuan', 'unit'])), 100),
                 'language_program' => $this->clip($finalCategory, 120),
@@ -242,7 +293,7 @@ class DatabaseInputController extends Controller
                 'survey_rating' => is_numeric($this->pickValue($row, ['survey_rating', 'rating', 'nilai_survey', 'skor', 'score']))
                     ? max(1, min(5, (int) $this->pickValue($row, ['survey_rating', 'rating', 'nilai_survey', 'skor', 'score'])))
                     : null,
-                'status' => $this->clip((string) ($this->pickValue($row, ['status', 'progres', 'progress', 'tahap'])), 60),
+                'status' => $this->clip((string) ($this->pickValue($row, ['tag', 'status', 'progres', 'progress', 'tahap'])), 60),
                 'notes' => $this->clip(!empty($noteParts) ? implode(' | ', $noteParts) : null, 1000),
             ];
 
@@ -407,7 +458,7 @@ class DatabaseInputController extends Controller
         $isClosing = $recordType === 'closing' || $forceClosing;
         $defaultPlatform = $recordType === 'lead' ? 'Platform Marketing' : ucfirst(str_replace('_', ' ', $recordType));
 
-        MarketingRecord::create([
+        $__row = [
             'record_type' => $recordType,
             'marketing_role' => str_starts_with($user->role, 'marketing_') || $user->role === 'manager_marketing'
                 ? $user->role
@@ -416,7 +467,7 @@ class DatabaseInputController extends Controller
             'full_name' => $this->clip($data['full_name'], 150) ?? '-',
             'phone' => $this->clip($data['phone'] ?? null, 40),
             'email' => $this->clip($data['email'] ?? null, 150),
-            'branch' => $this->clip($data['branch'] ?? null, 100),
+            'branch' => $this->clip($this->normalizeBranchName($data['branch'] ?? null), 100),
             'registered_branch_1' => $this->clip($data['branch'] ?? null, 100),
             'language_program' => $this->clip($data['language_program'] ?? null, 120),
             'program_1' => $this->clip($data['language_program'] ?? null, 120),
@@ -429,7 +480,8 @@ class DatabaseInputController extends Controller
             'closing_amount' => $data['closing_amount'] ?? null,
             'survey_rating' => $data['survey_rating'] ?? null,
             'notes' => $this->clip($data['notes'] ?? null, 1000),
-        ]);
+        ];
+        MarketingRecord::create($__row);
     }
 
     private function normalizeHeader(string $header): string
@@ -472,7 +524,7 @@ class DatabaseInputController extends Controller
         return $this->matrixToRecords($rowsByNumber, $debugInfo);
     }
 
-    private function parseXlsxRows(string $path, array &$debugInfo = []): array
+        private function parseXlsxRows(string $path, array &$debugInfo = []): array
     {
         $zip = new ZipArchive();
         if ($zip->open($path) !== true) {
@@ -502,8 +554,9 @@ class DatabaseInputController extends Controller
         }
 
         $candidateSheets = $this->resolveWorksheetPaths($zip);
-        $bestRecords = [];
-        $bestDebug = $debugInfo;
+        $allRecords = [];
+        $totalMatrixRows = 0;
+        $allHeaders = [];
 
         foreach ($candidateSheets as $sheetPath) {
             $sheetXml = $zip->getFromName($sheetPath);
@@ -514,20 +567,23 @@ class DatabaseInputController extends Controller
             $sheetDebug = ['matrix_rows' => count($matrix), 'detected_headers' => []];
             $records = $this->matrixToRecords($matrix, $sheetDebug);
 
-            if (count($records) > count($bestRecords)) {
-                $bestRecords = $records;
-                $bestDebug = $sheetDebug;
-                if (count($bestRecords) > 0) {
-                    break;
+            $totalMatrixRows += $sheetDebug['matrix_rows'];
+            foreach ($sheetDebug['detected_headers'] as $h) {
+                if (!in_array($h, $allHeaders, true)) {
+                    $allHeaders[] = $h;
                 }
-            } elseif (empty($bestRecords) && count($matrix) > $bestDebug['matrix_rows']) {
-                $bestDebug = $sheetDebug;
+            }
+            if (!empty($records)) {
+                $allRecords = array_merge($allRecords, $records);
             }
         }
 
         $zip->close();
-        $debugInfo = $bestDebug;
-        return $bestRecords;
+        $debugInfo = [
+            'matrix_rows' => $totalMatrixRows,
+            'detected_headers' => $allHeaders,
+        ];
+        return $allRecords;
     }
 
     private function extractMatrixByRowNumber(string $sheetXml, array $sharedStrings): array
@@ -721,6 +777,46 @@ class DatabaseInputController extends Controller
         }
         return max(0, $num - 1);
     }
+    public function deleteBatch(Request $request, string $category)
+    {
+        $user = $request->user();
+        $this->authorizeWriter($user);
+        $categoryAliases = ['survey' => 'after_sales', 'pendatang' => 'visitors'];
+        $category = $categoryAliases[$category] ?? $category;
+        abort_unless(array_key_exists($category, $this->configs), 404);
+
+        $cfg = $this->configs[$category];
+        $recordType = $cfg['record_type'];
+
+        $validated = $request->validate([
+            'mode' => 'required|in:month,id_range',
+            'bulan' => 'nullable|regex:/^\d{4}-\d{2}$/',
+            'min_id' => 'nullable|integer|min:1',
+            'max_id' => 'nullable|integer|min:1',
+            'confirm_text' => 'required|in:HAPUS',
+        ]);
+
+        $query = MarketingRecord::query()->where('record_type', $recordType);
+
+        if ($validated['mode'] === 'month') {
+            abort_if(empty($validated['bulan']), 422, 'Pilih bulan yang ingin dihapus.');
+            $query->whereRaw("DATE_FORMAT(event_date, '%Y-%m') = ?", [$validated['bulan']]);
+            $label = 'bulan ' . $validated['bulan'];
+        } else {
+            $minId = (int) ($validated['min_id'] ?? 0);
+            $maxId = (int) ($validated['max_id'] ?? 0);
+            abort_if($minId <= 0 || $maxId < $minId, 422, 'Rentang ID tidak valid.');
+            $query->whereBetween('id', [$minId, $maxId]);
+            $label = "ID {$minId}-{$maxId}";
+        }
+
+        $deletedCount = $query->delete();
+
+        return redirect()
+            ->route('marketing.database.index', ['category' => $category])
+            ->with('success', "{$deletedCount} data {$cfg['page_title']} ({$label}) berhasil dihapus.");
+    }
+
 
     public function sendRecord(Request $request, string $category, int $recordId)
     {
@@ -766,5 +862,49 @@ class DatabaseInputController extends Controller
             return '';
         }
         return $val;
+    }
+    private function normalizePhone(?string $raw): ?string
+    {
+        if ($raw === null) {
+            return null;
+        }
+        $val = trim($raw);
+        if ($val === '' || $val === '-') {
+            return null;
+        }
+        if (preg_match('/^\d+(\.\d+)?E[+-]?\d+$/i', $val)) {
+            $val = number_format((float) $val, 0, '', '');
+        }
+        $digits = preg_replace('/[^0-9+]/', '', $val);
+        return $digits !== '' ? $digits : null;
+    }
+
+    private function normalizeBranchName(?string $branch): ?string
+    {
+        $raw = strtoupper(preg_replace('/\s+/', ' ', trim((string) $branch)));
+        if ($raw === '' || $raw === '-') {
+            return null;
+        }
+        $map = [
+            'PAJAJARAN' => 'Pajajaran',
+            'BOGOR' => 'Pajajaran',
+            'SHOLEH ISKANDAR' => 'Sholeh Iskandar',
+            'SHOLIS' => 'Sholeh Iskandar',
+            'PONDOK INDAH' => 'Pondok Indah',
+            'PI' => 'Pondok Indah',
+            'FATMAWATI' => 'Fatmawati',
+            'FAT' => 'Fatmawati',
+            'TAMAN PALEM' => 'Taman Palem',
+            'PALEM' => 'Taman Palem',
+            'JAKBAR' => 'Taman Palem',
+            'KELAPA GADING' => 'Kelapa Gading',
+            'JAKUT' => 'Kelapa Gading',
+            'RIAU' => 'Riau',
+            'JL. RIAU' => 'Riau',
+            'BANDUNG' => 'Riau',
+            'PASKAL' => 'Paskal',
+            'TAMAN SOKA' => 'Taman Soka',
+        ];
+        return $map[$raw] ?? ucwords(strtolower($raw));
     }
 }

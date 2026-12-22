@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 // ============================
 // IMPORT CONTROLLERS
@@ -293,6 +293,8 @@ Route::middleware(['auth', 'active'])->group(function () {
                 ->name('database.store');
             Route::post('/database/{category}/import', [\App\Http\Controllers\Marketing\DatabaseInputController::class, 'importExcel'])
                 ->name('database.import');
+            Route::delete('/database/{category}/batch', [\App\Http\Controllers\Marketing\DatabaseInputController::class, 'deleteBatch'])
+                ->name('database.delete-batch');
             Route::post('/database/{category}/{recordId}/send', [\App\Http\Controllers\Marketing\DatabaseInputController::class, 'sendRecord'])
                 ->whereNumber('recordId')
                 ->name('database.send');

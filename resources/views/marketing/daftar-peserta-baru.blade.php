@@ -15,6 +15,7 @@
 @section('title', $editing ? 'Lengkapi Data Peserta' : 'Daftar Peserta Baru')
 
 @section('content')
+<link rel="stylesheet" href="{{ asset('css/marketing-theme.css') }}">
 <div class="container-fluid py-3">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
         <div>
@@ -39,7 +40,7 @@
                     <i class="bi bi-table me-1"></i> Kembali ke Tabel Murid
                 </a>
             @else
-                <a href="{{ route('marketing.peserta-baru.create', ['manual' => 1]) }}" class="btn btn-primary btn-sm">
+                <a href="{{ route('marketing.peserta-baru.create', ['manual' => 1]) }}" class="btn mkt-btn-navy btn-sm">
                     <i class="bi bi-plus-lg me-1"></i> Input Manual (Walk-in)
                 </a>
             @endif
@@ -120,7 +121,7 @@
                                 </td>
                                 <td>{{ $rolesText ?: '-' }}</td>
                                 <td class="text-end">
-                                    <a href="{{ route('marketing.peserta-baru.edit', $row->id) }}" class="btn btn-sm btn-primary">
+                                    <a href="{{ route('marketing.peserta-baru.edit', $row->id) }}" class="btn btn-sm mkt-btn-navy">
                                         Lengkapi Data Kursus
                                     </a>
                                 </td>
@@ -370,7 +371,7 @@
 
                     <div class="mt-4 d-flex justify-content-end gap-2">
                         <a href="{{ route('marketing.peserta-baru.create') }}" class="btn btn-light border btn-sm">Batal</a>
-                        <button type="submit" class="btn btn-primary btn-sm px-4">
+                        <button type="submit" class="btn mkt-btn-navy btn-sm px-4">
                             {{ $editing ? 'Simpan Data Kursus & Siapkan Assign' : 'Simpan Peserta Baru' }}
                         </button>
                     </div>

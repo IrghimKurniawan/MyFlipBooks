@@ -1,7 +1,8 @@
 @extends('layouts.lms')
+@php $meta = $meta ?? $cfg ?? []; @endphp
 
 @php
-    $items = collect($recordsList ?? []);
+$items = (isset($recordsList) && $recordsList instanceof \Illuminate\Contracts\Pagination\Paginator) ? $recordsList->getCollection() : collect($recordsList ?? []);
     $totalCount = $totalCategoryCount ?? $items->count();
     $sheetRows = collect(session('imported_sheet_rows', []));
     $sheetFileName = session('imported_sheet_name');
@@ -63,6 +64,7 @@
 @section('title', $meta['title'])
 
 @section('content')
+<link rel="stylesheet" href="{{ asset('css/marketing-theme.css') }}">
 <style>
     .mkt-db-scroll { max-height: 280px; overflow: auto; }
     .mkt-db-table th, .mkt-db-table td { padding: 6px 8px; font-size: 0.78rem; white-space: nowrap; }
@@ -121,11 +123,25 @@
                             <div class="col-sm-6">
                                 <label class="form-label small fw-semibold mb-1">Cabang</label>
                                 <select name="branch" class="form-select form-select-sm">
-                                    <option value="">-- Pilih Cabang --</option>
-                                    @foreach ($branches as $br)
-                                        <option value="{{ $br }}" @selected(old('branch') === $br)>{{ $br }}</option>
-                                    @endforeach
-                                </select>
+@php
+    $branchOptions = [
+        'Pajajaran',
+        'Sholeh Iskandar',
+        'Pondok Indah',
+        'Fatmawati',
+        'Taman Palem',
+        'Kelapa Gading',
+        'Riau',
+        'Paskal',
+        'Taman Soka',
+    ];
+    $selectedBranch = request('cabang', request('branch', 'all'));
+@endphp
+<option value="all" @selected($selectedBranch === 'all' || $selectedBranch === '')>Semua Cabang</option>
+@foreach ($branchOptions as $br)
+    <option value="{{ $br }}" @selected($selectedBranch === $br)>{{ $br }}</option>
+@endforeach
+</select>
                             </div>
                             <div class="col-sm-6">
                                 <label class="form-label small fw-semibold mb-1">Program / Bahasa</label>
@@ -169,7 +185,7 @@
                             </div>
                         </div>
                         <div class="mt-3 d-flex justify-content-end">
-                            <button type="submit" class="btn btn-primary btn-sm px-3">Simpan Data</button>
+                            <button type="submit" class="btn mkt-btn-navy btn-sm px-3">Simpan Data</button>
                         </div>
                     </form>
                 </div>
@@ -186,7 +202,7 @@
                             <input type="file" name="excel_file" accept=".xlsx,.xls,.csv,.txt" class="form-control form-control-sm" required>
                         </div>
                         <div class="col-md-5 d-grid">
-                            <button type="submit" class="btn btn-success btn-sm fw-semibold">
+                            <button type="submit" class="btn mkt-btn-navy btn-sm fw-semibold">
                                 <i class="bi bi-upload me-1"></i> Import File
                             </button>
                         </div>
@@ -198,10 +214,39 @@
                 <div class="card-body p-3">
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <h6 class="fw-bold mb-0">{{ $meta['table_title'] }}</h6>
-                        <span class="badge bg-light text-dark border rounded-pill px-2 py-1">{{ $totalCount }}</span>
+                        
                     </div>
 
-                    <div class="table-responsive mkt-db-scroll">
+                    <div id="aboveTableTotal" class="d-flex align-items-center justify-content-end mb-2 small text-muted"><span class="me-2">Total data:</span><span class="badge bg-light text-dark border rounded-pill px-2 py-1">{{ $totalCount }}</span></div>
+@if (($category ?? '') === 'leads')
+<div id="tagSummaryBar" class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 small">
+    @php
+        $__col = collect($recordsList ?? $items ?? []);
+        $__norm = function ($r) {
+            $raw = data_get($r, 'tag')
+                ?? data_get($r, 'meta.tag')
+                ?? data_get($r, 'payload.tag')
+                ?? data_get($r, 'notes')
+                ?? '';
+            $t = strtoupper(preg_replace('/\s+/', ' ', trim((string) $raw)));
+            if (str_contains($t, 'HOT')) return 'HOT';
+            if (str_contains($t, 'CLOSING')) return 'CLOSING';
+            if (str_contains($t, 'MINAT')) return 'MINAT';
+            return '';
+        };
+        $__mapped = $__col->map($__norm);
+        $__hot = $__mapped->filter(fn($v) => $v === 'HOT')->count();
+        $__minat = $__mapped->filter(fn($v) => $v === 'MINAT')->count();
+        $__closing = $__mapped->filter(fn($v) => $v === 'CLOSING')->count();
+    @endphp
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="badge text-bg-danger">HOT: {{ $__hot }}</span>
+        <span class="badge text-bg-warning text-dark">MINAT: {{ $__minat }}</span>
+        <span class="badge text-bg-success">CLOSING: {{ $__closing }}</span>
+    </div>
+</div>
+@endif
+<div class="table-responsive mkt-db-scroll">
                         <table class="table table-sm table-bordered align-middle mb-0 mkt-db-table">
                             <thead class="table-light">
                                 <tr>
@@ -212,17 +257,83 @@
                                 </tr>
                             </thead>
                             <tbody>
+@php
+    $monthLabels = $monthLabels ?? [
+        '01' => 'Jan', '02' => 'Feb', '03' => 'Mar', '04' => 'Apr',
+        '05' => 'Mei', '06' => 'Jun', '07' => 'Jul', '08' => 'Agu',
+        '09' => 'Sep', '10' => 'Okt', '11' => 'Nov', '12' => 'Des',
+    ];
+    $monthCounts = $monthCounts ?? collect();
+    $selectedMonth = $selectedMonth ?? 'all';
+    $perPage = $perPage ?? 100;
+    $activeYear = substr((string) ($selectedMonth !== 'all' ? $selectedMonth : ($monthCounts->keys()->first() ?? now()->format('Y-m'))), 0, 4);
+    $rowOffset = (method_exists($recordsList ?? null, 'firstItem') && $recordsList->firstItem()) ? $recordsList->firstItem() : 1;
+@endphp
+<div id="monthFilterRow" class="mt-2 mb-2"><form method="GET" id="headerMonthForm" class="d-flex align-items-center gap-2 m-0">
+    @foreach (request()->except(['bulan', 'per_page', 'page']) as $qk => $qv)
+        @if (is_scalar($qv))
+            <input type="hidden" name="{{ $qk }}" value="{{ $qv }}">
+        @endif
+    @endforeach
+    <select name="bulan" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+        @php
+            $fullMonths = [
+                '01' => 'Januari', '02' => 'Februari', '03' => 'Maret',
+                '04' => 'April', '05' => 'Mei', '06' => 'Juni',
+                '07' => 'Juli', '08' => 'Agustus', '09' => 'September',
+                '10' => 'Oktober', '11' => 'November', '12' => 'Desember',
+            ];
+            $countsByYm = collect($monthCounts ?? []);
+            $activeYear = preg_match('/^\d{4}-\d{2}$/', (string) ($selectedMonth ?? ''))
+                ? substr((string) $selectedMonth, 0, 4)
+                : (preg_match('/^\d{4}-\d{2}$/', (string) ($countsByYm->keys()->first() ?? ''))
+                    ? substr((string) $countsByYm->keys()->first(), 0, 4)
+                    : now()->format('Y'));
+        @endphp
+        <option value="all" @selected(($selectedMonth ?? 'all') === 'all')>Semua Bulan</option>
+        @foreach ($fullMonths as $mm => $mName)
+            @php
+                $ym = $activeYear . '-' . $mm;
+                $cnt = (int) ($countsByYm[$ym] ?? 0);
+            @endphp
+            <option value="{{ $ym }}" @selected(($selectedMonth ?? '') === $ym)>
+                {{ $mName }} {{ $activeYear }}
+            </option>
+        @endforeach
+    </select>
+</form></div>
+
                                 @forelse ($items as $row)
                                     <tr>
+        @continue(!is_object($row) && !is_array($row))
                                         <td>
-                                            <div class="fw-semibold">{{ $row->full_name }}</div>
-                                            <div class="text-muted">{{ $row->phone ?: '-' }}</div>
-                                        </td>
+                                            <div class="fw-semibold">{{ data_get($row, 'full_name', '-') }}</div>
+                                            <div class="text-muted">{{ data_get($row, 'phone') ?: '-' }}</div>
+                                        
+@php
+    $__tagSrc = strtoupper(preg_replace('/\s+/', ' ', trim((string) (
+        data_get($row, 'tag')
+        ?? data_get($row, 'meta.tag')
+        ?? data_get($row, 'payload.tag')
+        ?? ''
+    ))));
+    $__tagLabel = str_contains($__tagSrc, 'HOT') ? 'HOT'
+        : (str_contains($__tagSrc, 'CLOSING') ? 'CLOSING'
+        : (str_contains($__tagSrc, 'MINAT') ? 'MINAT' : ''));
+    $__tagClass = $__tagLabel === 'HOT' ? 'text-bg-danger'
+        : ($__tagLabel === 'CLOSING' ? 'text-bg-success'
+        : 'text-bg-warning text-dark');
+@endphp
+@if ($__tagLabel !== '')
+    @if (($category ?? '') === 'leads')
+    <div class="mt-1"><span id="rowTagBadge" class="badge {{ $__tagClass }}">{{ $__tagLabel }}</span></div>
+@endif
+@endif</td>
                                         <td>{{ optional($row->event_date ?? $row->created_at)->format('d M Y') }}</td>
-                                        <td>{{ $row->branch ?: '-' }}</td>
+                                        <td>{{ data_get($row, 'branch') ?: '-' }}</td>
                                         <td>
                                             @if ($category === 'closing')
-                                                Rp {{ number_format((float) ($row->closing_amount ?? 0), 0, ',', '.') }}
+                                                Rp {{ number_format((float) (data_get($row, 'closing_amount') ?? 0), 0, ',', '.') }}
                                             @elseif ($category === 'after_sales')
                                                 {{ $row->survey_rating ? $row->survey_rating . '/5' : '-' }}
                                             @elseif ($category === 'corporate_trial')
@@ -240,44 +351,123 @@
                             </tbody>
                         </table>
                     </div>
+<div class="d-flex align-items-center justify-content-end gap-2 mt-3">
+    <button type="button"
+            class="btn btn-sm btn-outline-danger text-nowrap"
+            data-bs-toggle="modal"
+            data-bs-target="#deleteImportModal">
+        Hapus Import
+    </button>
+</div>
+
                 </div>
             </div>
         </div>
     </div>
 
-    @if ($sheetRows->isNotEmpty())
-        <div class="card border-0 shadow-sm rounded-4">
-            <div class="card-body p-3">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <div>
-                        <h6 class="fw-bold mb-0">Hasil Sheet Terakhir: {{ $sheetFileName ?: 'Sheet' }}</h6>
-                        <div class="text-muted small">{{ $sheetRows->count() }} baris sesuai kolom file yang di-upload.</div>
-                    </div>
-                </div>
-                <div class="table-responsive mkt-db-scroll">
-                    <table class="table table-sm table-bordered table-striped align-middle mb-0 mkt-db-table">
-                        <thead class="table-light">
-                            <tr>
-                                <th>#</th>
-                                @foreach ($sheetColumns as $col)
-                                    <th>{{ str_replace('_', ' ', $col) }}</th>
-                                @endforeach
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($sheetRows as $idx => $sRow)
-                                <tr>
-                                    <td>{{ $idx + 1 }}</td>
-                                    @foreach ($sheetColumns as $col)
-                                        <td>{{ $sRow[$col] ?? '-' }}</td>
-                                    @endforeach
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
+    {{-- Tabel ganda Hasil Sheet Terakhir dinonaktifkan agar hanya 1 tabel utama yang tampil --}}
+
+<div class="modal fade" id="leadDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="leadDetailTitle">Detail Data</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-3">Tanggal</dt><dd class="col-sm-9" id="ldDate">-</dd>
+                    <dt class="col-sm-3">No. HP / WA</dt><dd class="col-sm-9" id="ldPhone">-</dd>
+                    <dt class="col-sm-3">Cabang</dt><dd class="col-sm-9" id="ldBranch">-</dd>
+                    <dt class="col-sm-3">Bahasa / Program</dt><dd class="col-sm-9" id="ldLang">-</dd>
+                    <dt class="col-sm-3">Sumber / Platform</dt><dd class="col-sm-9" id="ldPlatform">-</dd>
+                    <dt class="col-sm-3">Status</dt><dd class="col-sm-9" id="ldStatus">-</dd>
+                    <dt class="col-sm-3">Catatan / PIC / Tag</dt><dd class="col-sm-9" style="white-space:pre-line" id="ldNotes">-</dd>
+                </dl>
             </div>
         </div>
-    @endif
+    </div>
 </div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const modalEl = document.getElementById('leadDetailModal');
+    if (!modalEl) return;
+    modalEl.addEventListener('show.bs.modal', function (event) {
+        const btn = event.relatedTarget;
+        if (!btn) return;
+        const d = btn.dataset;
+        document.getElementById('leadDetailTitle').textContent = d.name || 'Detail Data';
+        document.getElementById('ldDate').textContent = d.date || '-';
+        document.getElementById('ldPhone').textContent = d.phone || '-';
+        document.getElementById('ldBranch').textContent = d.branch || '-';
+        document.getElementById('ldLang').textContent = d.lang || '-';
+        document.getElementById('ldPlatform').textContent = d.platform || '-';
+        document.getElementById('ldStatus').textContent = d.status || '-';
+        document.getElementById('ldNotes').textContent = d.notes || '-';
+    });
+});
+</script>
+
+<div class="modal fade" id="deleteImportModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" action="{{ route('marketing.database.delete-batch', ['category' => $category]) }}" class="modal-content">
+            @csrf
+            @method('DELETE')
+            <div class="modal-header">
+                <h5 class="modal-title text-danger">Hapus Data Import</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Mode Hapus</label>
+                    <select name="mode" class="form-select form-select-sm" id="deleteModeSelect">
+                        <option value="month">Hapus 1 Bulan Penuh (event_date)</option>
+                        <option value="id_range">Hapus Rentang ID Batch (lebih aman)</option>
+                    </select>
+                </div>
+                <div class="mb-3" id="deleteMonthWrap">
+                    <label class="form-label small fw-semibold">Bulan</label>
+                    <select name="bulan" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+                        @foreach (($monthCounts ?? collect()) as $ym => $cnt)
+                            <option value="{{ $ym }}" @selected(($selectedMonth ?? '') === $ym)>{{ $ym }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="row g-2 mb-3 d-none" id="deleteRangeWrap">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Min ID</label>
+                        <input type="number" name="min_id" class="form-control form-control-sm" min="1" placeholder="mis. 8674">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Max ID</label>
+                        <input type="number" name="max_id" class="form-control form-control-sm" min="1" placeholder="mis. 17079">
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label small fw-semibold">Ketik <code>HAPUS</code> untuk konfirmasi</label>
+                    <input type="text" name="confirm_text" class="form-control form-control-sm" required autocomplete="off" placeholder="HAPUS">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-sm btn-danger">Hapus Permanen</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const modeEl = document.getElementById('deleteModeSelect');
+    const monthWrap = document.getElementById('deleteMonthWrap');
+    const rangeWrap = document.getElementById('deleteRangeWrap');
+    if (!modeEl || !monthWrap || !rangeWrap) return;
+    const sync = () => {
+        const isRange = modeEl.value === 'id_range';
+        monthWrap.classList.toggle('d-none', isRange);
+        rangeWrap.classList.toggle('d-none', !isRange);
+    };
+    modeEl.addEventListener('change', sync);
+    sync();
+});
+</script>
 @endsection
