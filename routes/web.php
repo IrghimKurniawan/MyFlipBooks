@@ -163,9 +163,27 @@ Route::middleware(['auth', 'active'])->group(function () {
             // Pengiriman Buku (otomatis terhubung ke stock_out Stok Buku)
             Route::patch('/shipments/{shipment}/status', [CppShipmentController::class, 'updateStatus'])
                 ->name('shipments.status');
+            Route::get('/shipments/{shipment}/slip', [CppShipmentController::class, 'slip'])
+            ->whereNumber('shipment')
+                ->name('shipments.slip');
+            Route::patch('/shipments/{shipment}/slip-printed', [CppShipmentController::class, 'markSlipPrinted'])
+                ->whereNumber('shipment')
+                ->name('shipments.slip-printed');
+            Route::patch('/shipments/{shipment}/code-packed', [CppShipmentController::class, 'toggleCodePacked'])
+                ->whereNumber('shipment')
+                ->name('shipments.code-packed');
             Route::resource('shipments', CppShipmentController::class)
                 ->except(['show'])
                 ->parameters(['shipments' => 'shipment']);
+            // Kalau berada di dalam Route::prefix('shipments')->name('shipments.'):
+            Route::get('/labels/batch', [CppShipmentController::class, 'labelsBatch'])->name('labels-batch');
+            Route::get('/slips/batch', [CppShipmentController::class, 'slipsBatch'])->name('slips-batch');
+            Route::get('/{shipment}/label', [CppShipmentController::class, 'label'])->name('label');
+
+            // ATAU kalau berada di dalam Route::prefix('princecpp')->name('princecpp.'):
+            Route::get('/shipments/labels/batch', [CppShipmentController::class, 'labelsBatch'])->name('shipments.labels-batch');
+            Route::get('/shipments/slips/batch', [CppShipmentController::class, 'slipsBatch'])->name('shipments.slips-batch');
+            Route::get('/shipments/{shipment}/label', [CppShipmentController::class, 'label'])->name('shipments.label');
         });
     // Kode Akses Buku (WRM, AA, dan PrinceCPP)
     Route::prefix('book-access-codes')

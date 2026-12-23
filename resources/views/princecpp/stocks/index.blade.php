@@ -651,6 +651,28 @@
             white-space: nowrap;
         }
 
+        .stk-ebook-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            width: fit-content;
+            max-width: 100%;
+            margin-top: 3px;
+            padding: 1px 7px;
+            border-radius: 6px;
+            font-size: 0.69rem;
+            font-weight: 600;
+            color: #15803d;
+            background: #ecfdf5;
+            border: 1px solid #bbf7d0;
+            line-height: 1.35;
+        }
+
+        .stk-ebook-pill i {
+            font-size: 0.78rem;
+            flex-shrink: 0;
+        }
+
         .stk-lang-badge {
             display: inline-flex;
             align-items: center;
@@ -886,6 +908,7 @@
 @section('content')
 
     @php
+        $linkedEbooks = collect($linkedEbooks ?? []);
         $langSubtitleMap = [
             'CN' => 'Buku Mandarin',
             'ZH' => 'Buku Mandarin',
@@ -1184,10 +1207,11 @@
                                 $langKey = strtoupper(trim((string) $stock->type));
                                 $bookSub =
                                     $langKey !== '' ? $langSubtitleMap[$langKey] ?? 'Buku ' . $stock->type : null;
+                                $linkedEbookTitle = $stock->book_id ? $linkedEbooks->get($stock->book_id) : null;
                             @endphp
                             <tr data-stock-id="{{ $stock->id }}" data-isbn="{{ $stock->isbn ?? '' }}"
-                                data-name="{{ $stock->book_name }}" data-lang="{{ $stock->type ?? '' }}"
-                                data-stock-in="{{ (int) $stock->stock_in }}"
+                                data-name="{{ $stock->book_name }}" data-ebook="{{ $linkedEbookTitle ?? '' }}"
+                                data-lang="{{ $stock->type ?? '' }}" data-stock-in="{{ (int) $stock->stock_in }}"
                                 data-stock-out="{{ (int) $stock->stock_out }}"
                                 data-ending-stock="{{ (int) $stock->ending_stock }}"
                                 data-selling-price="{{ (float) $stock->selling_price }}"
@@ -1220,6 +1244,13 @@
                                                 title="{{ $stock->book_name }}">{{ $stock->book_name }}</span>
                                             @if ($bookSub)
                                                 <span class="stk-book-sub">{{ $bookSub }}</span>
+                                            @endif
+                                            @if ($linkedEbookTitle)
+                                                <span class="stk-ebook-pill"
+                                                    title="Tertaut ke e-book: {{ $linkedEbookTitle }}">
+                                                    <i class="bi bi-link-45deg"></i>
+                                                    <span class="text-truncate">{{ $linkedEbookTitle }}</span>
+                                                </span>
                                             @endif
                                         </div>
                                     </div>
@@ -1379,6 +1410,9 @@
 
     {{-- MODAL DETAIL STOK --}}
     @foreach ($stocks as $stock)
+        @php
+            $modalEbookTitle = $stock->book_id ? $linkedEbooks->get($stock->book_id) : null;
+        @endphp
         <div class="modal fade" id="stockDetailModal-{{ $stock->id }}" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
                 <div class="modal-content rounded-4 border-0 shadow">
@@ -1424,6 +1458,16 @@
                                 <div class="text-muted">Total Harga Jual</div>
                                 <div class="fw-bold text-dark" data-modal-col="total_selling_price">Rp
                                     {{ number_format($stock->total_selling_price, 2, ',', '.') }}</div>
+                            </div>
+                            <div class="col-12 mt-3 pt-2 border-top">
+                                <div class="text-muted">Pasangan E-book</div>
+                                @if ($modalEbookTitle)
+                                    <div class="fw-semibold text-success">
+                                        <i class="bi bi-link-45deg me-1"></i>{{ $modalEbookTitle }}
+                                    </div>
+                                @else
+                                    <div class="text-muted">Belum ditautkan</div>
+                                @endif
                             </div>
                         </div>
                     </div>
@@ -1578,7 +1622,7 @@
                     const esc = (val) => '"' + String(val ?? '').replace(/"/g, '""') + '"';
                     const lines = [
                         ['No.', 'ISBN', 'Nama Buku', 'Bahasa', 'Masuk', 'Keluar', 'Stok Akhir',
-                            'Harga Jual', 'Total Harga Jual', 'Vendor'
+                            'Harga Jual', 'Total Harga Jual', 'Vendor', 'Pasangan E-book'
                         ].map(esc).join(',')
                     ];
 
@@ -1594,6 +1638,7 @@
                             r.dataset.sellingPrice || '0',
                             r.dataset.totalPrice || '0',
                             r.dataset.vendor || '',
+                            r.dataset.ebook || '',
                         ].map(esc).join(','));
                     });
 
