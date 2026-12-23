@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class CppShipment extends Model
 {
@@ -36,8 +38,13 @@ class CppShipment extends Model
     protected $fillable = [
         'shipment_code',
         'student_id',
+        'branch',
         'status',
         'stock_deducted',
+        'skip_access_code',
+        'skip_access_code_reason',
+        'access_code_slip_printed_at',
+        'access_code_packed_at',
         'courier',
         'tracking_number',
         'recipient_phone',
@@ -46,12 +53,13 @@ class CppShipment extends Model
         'delivered_at',
         'notes',
         'created_by',
-        'student_id',
-        'branch',
     ];
 
     protected $casts = [
         'stock_deducted' => 'boolean',
+        'skip_access_code' => 'boolean',
+        'access_code_slip_printed_at' => 'datetime',
+        'access_code_packed_at' => 'datetime',
         'shipped_at' => 'date',
         'delivered_at' => 'date',
     ];
@@ -79,5 +87,43 @@ class CppShipment extends Model
     public function items(): HasMany
     {
         return $this->hasMany(CppShipmentItem::class, 'cpp_shipment_id');
+    }
+
+    public function linkedAccessCodes(): Collection
+    {
+        if (! $this->exists) {
+            return collect();
+        }
+
+        return DB::table('book_access_codes')
+            ->where('cpp_shipment_id', $this->id)
+            ->orderBy('id')
+            ->get();
+    }
+
+    public function hasAccessCode(): bool
+    {
+        if (! $this->exists) {
+            return false;
+        }
+
+        return DB::table('book_access_codes')
+            ->where('cpp_shipment_id', $this->id)
+            ->exists();
+    }
+
+    public function isAccessCodeSatisfied(?bool $hasAccessCode = null): bool
+    {
+        return $this->skip_access_code || ($hasAccessCode ?? $this->hasAccessCode());
+    }
+
+    public function isSlipPrinted(): bool
+    {
+        return $this->access_code_slip_printed_at !== null;
+    }
+
+    public function isCodePacked(): bool
+    {
+        return $this->access_code_packed_at !== null;
     }
 }

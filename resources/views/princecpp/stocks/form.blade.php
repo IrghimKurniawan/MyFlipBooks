@@ -11,6 +11,24 @@
     @php
         $matchedMaster = $matchedMaster ?? null;
         $baseOpening = $stock->exists ? (int) $stock->opening_stock : 0;
+
+        $ebooks = collect($ebooks ?? []);
+        $selectedBookId = (string) old('book_id', $stock->book_id ?? '');
+        $groupedEbooks = $ebooks->groupBy(fn($eb) => (string) ($eb->folder_name ?? 'Tanpa Folder'));
+        $selectedEbook =
+            $selectedBookId !== '' ? $ebooks->first(fn($eb) => (string) $eb->id === $selectedBookId) : null;
+
+        $ebookPayload = $ebooks
+            ->map(
+                fn($eb) => [
+                    'id' => (string) $eb->id,
+                    'title' => (string) $eb->title,
+                    'folder_name' => (string) ($eb->folder_name ?? 'Tanpa Folder'),
+                    'isbn' => ($eb->isbn ?? '') !== '' ? (string) $eb->isbn : '',
+                ],
+            )
+            ->values()
+            ->all();
     @endphp
 
     <div class="cpp-module">
@@ -121,6 +139,60 @@
                         value="{{ old('vendor', $stock->vendor) }}" maxlength="255">
                 </div>
 
+                <div style="grid-column: 1 / -1;">
+                    <label class="form-label" for="book_id">
+                        Pasangan E-book <span class="text-muted fw-normal">(Opsional)</span>
+                    </label>
+
+                    @if ($ebooks->isNotEmpty())
+                        <input type="search" class="form-control form-control-sm mb-2" id="ebook_search"
+                            placeholder="Filter daftar e-book berdasarkan judul, folder, atau ISBN..." autocomplete="off">
+                    @endif
+
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-journal-bookmark"></i></span>
+                        <select class="form-select @error('book_id') is-invalid @enderror" id="book_id" name="book_id">
+                            <option value="">— Tidak ditautkan (buku fisik saja / belum ada e-book) —</option>
+                            @foreach ($groupedEbooks as $folderName => $folderBooks)
+                                <optgroup label="{{ $folderName }}">
+                                    @foreach ($folderBooks as $eb)
+                                        <option value="{{ $eb->id }}" @selected($selectedBookId === (string) $eb->id)>
+                                            {{ $eb->title }}@if (!empty($eb->isbn))
+                                                — ISBN: {{ $eb->isbn }}
+                                            @endif
+                                        </option>
+                                    @endforeach
+                                </optgroup>
+                            @endforeach
+                        </select>
+                        <button type="button" class="btn btn-outline-secondary" id="btn-clear-ebook"
+                            @disabled($selectedBookId === '') title="Lepas tautan e-book">
+                            <i class="bi bi-x-lg"></i> Lepas
+                        </button>
+                    </div>
+
+                    @error('book_id')
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                    @enderror
+
+                    <div id="cpp-ebook-status" class="small mt-2">
+                        @if ($selectedEbook)
+                            <span class="text-success fw-semibold">
+                                <i class="bi bi-link-45deg me-1"></i>
+                                Tertaut ke e-book: {{ $selectedEbook->title }}
+                                (Folder: {{ $selectedEbook->folder_name ?? 'Tanpa Folder' }}@if (!empty($selectedEbook->isbn))
+                                    · ISBN: {{ $selectedEbook->isbn }}
+                                @endif)
+                            </span>
+                        @elseif ($ebooks->isEmpty())
+                            <span class="text-muted">Belum ada data e-book di tabel books.</span>
+                        @else
+                            <span class="text-muted">Tautkan jika judul fisik berbeda dengan judul e-book (mis. "new
+                                4" ↔ "CMHK 4 SK") agar otomatis tercentang saat membuat Pengiriman.</span>
+                        @endif
+                    </div>
+                </div>
+
             </div>
 
             <hr>
@@ -200,6 +272,12 @@
             const saveMasterWrap = document.getElementById('cpp-save-master-wrap');
             const saveMasterCheckbox = document.getElementById('save_to_master');
 
+            const ebookOptions = @json($ebookPayload);
+            const ebookSearch = document.getElementById('ebook_search');
+            const bookSelect = document.getElementById('book_id');
+            const clearBookBtn = document.getElementById('btn-clear-ebook');
+            const ebookStatusEl = document.getElementById('cpp-ebook-status');
+
             const inInput = document.getElementById('stock_in');
             const outInput = document.getElementById('stock_out');
             const priceInput = document.getElementById('selling_price');
@@ -235,7 +313,161 @@
             });
             recalcPreview();
 
-            // 2. Lookup Barcode / ISBN
+            // 2. Pasangan E-book: filter cepat, status tautan, dan tombol lepas
+            const ebookMap = new Map(ebookOptions.map((item) => [String(item.id), item]));
+            let selectedBookId = bookSelect ? String(bookSelect.value || '') : '';
+
+            function normalizeCode(value) {
+                return String(value || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+            }
+
+            function formatEbookLabel(item) {
+                return item.isbn ? `${item.title} — ISBN: ${item.isbn}` : item.title;
+            }
+
+            function updateEbookStatus(autoMatch = false) {
+                if (clearBookBtn) clearBookBtn.disabled = selectedBookId === '';
+                if (!ebookStatusEl) return;
+
+                ebookStatusEl.textContent = '';
+
+                const found = selectedBookId !== '' ? ebookMap.get(selectedBookId) : null;
+                if (found) {
+                    const span = document.createElement('span');
+                    span.className = 'text-success fw-semibold';
+
+                    const icon = document.createElement('i');
+                    icon.className = 'bi bi-link-45deg me-1';
+                    span.appendChild(icon);
+
+                    const prefix = autoMatch ?
+                        'Otomatis ditautkan berdasarkan ISBN: ' :
+                        'Tertaut ke e-book: ';
+                    const extra = found.isbn ?
+                        ` (Folder: ${found.folder_name} · ISBN: ${found.isbn})` :
+                        ` (Folder: ${found.folder_name})`;
+                    span.appendChild(document.createTextNode(prefix + found.title + extra));
+                    ebookStatusEl.appendChild(span);
+                    return;
+                }
+
+                const span = document.createElement('span');
+                span.className = 'text-muted';
+                span.textContent = ebookOptions.length === 0 ?
+                    'Belum ada data e-book di tabel books.' :
+                    'Tautkan jika judul fisik berbeda dengan judul e-book (mis. "new 4" ↔ "CMHK 4 SK") agar otomatis tercentang saat membuat Pengiriman.';
+                ebookStatusEl.appendChild(span);
+            }
+
+            function renderEbookOptions(keyword) {
+                if (!bookSelect) return;
+
+                const q = String(keyword || '').trim().toLowerCase();
+                const filtered = q === '' ?
+                    ebookOptions :
+                    ebookOptions.filter((item) =>
+                        item.title.toLowerCase().includes(q) ||
+                        item.folder_name.toLowerCase().includes(q) ||
+                        item.isbn.toLowerCase().includes(q)
+                    );
+
+                const hasSelectedInFiltered = selectedBookId === '' ||
+                    filtered.some((item) => String(item.id) === selectedBookId);
+
+                bookSelect.textContent = '';
+
+                const emptyOpt = document.createElement('option');
+                emptyOpt.value = '';
+                emptyOpt.textContent = '— Tidak ditautkan (buku fisik saja / belum ada e-book) —';
+                bookSelect.appendChild(emptyOpt);
+
+                if (selectedBookId !== '' && !hasSelectedInFiltered) {
+                    const pinnedItem = ebookMap.get(selectedBookId);
+                    if (pinnedItem) {
+                        const pinnedGroup = document.createElement('optgroup');
+                        pinnedGroup.label = 'Terpilih saat ini';
+                        const pinnedOpt = document.createElement('option');
+                        pinnedOpt.value = pinnedItem.id;
+                        pinnedOpt.textContent = formatEbookLabel(pinnedItem);
+                        pinnedGroup.appendChild(pinnedOpt);
+                        bookSelect.appendChild(pinnedGroup);
+                    }
+                }
+
+                if (filtered.length === 0) {
+                    const noMatchOpt = document.createElement('option');
+                    noMatchOpt.value = '';
+                    noMatchOpt.disabled = true;
+                    noMatchOpt.textContent = 'Tidak ada e-book yang cocok dengan pencarian';
+                    bookSelect.appendChild(noMatchOpt);
+                } else {
+                    const groups = new Map();
+                    filtered.forEach((item) => {
+                        if (!groups.has(item.folder_name)) {
+                            groups.set(item.folder_name, []);
+                        }
+                        groups.get(item.folder_name).push(item);
+                    });
+
+                    groups.forEach((items, folderName) => {
+                        const optgroup = document.createElement('optgroup');
+                        optgroup.label = folderName;
+                        items.forEach((item) => {
+                            const opt = document.createElement('option');
+                            opt.value = item.id;
+                            opt.textContent = formatEbookLabel(item);
+                            optgroup.appendChild(opt);
+                        });
+                        bookSelect.appendChild(optgroup);
+                    });
+                }
+
+                bookSelect.value = selectedBookId;
+            }
+
+            function tryAutoLinkByIsbn(isbnValue) {
+                if (!bookSelect || selectedBookId !== '' || ebookOptions.length === 0) return;
+
+                const normTarget = normalizeCode(isbnValue);
+                if (!normTarget) return;
+
+                const matches = ebookOptions.filter((item) => item.isbn && normalizeCode(item.isbn) === normTarget);
+                if (matches.length !== 1) return;
+
+                selectedBookId = String(matches[0].id);
+                if (ebookSearch) ebookSearch.value = '';
+                renderEbookOptions('');
+                updateEbookStatus(true);
+            }
+
+            if (bookSelect) {
+                bookSelect.addEventListener('change', () => {
+                    selectedBookId = String(bookSelect.value || '');
+                    updateEbookStatus(false);
+                });
+            }
+
+            if (ebookSearch) {
+                ebookSearch.addEventListener('input', () => {
+                    renderEbookOptions(ebookSearch.value);
+                });
+                ebookSearch.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                    }
+                });
+            }
+
+            if (clearBookBtn && bookSelect) {
+                clearBookBtn.addEventListener('click', () => {
+                    selectedBookId = '';
+                    bookSelect.value = '';
+                    renderEbookOptions(ebookSearch ? ebookSearch.value : '');
+                    updateEbookStatus(false);
+                });
+            }
+
+            // 3. Lookup Barcode / ISBN
             if (!isbnInput || !lookupBtn || !statusEl) return;
 
             const isEdit = form.dataset.isEdit === '1';
@@ -298,6 +530,7 @@
                     }
 
                     isbnInput.value = data.isbn;
+                    tryAutoLinkByIsbn(data.isbn);
 
                     if (data.found_master && data.master) {
                         const m = data.master;

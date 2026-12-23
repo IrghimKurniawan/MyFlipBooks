@@ -8,6 +8,7 @@ use App\Models\CppBookStock;
 use App\Services\CppActivityLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -98,12 +99,26 @@ class CppBookStockController extends Controller
             ->paginate(15)
             ->withQueryString();
 
+        $linkedBookIds = $stocks->getCollection()
+            ->pluck('book_id')
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $linkedEbooks = ($linkedBookIds !== [] && Schema::hasTable('books'))
+            ? DB::table('books')
+                ->whereIn('id', $linkedBookIds)
+                ->pluck('title', 'id')
+            : collect();
+
         return view('princecpp.stocks.index', compact(
             'stocks',
             'search',
             'type',
             'types',
-            'summary'
+            'summary',
+            'linkedEbooks'
         ));
     }
 
@@ -126,12 +141,15 @@ class CppBookStockController extends Controller
             }
         }
 
-        return view('princecpp.stocks.form', compact('stock', 'matchedMaster'));
+        $ebooks = $this->getEbookOptions();
+
+        return view('princecpp.stocks.form', compact('stock', 'matchedMaster', 'ebooks'));
     }
 
     public function store(Request $request)
     {
         $data = $this->validateStock($request->all());
+        $data['book_id'] = ! empty($data['book_id']) ? (int) $data['book_id'] : null;
         $data['code'] = null;
         $data['minimum_stock'] = 0;
         $data['opening_stock'] = 0;
@@ -157,12 +175,17 @@ class CppBookStockController extends Controller
         $matchedMaster = $stock->isbnMaster
             ?? ($stock->isbn ? CppBookIsbn::where('isbn', $stock->isbn)->first() : null);
 
-        return view('princecpp.stocks.form', compact('stock', 'matchedMaster'));
+        $ebooks = $this->getEbookOptions();
+
+        return view('princecpp.stocks.form', compact('stock', 'matchedMaster', 'ebooks'));
     }
 
     public function update(Request $request, CppBookStock $stock)
     {
         $data = $this->validateStock($request->all(), $stock);
+        $data['book_id'] = $request->exists('book_id')
+            ? (! empty($data['book_id']) ? (int) $data['book_id'] : null)
+            : $stock->book_id;
         $data['code'] = $stock->code;
         $data['minimum_stock'] = (int) $stock->minimum_stock;
         $data['opening_stock'] = (int) $stock->opening_stock;
@@ -244,6 +267,7 @@ class CppBookStockController extends Controller
                 'code' => $stock->code,
                 'isbn' => $stock->isbn ?: $isbn,
                 'cpp_book_isbn_id' => $stock->cpp_book_isbn_id ?: $master?->id,
+                'book_id' => $stock->book_id,
                 'book_name' => $stock->book_name,
                 'minimum_stock' => (int) $stock->minimum_stock,
                 'type' => $stock->type,
@@ -570,6 +594,58 @@ class CppBookStockController extends Controller
             ->with('success', $summary);
     }
 
+    private function getEbookOptions()
+    {
+        if (! Schema::hasTable('books')) {
+            return collect();
+        }
+
+        $bookFolderColumn = Schema::hasColumn('books', 'folder_id')
+            ? 'folder_id'
+            : (Schema::hasColumn('books', 'book_folder_id') ? 'book_folder_id' : null);
+
+        $folderMap = collect();
+        if (Schema::hasTable('folders')) {
+            $folderNameColumn = Schema::hasColumn('folders', 'name')
+                ? 'name'
+                : (Schema::hasColumn('folders', 'title') ? 'title' : null);
+
+            if ($folderNameColumn) {
+                $folderMap = DB::table('folders')
+                    ->select('id', DB::raw("{$folderNameColumn} as name"))
+                    ->orderBy('name')
+                    ->get()
+                    ->keyBy('id');
+            }
+        }
+
+        $bookColumns = ['id', 'title'];
+        if ($bookFolderColumn) {
+            $bookColumns[] = DB::raw("{$bookFolderColumn} as folder_id");
+        }
+
+        $hasBookIsbn = Schema::hasColumn('books', 'isbn');
+        if ($hasBookIsbn) {
+            $bookColumns[] = 'isbn';
+        }
+
+        return DB::table('books')
+            ->orderBy('title')
+            ->get($bookColumns)
+            ->map(function ($book) use ($folderMap, $hasBookIsbn) {
+                $fId = isset($book->folder_id) && $book->folder_id !== null ? (int) $book->folder_id : null;
+                $book->folder_name = ($fId && $folderMap->has($fId))
+                    ? (string) $folderMap->get($fId)->name
+                    : 'Tanpa Folder';
+
+                if (! $hasBookIsbn) {
+                    $book->isbn = null;
+                }
+
+                return $book;
+            });
+    }
+
     private function syncIsbnMaster(array $data, bool $saveToMaster, ?int $userId, bool &$savedMaster): array
     {
         $isbn = $data['isbn'] ?? null;
@@ -604,6 +680,11 @@ class CppBookStockController extends Controller
     {
         $input['isbn'] = CppBookIsbn::normalize(isset($input['isbn']) ? (string) $input['isbn'] : null);
 
+        if (array_key_exists('book_id', $input)) {
+            $rawBookId = $input['book_id'];
+            $input['book_id'] = ($rawBookId === '' || $rawBookId === null) ? null : $rawBookId;
+        }
+
         $isbnRules = ['nullable', 'string', 'max:50'];
         if (! $import) {
             $unique = Rule::unique('cpp_book_stocks', 'isbn');
@@ -612,7 +693,7 @@ class CppBookStockController extends Controller
 
         $quantity = ['required', 'integer', 'min:0', 'max:2147483647'];
 
-        $validator = Validator::make($input, [
+        $rules = [
             'isbn' => $isbnRules,
             'book_name' => ['required', 'string', 'max:255'],
             'type' => ['nullable', 'string', 'max:255'],
@@ -620,9 +701,17 @@ class CppBookStockController extends Controller
             'stock_out' => $quantity,
             'selling_price' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999999.99'],
             'vendor' => ['nullable', 'string', 'max:255'],
-        ], [
+        ];
+
+        if (! $import) {
+            $rules['book_id'] = ['nullable', 'integer', 'exists:books,id'];
+        }
+
+        $validator = Validator::make($input, $rules, [
             'isbn.unique' => 'ISBN ini sudah ada di Daftar Stok.',
             'book_name.required' => 'Nama buku wajib diisi.',
+            'book_id.integer' => 'Pasangan e-book tidak valid.',
+            'book_id.exists' => 'E-book yang dipilih tidak ditemukan.',
         ]);
 
         if (! $import) {
