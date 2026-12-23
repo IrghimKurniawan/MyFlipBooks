@@ -43,7 +43,7 @@ class DashboardController extends Controller
 
         $leadsList = (clone $baseQuery)
             ->whereIn('record_type', ['lead', 'student_registration'])
-            ->when($platformFilter, fn ($q) => $q->where('platform_source', $platformFilter))
+            ->when($platformFilter, fn($q) => $q->where('platform_source', $platformFilter))
             ->limit(100)->get();
 
         $closingList = (clone $baseQuery)
@@ -56,7 +56,7 @@ class DashboardController extends Controller
         $visitorsList = (clone $baseQuery)->where('record_type', 'visitor')->limit(100)->get();
         $corpTrialList = (clone $baseQuery)->where('record_type', 'corporate_trial')->limit(100)->get();
 
-        
+
         $cppBooksList = collect();
         $lessonPlansList = collect();
 
@@ -89,7 +89,7 @@ class DashboardController extends Controller
         } elseif ($lessonPlansList->isEmpty() && \Illuminate\Support\Facades\Schema::hasTable('cpp_lesson_plans')) {
             $lessonPlansList = \Illuminate\Support\Facades\DB::table('cpp_lesson_plans')->latest('id')->limit(15)->get();
         }
-        
+
         $cppBooksList = collect();
         $lessonPlansList = collect();
 
@@ -138,7 +138,7 @@ class DashboardController extends Controller
                 'meta' => trim(($lp->program ?? ($lp->language_program ?? ($lp->level ?? ($lp->description ?? '-'))))),
             ]);
         }
-                $assignedStudents = \Illuminate\Support\Facades\Schema::hasTable('marketing_records')
+        $assignedStudents = \Illuminate\Support\Facades\Schema::hasTable('marketing_records')
             ? \App\Models\MarketingRecord::query()
                 ->where('record_type', 'student_registration')
                 ->where('status', 'siap_assign')
@@ -315,98 +315,82 @@ class DashboardController extends Controller
     public function updateStudentForm(Request $request, $id)
     {
         $user = $request->user();
-        abort_unless($user->role === 'manager_marketing', 403, 'Akses ditolak. Khusus Manager Marketing.');
 
-        $peserta = MarketingRecord::where('record_type', 'student_registration')->findOrFail($id);
+        abort_unless(
+            $user->role === 'manager_marketing',
+            403,
+            'Akses ditolak. Khusus Manager Marketing.'
+        );
 
+        $peserta = MarketingRecord::where(
+            'record_type',
+            'student_registration'
+        )->findOrFail($id);
+
+        // Validasi khusus data kursus dan marketing
         $validated = $request->validate([
-            'first_name' => 'required|string|max:100',
-            'last_name' => 'required|string|max:100',
-            'gender' => 'required|string|max:30',
-            'mobile' => 'required|string|max:40',
-            'email' => 'required|email|max:150',
-            'address' => 'required|string|max:1000',
-            'city' => 'required|string|max:100',
-            'post_code' => 'required|string|max:25',
-            'birth_date' => 'required|date',
-            'place_of_birth' => 'required|string|max:100',
-            'national_id' => 'required|string|max:60',
-            'activate_parent_account' => 'nullable|boolean',
-            'whatsapp_number' => 'nullable|string|max:40',
+
             'known_from' => 'nullable|string|max:150',
-            'purpose_of_study' => 'nullable|string|max:150',
-            'why_choose_kukche' => 'nullable|string|max:1000',
-            'any_basics' => 'nullable|string|max:100',
-            'age' => 'required|integer|min:1|max:120',
-            'learning_mode' => 'required|string|max:30',
-            'class_tier' => 'required|string|max:40',
-            'registration_date' => 'required|date',
-            'institution_name' => 'nullable|string|max:150',
-            'language_1' => 'required|string|max:80',
-            'program_1' => 'required|string|max:100',
-            'speed_1' => 'required|string|max:80',
-            'package_type_1' => 'required|string|max:100',
-            'registered_branch_1' => 'required|string|max:100',
-            'level' => 'required|string|max:80',
-            'start_date' => 'required|date',
-            'schedule' => 'required|string|max:150',
+
             'source_information' => 'nullable|string|max:150',
-            'religion' => 'required|string|max:60',
-            'parent_name' => 'required|string|max:120',
-            'parent_number' => 'required|string|max:40',
+
+            'learning_mode' => 'required|in:Online,Offline',
+
+            'class_tier' => 'required|in:Reguler,Premiere',
+
+            'registration_date' => 'required|date',
+
+            'language_1' => 'required|string|max:80',
+
+            'program_1' => 'required|string|max:100',
+
+            'speed_1' => 'required|string|max:80',
+
+            'package_type_1' => 'required|string|max:100',
+
+            'registered_branch_1' => 'required|string|max:80',
+
+            'level' => 'required|string|max:80',
+
+            'start_date' => 'required|date',
+
+            'schedule' => 'required|string|max:150',
+
         ]);
 
-        $fullName = trim($validated['first_name'] . ' ' . $validated['last_name']);
-        $programSummary = trim($validated['language_1'] . ' - ' . $validated['program_1'] . ' (' . $validated['level'] . ')');
-        $waNumber = !empty($validated['whatsapp_number']) ? $validated['whatsapp_number'] : $validated['mobile'];
-        $contactSummary = $validated['mobile'] . ($waNumber !== $validated['mobile'] ? ' / WA: ' . $waNumber : '');
+        // Ringkasan program kursus
+        $programSummary = $validated['language_1']
+            . ' - ' . $validated['program_1']
+            . ' (' . $validated['level'] . ')';
 
-        $peserta->update([
-            'full_name' => $fullName,
-            'first_name' => $validated['first_name'],
-            'last_name' => $validated['last_name'],
-            'gender' => $validated['gender'],
-            'phone' => $validated['mobile'],
-            'whatsapp_number' => $waNumber,
-            'email' => $validated['email'],
-            'address' => $validated['address'],
-            'city' => $validated['city'],
-            'post_code' => $validated['post_code'],
-            'birth_date' => $validated['birth_date'],
-            'place_of_birth' => $validated['place_of_birth'],
-            'national_id' => $validated['national_id'],
-            'activate_parent_account' => $request->boolean('activate_parent_account'),
-            'known_from' => $validated['known_from'] ?? null,
-            'purpose_of_study' => $validated['purpose_of_study'] ?? null,
-            'why_choose_kukche' => $validated['why_choose_kukche'] ?? null,
-            'any_basics' => $validated['any_basics'] ?? null,
-            'age' => $validated['age'],
-            'learning_mode' => $validated['learning_mode'],
-            'class_tier' => $validated['class_tier'],
-            'registration_date' => $validated['registration_date'],
-            'institution_name' => $validated['institution_name'] ?? null,
-            'language_1' => $validated['language_1'],
-            'program_1' => $validated['program_1'],
-            'speed_1' => $validated['speed_1'],
-            'package_type_1' => $validated['package_type_1'],
-            'registered_branch_1' => $validated['registered_branch_1'],
-            'level' => $validated['level'],
-            'start_date' => $validated['start_date'],
-            'schedule' => $validated['schedule'],
-            'source_information' => $validated['source_information'] ?? null,
-            'religion' => $validated['religion'],
-            'parent_name' => $validated['parent_name'],
-            'parent_number' => $validated['parent_number'],
+        // Update hanya data kursus
+        $peserta->update(array_merge($validated, [
+
             'branch' => $validated['registered_branch_1'],
-            'language_program' => $programSummary,
-            'platform_source' => $validated['known_from'] ?: ($validated['source_information'] ?: 'Student Academic System'),
+
+            'language_program' => mb_substr(
+                $programSummary,
+                0,
+                80
+            ),
+
+            'platform_source' => $validated['known_from']
+                ?? $validated['source_information']
+                ?? 'Student Academic System',
+
             'event_date' => $validated['registration_date'],
-            'notes' => $contactSummary,
-        ]);
+
+        ]));
 
         return redirect()
-            ->route('marketing.dashboard', ['tab' => 'peserta_baru'])
-            ->with('success', 'Data peserta (' . $fullName . ') berhasil diperbarui.');
+            ->route('marketing.dashboard', [
+                'tab' => 'peserta_baru'
+            ])
+            ->with(
+                'success',
+                'Data kursus peserta ' . $peserta->full_name
+                . ' berhasil diperbarui.'
+            );
     }
 
     public function store(Request $request)
