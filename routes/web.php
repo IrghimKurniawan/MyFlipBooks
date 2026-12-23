@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 // ============================
 // IMPORT CONTROLLERS
@@ -110,6 +110,32 @@ Route::middleware(['auth', 'active'])->group(function () {
     | PRINCECPP ROUTES
     |--------------------------------------------------------------------------
     */
+    // ============================
+// STOK BUKU - CPP & MARKETING
+// ============================
+
+    Route::prefix('princecpp')
+        ->name('princecpp.')
+        ->middleware(
+            'role:princecpp,manager_marketing,marketing_so,marketing_sc,marketing_sosmed'
+        )
+        ->group(function () {
+
+            Route::post(
+                '/stocks/import',
+                [CppBookStockController::class, 'import']
+            )->name('stocks.import');
+
+            Route::post(
+                '/stocks/quick-scan',
+                [CppBookStockController::class, 'quickScan']
+            )->name('stocks.quick-scan');
+
+            Route::resource('stocks', CppBookStockController::class)
+                ->except(['show'])
+                ->parameters(['stocks' => 'stock']);
+
+        });
     Route::prefix('princecpp')
         ->name('princecpp.')
         ->middleware('role:princecpp')
@@ -118,13 +144,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/dashboard', [CppDashboardController::class, 'index'])->name('dashboard');
 
             // Import Excel
-            Route::post('/stocks/import', [CppBookStockController::class, 'import'])->name('stocks.import');
-
-            // CRUD Stok Buku
-            Route::resource('stocks', CppBookStockController::class)
-                ->except(['show'])
-                ->parameters(['stocks' => 'stock']);
-
+    
             // CRUD Grup
             Route::resource('groups', CppGroupController::class)
                 ->except(['show'])
@@ -133,9 +153,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/activities', [CppActivityLogController::class, 'index'])
                 ->name('activities.index');
             // Scan Barcode Cepat (Masuk / Keluar)
-            Route::post('/stocks/quick-scan', [CppBookStockController::class, 'quickScan'])
-                ->name('stocks.quick-scan');
-
+    
             // Master ISBN Buku
             Route::get('/isbns/lookup', [CppBookIsbnController::class, 'lookup'])
                 ->name('isbns.lookup');
@@ -415,6 +433,10 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::delete('/{id}', [TeachingScheduleController::class, 'destroy'])
                 ->whereNumber('id')
                 ->name('destroy');
+            Route::get(
+                '/template',
+                [TeachingScheduleController::class, 'downloadTemplate']
+            )->name('template');
         });
 
     /*

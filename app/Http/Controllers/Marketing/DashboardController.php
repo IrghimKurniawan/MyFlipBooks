@@ -5,6 +5,11 @@ namespace App\Http\Controllers\Marketing;
 use App\Http\Controllers\Controller;
 use App\Models\MarketingRecord;
 use Illuminate\Http\Request;
+use App\Models\User;
+use App\Models\CppBookStock;
+use App\Models\CppGroupOption;
+use Illuminate\Validation\Rule;
+use Carbon\Carbon;
 
 class DashboardController extends Controller
 {
@@ -190,13 +195,15 @@ class DashboardController extends Controller
 
         $showManualForm = $request->boolean('manual');
 
-        return view('marketing.daftar-peserta-baru', [
+        return view('marketing.daftar-peserta-baru', array_merge([
+
             'user' => $user,
             'peserta' => null,
             'isEdit' => false,
             'pendingStudents' => $pendingStudents,
             'showManualForm' => $showManualForm,
-        ]);
+
+        ], $this->studentFormOptions()));
     }
 
     public function storeStudentForm(Request $request)
@@ -213,7 +220,7 @@ class DashboardController extends Controller
             'address' => 'required|string|max:1000',
             'city' => 'required|string|max:100',
             'post_code' => 'required|string|max:25',
-            'birth_date' => 'required|date',
+            'birth_date' => 'required|date|before_or_equal:today',
             'place_of_birth' => 'required|string|max:100',
             'national_id' => 'required|string|max:60',
             'activate_parent_account' => 'nullable|boolean',
@@ -222,7 +229,6 @@ class DashboardController extends Controller
             'purpose_of_study' => 'nullable|string|max:150',
             'why_choose_kukche' => 'nullable|string|max:1000',
             'any_basics' => 'nullable|string|max:100',
-            'age' => 'required|integer|min:1|max:120',
             'learning_mode' => 'required|string|max:30',
             'class_tier' => 'required|string|max:40',
             'registration_date' => 'required|date',
@@ -239,13 +245,12 @@ class DashboardController extends Controller
             'religion' => 'required|string|max:60',
             'parent_name' => 'required|string|max:120',
             'parent_number' => 'required|string|max:40',
-        ]);
+        ] + $this->courseDetailRules());
 
         $fullName = trim($validated['first_name'] . ' ' . $validated['last_name']);
         $programSummary = trim($validated['language_1'] . ' - ' . $validated['program_1'] . ' (' . $validated['level'] . ')');
         $waNumber = !empty($validated['whatsapp_number']) ? $validated['whatsapp_number'] : $validated['mobile'];
         $contactSummary = $validated['mobile'] . ($waNumber !== $validated['mobile'] ? ' / WA: ' . $waNumber : '');
-
         MarketingRecord::create([
             'record_type' => 'student_registration',
             'marketing_role' => $user->role,
@@ -268,7 +273,7 @@ class DashboardController extends Controller
             'purpose_of_study' => $validated['purpose_of_study'] ?? null,
             'why_choose_kukche' => $validated['why_choose_kukche'] ?? null,
             'any_basics' => $validated['any_basics'] ?? null,
-            'age' => $validated['age'],
+            'age' => Carbon::parse($validated['birth_date'])->age,
             'learning_mode' => $validated['learning_mode'],
             'class_tier' => $validated['class_tier'],
             'registration_date' => $validated['registration_date'],
@@ -289,8 +294,19 @@ class DashboardController extends Controller
             'language_program' => $programSummary,
             'platform_source' => $validated['known_from'] ?: ($validated['source_information'] ?: 'Student Academic System'),
             'event_date' => $validated['registration_date'],
-            'status' => 'registered',
+            'status' => 'siap_assign',
             'notes' => $contactSummary,
+            'study_consultant_id' => $validated['study_consultant_id'] ?? null,
+
+            'teacher_id' => $validated['teacher_id'] ?? null,
+
+            'coursebook_id' => $validated['coursebook_id'] ?? null,
+
+            'duration_minutes' => $validated['duration_minutes'] ?? null,
+
+            'total_lessons' => $validated['total_lessons'] ?? null,
+
+            'point' => $validated['point'] ?? null,
         ]);
 
         return redirect()
@@ -305,11 +321,13 @@ class DashboardController extends Controller
 
         $peserta = MarketingRecord::where('record_type', 'student_registration')->findOrFail($id);
 
-        return view('marketing.daftar-peserta-baru', [
+        return view('marketing.daftar-peserta-baru', array_merge([
+
             'user' => $user,
             'peserta' => $peserta,
             'isEdit' => true,
-        ]);
+
+        ], $this->studentFormOptions()));
     }
 
     public function updateStudentForm(Request $request, $id)
@@ -356,7 +374,7 @@ class DashboardController extends Controller
 
             'schedule' => 'required|string|max:150',
 
-        ]);
+        ] + $this->courseDetailRules());
 
         // Ringkasan program kursus
         $programSummary = $validated['language_1']
@@ -379,6 +397,7 @@ class DashboardController extends Controller
                 ?? 'Student Academic System',
 
             'event_date' => $validated['registration_date'],
+            'status' => 'siap_assign',
 
         ]));
 
@@ -463,5 +482,62 @@ class DashboardController extends Controller
         return redirect()
             ->route('marketing.dashboard', ['tab' => $tabMap[$recordType] ?? 'peserta_baru'])
             ->with('success', 'Data marketing berhasil disimpan.');
+    }
+    private function studentFormOptions(): array
+    {
+        return [
+
+            'consultants' => User::where('role', 'marketing_sc')
+                ->orderBy('name')
+                ->get(['id', 'name']),
+
+            'teachers' => User::where('role', 'pengajar')
+                ->orderBy('name')
+                ->get(['id', 'name']),
+
+            'coursebooks' => CppBookStock::orderBy('book_name')
+                ->get(['id', 'book_name']),
+
+            'branches' => CppGroupOption::where('category', 'branch')
+                ->orderBy('name')
+                ->pluck('name'),
+
+            'languages' => config('folder.languages', []),
+
+        ];
+    }
+    private function courseDetailRules(): array
+    {
+        return [
+
+            'study_consultant_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('users', 'id')
+                    ->where('role', 'marketing_sc')
+                    ->whereNull('deleted_at'),
+            ],
+
+            'teacher_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('users', 'id')
+                    ->where('role', 'pengajar')
+                    ->whereNull('deleted_at'),
+            ],
+
+            'coursebook_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('cpp_book_stocks', 'id'),
+            ],
+
+            'duration_minutes' => 'nullable|integer|min:1|max:65535',
+
+            'total_lessons' => 'nullable|integer|min:1|max:65535',
+
+            'point' => 'nullable|integer|min:0|max:4294967295',
+
+        ];
     }
 }

@@ -35,7 +35,7 @@ class TeachingScheduleController extends Controller
 
         $selectedLanguage = trim((string) $request->query('language', ''));
         $selectedMonth = trim((string) $request->query('month', now()->timezone('Asia/Jakarta')->format('Y-m')));
-        if (! preg_match('/^\d{4}-\d{2}$/', $selectedMonth)) {
+        if (!preg_match('/^\d{4}-\d{2}$/', $selectedMonth)) {
             $selectedMonth = now()->timezone('Asia/Jakarta')->format('Y-m');
         }
 
@@ -93,7 +93,7 @@ class TeachingScheduleController extends Controller
             $selectedMonth,
         ]);
         foreach ($allSchedules as $s) {
-            if (! empty($s->schedule_date)) {
+            if (!empty($s->schedule_date)) {
                 $availableMonths->push(substr((string) $s->schedule_date, 0, 7));
             }
         }
@@ -102,7 +102,7 @@ class TeachingScheduleController extends Controller
         $teacherStats = [];
         foreach ($schedules as $s) {
             $tid = (int) ($s->teacher_id ?? 0);
-            if (! $tid) {
+            if (!$tid) {
                 continue;
             }
 
@@ -112,7 +112,7 @@ class TeachingScheduleController extends Controller
             $eMin = ((int) ($eParts[0] ?? 0)) * 60 + ((int) ($eParts[1] ?? 0));
             $durMin = max(0, $eMin - $sMin);
 
-            if (! isset($teacherStats[$tid])) {
+            if (!isset($teacherStats[$tid])) {
                 $teacherStats[$tid] = ['count' => 0, 'minutes' => 0];
             }
             $teacherStats[$tid]['count']++;
@@ -147,7 +147,7 @@ class TeachingScheduleController extends Controller
             'target_month.required' => 'Bulan jadwal wajib dipilih.',
         ]);
 
-        if (! Schema::hasTable('teaching_schedules')) {
+        if (!Schema::hasTable('teaching_schedules')) {
             return back()->with('error', 'Tabel teaching_schedules belum tersedia di database.');
         }
 
@@ -160,7 +160,7 @@ class TeachingScheduleController extends Controller
         $teachersByName = User::query()
             ->whereRaw('LOWER(role) = ?', ['pengajar'])
             ->get(['id', 'name'])
-            ->keyBy(fn ($u) => strtolower(trim((string) $u->name)));
+            ->keyBy(fn($u) => strtolower(trim((string) $u->name)));
 
         $validCols = Schema::getColumnListing('teaching_schedules');
         $holidayDates = $this->getHolidayDateList();
@@ -199,7 +199,7 @@ class TeachingScheduleController extends Controller
                     [$scheduleDate, $dayOfWeek] = $this->parseDateOrDay($row[1] ?? null);
                     [$startTime, $endTime] = $this->parseTimeRange($col2);
 
-                    if (! $startTime) {
+                    if (!$startTime) {
                         continue;
                     }
 
@@ -214,7 +214,7 @@ class TeachingScheduleController extends Controller
                         ? [$scheduleDate]
                         : ($dayOfWeek !== null
                             ? $this->getDatesForWeekdayInMonth($targetYear, $targetMonth, $dayOfWeek)
-                            : [$targetMonthStr.'-01']);
+                            : [$targetMonthStr . '-01']);
 
                     foreach ($datesToInsert as $dStr) {
                         if (in_array($dStr, $holidayDates, true)) {
@@ -242,8 +242,8 @@ class TeachingScheduleController extends Controller
                 }
             }
         } else {
-            $firstDate = $targetMonthStr.'-01';
-            if (! in_array($firstDate, $holidayDates, true)) {
+            $firstDate = $targetMonthStr . '-01';
+            if (!in_array($firstDate, $holidayDates, true)) {
                 $payload = [
                     'teacher_id' => $defaultTeacher->id,
                     'teacher_name' => $defaultTeacher->name,
@@ -276,7 +276,7 @@ class TeachingScheduleController extends Controller
 
     public function update(Request $request, int $id)
     {
-        if (! Schema::hasTable('teaching_schedules')) {
+        if (!Schema::hasTable('teaching_schedules')) {
             return back()->with('error', 'Tabel teaching_schedules belum tersedia di database.');
         }
 
@@ -292,10 +292,10 @@ class TeachingScheduleController extends Controller
         ]);
 
         $payload = [
-            'schedule_date' => ! empty($data['schedule_date']) ? Carbon::parse($data['schedule_date'])->format('Y-m-d') : null,
+            'schedule_date' => !empty($data['schedule_date']) ? Carbon::parse($data['schedule_date'])->format('Y-m-d') : null,
             'day_of_week' => isset($data['day_of_week']) && $data['day_of_week'] !== '' ? (int) $data['day_of_week'] : null,
-            'start_time' => $data['start_time'].':00',
-            'end_time' => $data['end_time'].':00',
+            'start_time' => $data['start_time'] . ':00',
+            'end_time' => $data['end_time'] . ':00',
             'class_name' => trim($data['class_name']),
             'topic' => trim((string) ($data['topic'] ?? '-')) ?: '-',
             'book_title' => trim((string) ($data['book_title'] ?? '-')) ?: '-',
@@ -318,7 +318,7 @@ class TeachingScheduleController extends Controller
             $month = trim((string) $request->input('month', ''));
             if (preg_match('/^\d{4}-\d{2}$/', $month)) {
                 $q->where(function ($sub) use ($month) {
-                    $sub->where('schedule_date', 'like', $month.'%')
+                    $sub->where('schedule_date', 'like', $month . '%')
                         ->orWhereNull('schedule_date');
                 });
             }
@@ -363,7 +363,7 @@ class TeachingScheduleController extends Controller
             'preset_year' => 'nullable|in:2026,2027',
         ]);
 
-        if (! Schema::hasTable('academic_holidays')) {
+        if (!Schema::hasTable('academic_holidays')) {
             return back()->with('error', 'Tabel academic_holidays belum tersedia. Jalankan php artisan migrate terlebih dahulu.');
         }
 
@@ -440,7 +440,7 @@ class TeachingScheduleController extends Controller
     {
         abort_unless(in_array(strtolower((string) auth()->user()->role), ['wrm', 'admin'], true), 403, 'Hanya WRM yang dapat mengelola Kalender Akademik.');
 
-        if (! Schema::hasTable('academic_holidays')) {
+        if (!Schema::hasTable('academic_holidays')) {
             return back()->with('error', 'Tabel academic_holidays belum tersedia. Jalankan php artisan migrate terlebih dahulu.');
         }
 
@@ -476,7 +476,7 @@ class TeachingScheduleController extends Controller
     {
         abort_unless(in_array(strtolower((string) auth()->user()->role), ['wrm', 'admin'], true), 403, 'Hanya WRM yang dapat mengelola Kalender Akademik.');
 
-        if (! Schema::hasTable('academic_holidays')) {
+        if (!Schema::hasTable('academic_holidays')) {
             return back()->with('error', 'Tabel academic_holidays belum tersedia.');
         }
 
@@ -486,7 +486,7 @@ class TeachingScheduleController extends Controller
         ]);
 
         $exists = DB::table('academic_holidays')->where('id', $id)->first();
-        if (! $exists) {
+        if (!$exists) {
             return back()->with('error', 'Data hari libur tidak ditemukan.');
         }
 
@@ -549,7 +549,7 @@ class TeachingScheduleController extends Controller
         if (Schema::hasTable('academic_holidays')) {
             $holidayMap = DB::table('academic_holidays')
                 ->pluck('title', 'holiday_date')
-                ->mapWithKeys(fn ($title, $date) => [substr((string) $date, 0, 10) => (string) $title])
+                ->mapWithKeys(fn($title, $date) => [substr((string) $date, 0, 10) => (string) $title])
                 ->all();
         }
 
@@ -595,7 +595,7 @@ class TeachingScheduleController extends Controller
             $dur = max(0, (int) ($ev['duration_minutes'] ?? 0));
             $totalMinutesAll += $dur;
 
-            $inThisWeek = (! empty($ev['schedule_date']) && in_array($ev['schedule_date'], $weekDatesSet, true))
+            $inThisWeek = (!empty($ev['schedule_date']) && in_array($ev['schedule_date'], $weekDatesSet, true))
                 || (empty($ev['schedule_date']) && isset($ev['day_of_week']) && in_array((int) $ev['day_of_week'], $weekDowSet, true));
 
             if ($inThisWeek) {
@@ -631,7 +631,7 @@ class TeachingScheduleController extends Controller
         $teacher = $request->user();
         abort_unless($teacher && strtolower((string) $teacher->role) === 'pengajar', 403);
 
-        if (! Schema::hasTable('teaching_schedules')) {
+        if (!Schema::hasTable('teaching_schedules')) {
             return back()->with('error', 'Tabel teaching_schedules belum tersedia di database.');
         }
 
@@ -646,11 +646,11 @@ class TeachingScheduleController extends Controller
             ->where('id', $scheduleId)
             ->where(function ($q) use ($teacher) {
                 $q->where('teacher_id', $teacher->id)
-                    ->orWhere('teacher_name', 'like', '%'.$teacher->name.'%');
+                    ->orWhere('teacher_name', 'like', '%' . $teacher->name . '%');
             })
             ->first();
 
-        if (! $schedule) {
+        if (!$schedule) {
             return back()->with('error', 'Jadwal tidak ditemukan atau bukan milik Anda.');
         }
 
@@ -689,8 +689,8 @@ class TeachingScheduleController extends Controller
             'id' => uniqid('sch_', true),
             'schedule_date' => $dateStr,
             'day_of_week' => Carbon::parse($dateStr)->dayOfWeek,
-            'start_time' => $data['start_time'].':00',
-            'end_time' => $data['end_time'].':00',
+            'start_time' => $data['start_time'] . ':00',
+            'end_time' => $data['end_time'] . ':00',
             'class_name' => trim($data['class_name']),
             'topic' => trim((string) ($data['topic'] ?? '-')) ?: '-',
             'book_title' => trim((string) ($data['book_title'] ?? '-')) ?: '-',
@@ -767,23 +767,23 @@ class TeachingScheduleController extends Controller
             $startTime = $this->parseSingleTime($rawStart);
             $endTime = $this->parseSingleTime($rawEnd);
 
-            if (! $startTime && is_string($rawStart)) {
+            if (!$startTime && is_string($rawStart)) {
                 [$startTime, $parsedEnd] = $this->parseTimeRange($rawStart);
                 if ($parsedEnd) {
                     $endTime = $parsedEnd;
                 }
             }
 
-            if (! $startTime) {
+            if (!$startTime) {
                 continue;
             }
 
-            if (! $endTime || $endTime <= $startTime) {
+            if (!$endTime || $endTime <= $startTime) {
                 $endTime = $this->addMinutesToTime($startTime, 30);
             }
 
             $dateStr = $scheduleDate ?: now()->timezone('Asia/Jakarta')->format('Y-m-d');
-            if (! $firstImportedDate) {
+            if (!$firstImportedDate) {
                 $firstImportedDate = $dateStr;
             }
 
@@ -887,10 +887,10 @@ class TeachingScheduleController extends Controller
                 ->where('teacher_id', $teacher->id)
                 ->delete();
         } else {
-            $key = 'pengajar_schedules_'.$teacher->id;
+            $key = 'pengajar_schedules_' . $teacher->id;
             $list = array_values(array_filter(
                 session($key, []),
-                fn ($item) => (string) ($item['id'] ?? '') !== (string) $scheduleId
+                fn($item) => (string) ($item['id'] ?? '') !== (string) $scheduleId
             ));
             session([$key => $list]);
         }
@@ -906,13 +906,13 @@ class TeachingScheduleController extends Controller
 
     private function getHolidayDateList(): array
     {
-        if (! Schema::hasTable('academic_holidays')) {
+        if (!Schema::hasTable('academic_holidays')) {
             return [];
         }
 
         return DB::table('academic_holidays')
             ->pluck('holiday_date')
-            ->map(fn ($d) => substr((string) $d, 0, 10))
+            ->map(fn($d) => substr((string) $d, 0, 10))
             ->all();
     }
 
@@ -987,18 +987,27 @@ class TeachingScheduleController extends Controller
     private function extractMonthYearFromTitle(string $title): array
     {
         $monthMap = [
-            'januari' => 1, 'january' => 1,
-            'februari' => 2, 'february' => 2,
-            'maret' => 3, 'march' => 3,
+            'januari' => 1,
+            'january' => 1,
+            'februari' => 2,
+            'february' => 2,
+            'maret' => 3,
+            'march' => 3,
             'april' => 4,
-            'mei' => 5, 'may' => 5,
-            'juni' => 6, 'june' => 6,
-            'juli' => 7, 'july' => 7,
-            'agustus' => 8, 'august' => 8,
+            'mei' => 5,
+            'may' => 5,
+            'juni' => 6,
+            'june' => 6,
+            'juli' => 7,
+            'july' => 7,
+            'agustus' => 8,
+            'august' => 8,
             'september' => 9,
-            'oktober' => 10, 'october' => 10,
+            'oktober' => 10,
+            'october' => 10,
             'november' => 11,
-            'desember' => 12, 'december' => 12,
+            'desember' => 12,
+            'december' => 12,
         ];
 
         $lower = strtolower($title);
@@ -1083,7 +1092,7 @@ class TeachingScheduleController extends Controller
         $mergeMap = [];
         $skipCoords = [];
         foreach ($sheet->getMergeCells() as $range) {
-            if (! preg_match('/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/', $range, $m)) {
+            if (!preg_match('/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/', $range, $m)) {
                 continue;
             }
             $startCol = $m[1];
@@ -1092,9 +1101,9 @@ class TeachingScheduleController extends Controller
             $endRow = (int) $m[4];
 
             if ($startCol === $endCol && isset($dayColMap[$startCol]) && $startRow >= 4) {
-                $mergeMap[$startCol.$startRow] = $endRow;
+                $mergeMap[$startCol . $startRow] = $endRow;
                 for ($r = $startRow + 1; $r <= $endRow; $r++) {
-                    $skipCoords[$startCol.$r] = true;
+                    $skipCoords[$startCol . $r] = true;
                 }
             }
         }
@@ -1104,20 +1113,20 @@ class TeachingScheduleController extends Controller
         $inserted = 0;
 
         for ($row = 4; $row <= $highestRow; $row++) {
-            $langCell = trim((string) $sheet->getCell('C'.$row)->getFormattedValue());
-            $jamCell = trim((string) $sheet->getCell('D'.$row)->getFormattedValue());
+            $langCell = trim((string) $sheet->getCell('C' . $row)->getFormattedValue());
+            $jamCell = trim((string) $sheet->getCell('D' . $row)->getFormattedValue());
 
             if ($langCell !== '') {
                 $currentLanguage = $langCell;
             }
 
             [$slotStart, $slotEnd] = $this->parseTimeRange($jamCell);
-            if (! $slotStart) {
+            if (!$slotStart) {
                 continue;
             }
 
             foreach ($dayColMap as $colLetter => $dayInfo) {
-                $coord = $colLetter.$row;
+                $coord = $colLetter . $row;
                 if (isset($skipCoords[$coord])) {
                     continue;
                 }
@@ -1130,13 +1139,13 @@ class TeachingScheduleController extends Controller
                 $endRow = $mergeMap[$coord] ?? $row;
                 $endTime = $slotEnd;
                 if ($endRow > $row) {
-                    $endJamCell = trim((string) $sheet->getCell('D'.$endRow)->getFormattedValue());
+                    $endJamCell = trim((string) $sheet->getCell('D' . $endRow)->getFormattedValue());
                     [, $mergedEnd] = $this->parseTimeRange($endJamCell);
                     if ($mergedEnd) {
                         $endTime = $mergedEnd;
                     }
                 }
-                if (! $endTime) {
+                if (!$endTime) {
                     $rowSpan = ($endRow - $row) + 1;
                     $endTime = $this->addMinutesToTime($slotStart, $rowSpan * 30);
                 }
@@ -1148,7 +1157,7 @@ class TeachingScheduleController extends Controller
                 $studentCount = max(1, count(array_filter(array_map('trim', explode(',', $studentPart)))));
                 $isPrediksi = str_contains(strtoupper($val), '[PREDIKSI]');
 
-                $topicLabel = trim(($currentLanguage !== '' ? "Sesi {$currentLanguage}" : 'Sesi Kelas')." ({$dayInfo['label']}) · {$category}".($isPrediksi ? ' [PREDIKSI]' : ''));
+                $topicLabel = trim(($currentLanguage !== '' ? "Sesi {$currentLanguage}" : 'Sesi Kelas') . " ({$dayInfo['label']}) · {$category}" . ($isPrediksi ? ' [PREDIKSI]' : ''));
 
                 $monthDates = $this->getDatesForWeekdayInMonth($targetYear, $targetMonth, $dayInfo['dow']);
 
@@ -1172,7 +1181,7 @@ class TeachingScheduleController extends Controller
                         'updated_at' => now(),
                     ];
 
-                    if (Schema::hasTable('teaching_schedules') && ! empty($validCols)) {
+                    if (Schema::hasTable('teaching_schedules') && !empty($validCols)) {
                         DB::table('teaching_schedules')->insert(array_intersect_key($payload, array_flip($validCols)));
                     }
                     $inserted++;
@@ -1206,7 +1215,7 @@ class TeachingScheduleController extends Controller
             $filtered = array_intersect_key($insert, array_flip($validCols));
             DB::table('teaching_schedules')->insert($filtered);
         } else {
-            $key = 'pengajar_schedules_'.$teacher->id;
+            $key = 'pengajar_schedules_' . $teacher->id;
             $list = session($key, []);
             $list[] = $newItem;
             session([$key => $list]);
@@ -1216,7 +1225,7 @@ class TeachingScheduleController extends Controller
     private function resolveWeekStart(?string $weekParam): Carbon
     {
         $tz = 'Asia/Jakarta';
-        if (! empty($weekParam)) {
+        if (!empty($weekParam)) {
             try {
                 return Carbon::parse($weekParam, $tz)->startOfWeek(Carbon::SUNDAY);
             } catch (\Throwable $e) {
@@ -1242,7 +1251,7 @@ class TeachingScheduleController extends Controller
             $rows = DB::table('teaching_schedules')
                 ->where(function ($q) use ($teacher) {
                     $q->where('teacher_id', $teacher->id)
-                        ->orWhere('teacher_name', 'like', '%'.$teacher->name.'%');
+                        ->orWhere('teacher_name', 'like', '%' . $teacher->name . '%');
                 })
                 ->orderBy('start_time')
                 ->get();
@@ -1254,7 +1263,7 @@ class TeachingScheduleController extends Controller
                 $rawEndMins = $this->timeToMinutes($endHm);
                 $durationMins = max(0, $rawEndMins - $startMins);
 
-                $cat = $this->detectClassCategory((string) ($r->class_name ?? '').' '.(string) ($r->topic ?? ''));
+                $cat = $this->detectClassCategory((string) ($r->class_name ?? '') . ' ' . (string) ($r->topic ?? ''));
                 $theme = match ($cat) {
                     'KOL' => 'blue',
                     'PR' => 'rose',
@@ -1263,7 +1272,7 @@ class TeachingScheduleController extends Controller
 
                 $events[] = [
                     'id' => (string) $r->id,
-                    'schedule_date' => ! empty($r->schedule_date) ? Carbon::parse($r->schedule_date)->format('Y-m-d') : null,
+                    'schedule_date' => !empty($r->schedule_date) ? Carbon::parse($r->schedule_date)->format('Y-m-d') : null,
                     'day_of_week' => isset($r->day_of_week) ? (int) $r->day_of_week : null,
                     'start_time' => $startHm,
                     'end_time' => $endHm,
@@ -1280,7 +1289,7 @@ class TeachingScheduleController extends Controller
             }
         }
 
-        $sessionList = session('pengajar_schedules_'.$teacher->id, []);
+        $sessionList = session('pengajar_schedules_' . $teacher->id, []);
         foreach ($sessionList as $s) {
             $startHm = substr((string) ($s['start_time'] ?? '09:00'), 0, 5);
             $endHm = substr((string) ($s['end_time'] ?? '10:00'), 0, 5);
@@ -1332,13 +1341,27 @@ class TeachingScheduleController extends Controller
         }
 
         $dayMap = [
-            'minggu' => 0, 'sunday' => 0, 'sun' => 0,
-            'senin' => 1, 'monday' => 1, 'mon' => 1,
-            'selasa' => 2, 'tuesday' => 2, 'tue' => 2,
-            'rabu' => 3, 'wednesday' => 3, 'wed' => 3,
-            'kamis' => 4, 'thursday' => 4, 'thu' => 4,
-            'jumat' => 5, 'friday' => 5, 'fri' => 5,
-            'sabtu' => 6, 'saturday' => 6, 'sat' => 6,
+            'minggu' => 0,
+            'sunday' => 0,
+            'sun' => 0,
+            'senin' => 1,
+            'monday' => 1,
+            'mon' => 1,
+            'selasa' => 2,
+            'tuesday' => 2,
+            'tue' => 2,
+            'rabu' => 3,
+            'wednesday' => 3,
+            'wed' => 3,
+            'kamis' => 4,
+            'thursday' => 4,
+            'thu' => 4,
+            'jumat' => 5,
+            'friday' => 5,
+            'fri' => 5,
+            'sabtu' => 6,
+            'saturday' => 6,
+            'sat' => 6,
         ];
 
         $lower = strtolower($str);
@@ -1399,5 +1422,219 @@ class TeachingScheduleController extends Controller
     private function addMinutesToTime(string $hms, int $minutes): string
     {
         return Carbon::parse($hms)->addMinutes($minutes)->format('H:i:s');
+    }
+    public function downloadTemplate(Request $request)
+    {
+        abort_unless(
+            in_array($request->user()->role, ['wrm', 'aa'], true),
+            403
+        );
+
+        $request->validate([
+            'month' => 'nullable|date_format:Y-m',
+        ]);
+
+        $month = $request->input('month')
+            ?? now('Asia/Jakarta')->format('Y-m');
+
+        $date = Carbon::createFromFormat('!Y-m', $month);
+
+        $monthLabel = strtoupper(
+            $date->locale('id')->isoFormat('MMMM YYYY')
+        );
+
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+
+        $sheet->setTitle('Jadwal_' . $date->format('Y_m'));
+
+        // JUDUL
+        $sheet->mergeCells('A1:O1');
+
+        $sheet->setCellValue(
+            'A1',
+            'JADWAL PENGAJAR FULLTIME - ' . $monthLabel
+        );
+
+        $sheet->getStyle('A1:O1')->applyFromArray([
+            'font' => [
+                'bold' => true,
+                'size' => 14,
+                'color' => ['rgb' => 'FFFFFF'],
+            ],
+            'fill' => [
+                'fillType' => Fill::FILL_SOLID,
+                'startColor' => ['rgb' => '30618D'],
+            ],
+        ]);
+
+        // HEADER MATRIKS
+        $sheet->fromArray([
+            'No',
+            'Nama Pengajar',
+            'Bahasa',
+            'Jam',
+            'Senin',
+            'Selasa',
+            'Rabu',
+            'Kamis',
+            'Jumat',
+            'Sabtu',
+            'Minggu',
+        ], null, 'A2');
+
+        foreach (range('A', 'D') as $column) {
+
+            $sheet->mergeCells(
+                $column . '2:' . $column . '3'
+            );
+
+        }
+
+        // MASA AKTIF PESERTA
+        $sheet->mergeCells('M2:N2');
+        $sheet->setCellValue('M2', 'Masa Aktif');
+
+        $sheet->setCellValue('M3', 'Peserta');
+        $sheet->setCellValue('N3', 'Akhir');
+
+        $sheet->mergeCells('O2:O3');
+        $sheet->setCellValue('O2', 'Peserta Tambahan');
+
+        // WARNA HEADER
+        foreach (['A2:K3', 'M2:O3'] as $range) {
+
+            $sheet->getStyle($range)->applyFromArray([
+                'font' => ['bold' => true],
+                'fill' => [
+                    'fillType' => Fill::FILL_SOLID,
+                    'startColor' => ['rgb' => 'FFD966'],
+                ],
+            ]);
+
+        }
+
+        // SLOT WAKTU: 08.00 - 21.30
+        $row = 4;
+
+        for ($minute = 480; $minute < 1290; $minute += 30) {
+
+            $end = $minute + 30;
+
+            $startTime = sprintf(
+                '%02d.%02d',
+                intdiv($minute, 60),
+                $minute % 60
+            );
+
+            $endTime = sprintf(
+                '%02d.%02d',
+                intdiv($end, 60),
+                $end % 60
+            );
+
+            $sheet->setCellValue(
+                'D' . $row,
+                $startTime . ' - ' . $endTime
+            );
+
+            $sheet->getRowDimension($row)
+                ->setRowHeight(22);
+
+            $row++;
+        }
+
+        // MERGE IDENTITAS PENGAJAR
+        $sheet->mergeCells('A4:A30');
+        $sheet->mergeCells('B4:B30');
+        $sheet->mergeCells('C4:C30');
+
+        $sheet->setCellValue('A4', 1);
+
+        // REKAP SESI BULANAN
+        $summaryLabels = [
+            31 => 'Sesi',
+            32 => 'Minggu',
+            33 => 'Sesi Bulanan',
+        ];
+
+        foreach ($summaryLabels as $r => $label) {
+
+            $sheet->mergeCells("A{$r}:D{$r}");
+
+            $sheet->setCellValue(
+                "A{$r}",
+                $label
+            );
+
+        }
+
+        $sheet->mergeCells('M31:N31');
+        $sheet->setCellValue('M31', 'Total Sesi Bulanan');
+
+        // BORDER TABEL
+        foreach (['A2:K33', 'M2:O30', 'M31:O31'] as $range) {
+
+            $sheet->getStyle($range)
+                ->applyFromArray([
+                    'borders' => [
+                        'allBorders' => [
+                            'borderStyle' =>
+                                \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN,
+                            'color' => ['rgb' => 'A6A6A6'],
+                        ],
+                    ],
+                ]);
+
+        }
+
+        // ALIGNMENT
+        $sheet->getStyle('A1:O33')
+            ->getAlignment()
+            ->setHorizontal(Alignment::HORIZONTAL_CENTER)
+            ->setVertical(Alignment::VERTICAL_CENTER)
+            ->setWrapText(true);
+
+        // LEBAR KOLOM
+        $widths = [
+            'A' => 6,
+            'B' => 20,
+            'C' => 10,
+            'D' => 18,
+            'E' => 23,
+            'F' => 23,
+            'G' => 23,
+            'H' => 23,
+            'I' => 23,
+            'J' => 23,
+            'K' => 23,
+            'L' => 4,
+            'M' => 25,
+            'N' => 15,
+            'O' => 25,
+        ];
+
+        foreach ($widths as $column => $width) {
+
+            $sheet->getColumnDimension($column)
+                ->setWidth($width);
+
+        }
+
+        $sheet->getRowDimension(1)->setRowHeight(28);
+        $sheet->freezePane('E4');
+
+        $writer = new Xlsx($spreadsheet);
+
+        return response()->streamDownload(
+            function () use ($writer) {
+                $writer->save('php://output');
+            },
+            'Format_Matriks_Jadwal_' . $month . '.xlsx',
+            [
+                'Content-Type' =>
+                    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            ]
+        );
     }
 }

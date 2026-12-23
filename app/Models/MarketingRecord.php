@@ -59,6 +59,12 @@ class MarketingRecord extends Model
         'closing_amount',
         'survey_rating',
         'notes',
+        'study_consultant_id',
+        'teacher_id',
+        'coursebook_id',
+        'duration_minutes',
+        'total_lessons',
+        'point',
     ];
 
     protected $casts = [
@@ -72,5 +78,31 @@ class MarketingRecord extends Model
         'survey_rating' => 'integer',
         'participant_count' => 'integer',
         'age' => 'integer',
+        'duration_minutes' => 'integer',
+        'total_lessons' => 'integer',
+        'point' => 'integer',
     ];
+    public function studyConsultant()
+    {
+        return $this->belongsTo(
+            User::class,
+            'study_consultant_id'
+        )->withTrashed();
+    }
+
+    public function teacher()
+    {
+        return $this->belongsTo(
+            User::class,
+            'teacher_id'
+        )->withTrashed();
+    }
+
+    public function coursebook()
+    {
+        return $this->belongsTo(
+            CppBookStock::class,
+            'coursebook_id'
+        );
+    }
 }
