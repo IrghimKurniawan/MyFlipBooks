@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 // ============================
 // IMPORT CONTROLLERS
@@ -41,6 +41,7 @@ use App\Http\Controllers\Wrm\CppGroupOptionController;
 use App\Http\Controllers\Wrm\UserManagementController;
 use App\Http\Controllers\Wrm\WrmDashboardController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Cpp\CppBrotherPrintController;
 
 /*
 |--------------------------------------------------------------------------
@@ -110,6 +111,32 @@ Route::middleware(['auth', 'active'])->group(function () {
     | PRINCECPP ROUTES
     |--------------------------------------------------------------------------
     */
+    // ============================
+// STOK BUKU - CPP & MARKETING
+// ============================
+
+    Route::prefix('princecpp')
+        ->name('princecpp.')
+        ->middleware(
+            'role:princecpp,manager_marketing,marketing_so,marketing_sc,marketing_sosmed'
+        )
+        ->group(function () {
+
+            Route::post(
+                '/stocks/import',
+                [CppBookStockController::class, 'import']
+            )->name('stocks.import');
+
+            Route::post(
+                '/stocks/quick-scan',
+                [CppBookStockController::class, 'quickScan']
+            )->name('stocks.quick-scan');
+
+            Route::resource('stocks', CppBookStockController::class)
+                ->except(['show'])
+                ->parameters(['stocks' => 'stock']);
+
+        });
     Route::prefix('princecpp')
         ->name('princecpp.')
         ->middleware('role:princecpp')
@@ -118,13 +145,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/dashboard', [CppDashboardController::class, 'index'])->name('dashboard');
 
             // Import Excel
-            Route::post('/stocks/import', [CppBookStockController::class, 'import'])->name('stocks.import');
-
-            // CRUD Stok Buku
-            Route::resource('stocks', CppBookStockController::class)
-                ->except(['show'])
-                ->parameters(['stocks' => 'stock']);
-
+    
             // CRUD Grup
             Route::resource('groups', CppGroupController::class)
                 ->except(['show'])
@@ -133,9 +154,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/activities', [CppActivityLogController::class, 'index'])
                 ->name('activities.index');
             // Scan Barcode Cepat (Masuk / Keluar)
-            Route::post('/stocks/quick-scan', [CppBookStockController::class, 'quickScan'])
-                ->name('stocks.quick-scan');
-
+    
             // Master ISBN Buku
             Route::get('/isbns/lookup', [CppBookIsbnController::class, 'lookup'])
                 ->name('isbns.lookup');
@@ -145,9 +164,37 @@ Route::middleware(['auth', 'active'])->group(function () {
             // Pengiriman Buku (otomatis terhubung ke stock_out Stok Buku)
             Route::patch('/shipments/{shipment}/status', [CppShipmentController::class, 'updateStatus'])
                 ->name('shipments.status');
+            Route::get('/shipments/{shipment}/slip', [CppShipmentController::class, 'slip'])
+                ->whereNumber('shipment')
+                ->name('shipments.slip');
+            Route::patch('/shipments/{shipment}/slip-printed', [CppShipmentController::class, 'markSlipPrinted'])
+                ->whereNumber('shipment')
+                ->name('shipments.slip-printed');
+            Route::patch('/shipments/{shipment}/code-packed', [CppShipmentController::class, 'toggleCodePacked'])
+                ->whereNumber('shipment')
+                ->name('shipments.code-packed');
+            Route::post('/shipments/print-images', [
+                CppBrotherPrintController::class,
+                'store'
+            ])->name('shipments.print-images.store');
+
+            Route::delete('/shipments/print-images/{token}', [
+                CppBrotherPrintController::class,
+                'destroy'
+            ])->whereUuid('token')
+                ->name('shipments.print-images.destroy');
             Route::resource('shipments', CppShipmentController::class)
                 ->except(['show'])
                 ->parameters(['shipments' => 'shipment']);
+            // Kalau berada di dalam Route::prefix('shipments')->name('shipments.'):
+            Route::get('/labels/batch', [CppShipmentController::class, 'labelsBatch'])->name('labels-batch');
+            Route::get('/slips/batch', [CppShipmentController::class, 'slipsBatch'])->name('slips-batch');
+            Route::get('/{shipment}/label', [CppShipmentController::class, 'label'])->name('label');
+
+            // ATAU kalau berada di dalam Route::prefix('princecpp')->name('princecpp.'):
+            Route::get('/shipments/labels/batch', [CppShipmentController::class, 'labelsBatch'])->name('shipments.labels-batch');
+            Route::get('/shipments/slips/batch', [CppShipmentController::class, 'slipsBatch'])->name('shipments.slips-batch');
+            Route::get('/shipments/{shipment}/label', [CppShipmentController::class, 'label'])->name('shipments.label');
         });
     // Kode Akses Buku (WRM, AA, dan PrinceCPP)
     Route::prefix('book-access-codes')
@@ -415,6 +462,10 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::delete('/{id}', [TeachingScheduleController::class, 'destroy'])
                 ->whereNumber('id')
                 ->name('destroy');
+            Route::get(
+                '/template',
+                [TeachingScheduleController::class, 'downloadTemplate']
+            )->name('template');
         });
 
     /*

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Brother b-PAC Test</title>
+</head>
+
+<body>
+
+    <h2>Brother QL-1100 Test</h2>
+
+    <button id="btnTest">Test Template & Gambar</button>
+
+    <pre id="status">Belum diuji.</pre>
+
+    <script type="module">
+        import * as bpac from './bpac.js';
+
+        const doc = bpac.IDocument;
+        const status = document.getElementById('status');
+        const button = document.getElementById('btnTest');
+
+        const template = String.raw`D:\task irghi\flipbook\myflipbook\storage\app\brother\Layout.lbx`;
+
+        button.addEventListener('click', async () => {
+            let opened = false;
+
+            button.disabled = true;
+            status.textContent = 'Memulai pengujian...';
+
+            try {
+                if (!bpac.IsExtensionInstalled()) {
+                    throw new Error('Extension tidak terdeteksi.');
+                }
+
+                opened = await doc.Open(template);
+
+                if (!opened) {
+                    throw new Error('Template gagal dibuka.');
+                }
+
+                const image = await doc.GetObject('Image1');
+
+                if (!image) {
+                    throw new Error('Objek label_image tidak ditemukan.');
+                }
+
+                const canvas = document.createElement('canvas');
+                canvas.width = 1063;
+                canvas.height = 449;
+
+                const ctx = canvas.getContext('2d');
+
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                ctx.fillStyle = '#000000';
+                ctx.font = 'bold 70px Arial';
+                ctx.fillText('TEST MYFLIPBOOK', 50, 120);
+
+                const imagePath = String.raw`D:\task irghi\flipbook\myflipbook\storage\app\brother\test.jpg`;
+
+                const result = await image.SetData(
+                    0,
+                    imagePath,
+                    4
+                );
+                if (result && confirm('Cetak 1 label percobaan?')) {
+                    let started = false;
+
+                    try {
+                        const printer = await doc.GetPrinterName();
+
+                        if (printer !== 'Brother QL-1100') {
+                            throw new Error('Printer tidak sesuai: ' + printer);
+                        }
+
+                        started = await doc.StartPrint('Test MyFlipbook', 0);
+
+                        if (!started) {
+                            throw new Error('Gagal memulai cetak.');
+                        }
+
+                        const printed = await doc.PrintOut(1, 0);
+
+                        if (!printed) {
+                            throw new Error('Gagal mengirim label ke printer.');
+                        }
+
+                        alert('Label dikirim ke Brother QL-1100.');
+
+                    } finally {
+                        if (started) {
+                            await doc.EndPrint();
+                        }
+                    }
+                }
+
+                status.textContent =
+                    'Template: OK\n' +
+                    'Objek gambar: OK\n' +
+                    'Canvas SetData: ' + result;
+
+            } catch (error) {
+                status.textContent = 'ERROR: ' + String(error);
+            } finally {
+                if (opened) {
+                    try {
+                        await doc.Close();
+                    } catch (error) {
+                        status.textContent += '\nGagal menutup template.';
+                    }
+                }
+
+                button.disabled = false;
+            }
+        });
+    </script>
+
+</body>
+
+</html>

@@ -70,7 +70,9 @@ class BookAccessCodeController extends Controller
         $now = now();
         $totalCodes = DB::table('book_access_codes')->count();
         $totalRedemptions = DB::table('book_access_code_redemptions')->count();
+        // Hanya hitung kode yang masih aktif, belum habis, belum kedaluwarsa, dan belum terikat pengiriman
         $readyCodes = DB::table('book_access_codes')
+            ->whereNull('cpp_shipment_id')
             ->where('is_active', true)
             ->whereColumn('used_count', '<', 'max_uses')
             ->where(function ($q) use ($now) {
@@ -81,16 +83,28 @@ class BookAccessCodeController extends Controller
             })
             ->count();
 
-        // Query list kode
+        // Query list kode beserta info pengiriman yang terhubung
         $query = DB::table('book_access_codes as c')
             ->leftJoin('users as u', 'u.id', '=', 'c.created_by')
-            ->select('c.*', 'u.name as creator_name');
+            ->leftJoin('cpp_shipments as s', 's.id', '=', 'c.cpp_shipment_id')
+            ->leftJoin('users as su', 'su.id', '=', 's.student_id')
+            ->select(
+                'c.*',
+                'u.name as creator_name',
+                's.shipment_code',
+                's.status as shipment_status',
+                's.access_code_slip_printed_at as shipment_slip_printed_at',
+                's.access_code_packed_at as shipment_packed_at',
+                'su.name as shipment_student_name'
+            );
 
         if ($search !== '') {
             $like = '%'.$search.'%';
             $query->where(function ($q) use ($like) {
                 $q->where('c.code', 'like', $like)
-                    ->orWhere('c.label', 'like', $like);
+                    ->orWhere('c.label', 'like', $like)
+                    ->orWhere('s.shipment_code', 'like', $like)
+                    ->orWhere('su.name', 'like', $like);
             });
         }
 
@@ -115,6 +129,10 @@ class BookAccessCodeController extends Controller
             });
         } elseif ($status === 'inactive') {
             $query->where('c.is_active', false);
+        } elseif ($status === 'linked') {
+            $query->whereNotNull('c.cpp_shipment_id');
+        } elseif ($status === 'unlinked') {
+            $query->whereNull('c.cpp_shipment_id');
         }
 
         $codes = $query->orderByDesc('c.id')->paginate(20)->withQueryString();
@@ -240,6 +258,7 @@ class BookAccessCodeController extends Controller
                 $codeId = DB::table('book_access_codes')->insertGetId([
                     'code' => $codeStr,
                     'label' => $label,
+                    'cpp_shipment_id' => null,
                     'folder_id' => $data['scope_type'] === 'folder' ? (int) $data['folder_id'] : null,
                     'access_days' => null,
                     'access_expires_at' => $accessExpiresAt,
@@ -306,8 +325,21 @@ class BookAccessCodeController extends Controller
     {
         $this->authorizeManager($request->user());
 
-        $deleted = DB::table('book_access_codes')->where('id', $codeId)->delete();
-        abort_unless($deleted, 404);
+        $code = DB::table('book_access_codes')->where('id', $codeId)->first();
+        abort_unless($code, 404);
+
+        if ($code->cpp_shipment_id !== null) {
+            $shipmentCode = DB::table('cpp_shipments')
+                ->where('id', $code->cpp_shipment_id)
+                ->value('shipment_code');
+            $shipmentLabel = $shipmentCode ?: '#'.$code->cpp_shipment_id;
+
+            return back()->withErrors([
+                'code' => "Kode {$code->code} sedang terhubung ke pengiriman {$shipmentLabel}. Hapus pengiriman tersebut terlebih dahulu jika ingin menghapus kode ini.",
+            ]);
+        }
+
+        DB::table('book_access_codes')->where('id', $codeId)->delete();
 
         return back()->with('success', 'Kode akses berhasil dihapus. Akses buku yang sudah telanjur diklaim tetap aktif.');
     }
