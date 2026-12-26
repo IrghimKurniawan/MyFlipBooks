@@ -108,9 +108,32 @@
                     <label class="form-label" for="type">
                         Bahasa
                     </label>
-                    <input type="text" class="form-control" id="type" name="type"
-                        value="{{ old('type', $stock->type) }}" maxlength="255"
-                        placeholder="Contoh: Mandarin, Inggris, Korea, CN">
+
+                    @php
+                        $languages = config('folder.languages', []);
+                        $selectedType = old('type', $stock->type);
+                    @endphp
+
+                    <select class="form-select" id="type" name="type">
+
+                        <option value="">Pilih Bahasa</option>
+
+                        {{-- Pertahankan data lama jika tidak ada di config --}}
+                        @if ($selectedType && !in_array($selectedType, $languages))
+                            <option value="{{ $selectedType }}" selected>
+                                {{ $selectedType }}
+                            </option>
+                        @endif
+
+                        @foreach ($languages as $code => $language)
+                            <option value="{{ $language }}" @selected($selectedType === $language)>
+
+                                {{ $language }}
+
+                            </option>
+                        @endforeach
+
+                    </select>
                 </div>
 
                 <div>

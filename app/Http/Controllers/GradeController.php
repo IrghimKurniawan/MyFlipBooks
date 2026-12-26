@@ -11,6 +11,8 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Str;
 use App\Models\CppGroupOption;
+use App\Models\HomeworkSubmission;
+use Illuminate\Support\Facades\DB;
 
 class GradeController extends Controller
 {
@@ -128,9 +130,59 @@ class GradeController extends Controller
             ->avg('score');
 
         // Pagination
-        $grades = $query->latest()
+        $homeworkQuery = $this->homeworkReportQuery(
+            $user,
+            (string) $request->input('search', '')
+        );
+
+        if (
+            $request->filled('student_id') &&
+            in_array($user->role, ['wrm', 'aa', 'pengajar'], true)
+        ) {
+            $homeworkQuery->where(
+                'student_id',
+                $request->input('student_id')
+            );
+        }
+
+        // Statistik nilai tugas
+        $homeworkCount = (clone $homeworkQuery)->count();
+
+        $homeworkAverage = (clone $homeworkQuery)->avg('score');
+
+        // Gabungkan daftar ID peserta dari kedua sumber
+        $participantQuery = (clone $query)
+            ->select('student_id')
+            ->toBase();
+
+        $participantQuery->union(
+            (clone $homeworkQuery)
+                ->select('student_id')
+                ->toBase()
+        );
+
+        // Pagination berdasarkan peserta
+        $participants = DB::query()
+            ->fromSub($participantQuery, 'report_participants')
+            ->orderBy('student_id')
             ->paginate(10)
             ->withQueryString();
+
+        $participantIds = $participants
+            ->getCollection()
+            ->pluck('student_id');
+
+        // Data nilai akademik
+        $grades = (clone $query)
+            ->whereIn('student_id', $participantIds)
+            ->latest()
+            ->get();
+
+        // Data nilai tugas
+        $homeworkGrades = (clone $homeworkQuery)
+            ->whereIn('student_id', $participantIds)
+            ->orderByDesc('reviewed_at')
+            ->get();
 
         $students = collect();
         $teachers = collect();
@@ -171,7 +223,11 @@ class GradeController extends Controller
             'skills',
             'qualityStatuses',
             'branchOptions',
-            'qualityCategories'
+            'qualityCategories',
+            'participants',
+            'homeworkGrades',
+            'homeworkCount',
+            'homeworkAverage'
         ));
     }
 
@@ -423,8 +479,9 @@ class GradeController extends Controller
             $query->where('teacher_id', $user->id);
         }
 
-        if (!empty($validated['search'])) {
-            $search = $validated['search'];
+        $search = (string) ($validated['search'] ?? '');
+
+        if ($search !== '') {
 
             $query->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
@@ -434,13 +491,33 @@ class GradeController extends Controller
             });
         }
 
-        $grades = $query->orderByRaw('COALESCE(evaluation_date, DATE(created_at)) ASC')
+        // Ambil nilai akademik
+        $grades = $query->orderByRaw(
+            'COALESCE(evaluation_date, DATE(created_at)) ASC'
+        )
             ->orderBy('id')
             ->get();
 
-        abort_if($grades->isEmpty(), 404, 'Tidak ada nilai peserta yang dapat dicetak.');
+        // Ambil nilai tugas
+        $homeworkGrades = $this->homeworkReportQuery(
+            $user,
+            $search
+        )
+            ->where('student_id', $studentId)
+            ->orderBy('reviewed_at')
+            ->orderBy('id')
+            ->get();
 
-        $student = $grades->first()->student;
+        // Batalkan jika kedua sumber nilai kosong
+        abort_if(
+            $grades->isEmpty() && $homeworkGrades->isEmpty(),
+            404,
+            'Tidak ada nilai peserta yang dapat dicetak.'
+        );
+
+        // Ambil identitas peserta
+        $student = $grades->first()?->student
+            ?? $homeworkGrades->first()?->student;
         $languages = config('folder.languages', []);
         $languageCode = $student?->language;
         $languageName = $languages[$languageCode] ?? $languageCode ?? '-';
@@ -455,7 +532,13 @@ class GradeController extends Controller
         $branch = $validated['cabang']
             ?? ($branches->count() === 1 ? $branches->first() : '-');
 
-        $teacherNames = $grades->map(fn($grade) => $grade->teacher?->name)
+        $teacherNames = $grades
+            ->map(fn($grade) => $grade->teacher?->name)
+            ->concat(
+                $homeworkGrades->map(
+                    fn($homework) => $homework->teacher?->name
+                )
+            )
             ->filter()
             ->unique()
             ->values()
@@ -482,6 +565,7 @@ class GradeController extends Controller
         }
 
         $averageScore = $grades->avg('score');
+        $homeworkAverage = $homeworkGrades->avg('score');
         $now = now('Asia/Jakarta');
 
         $report = [
@@ -508,9 +592,10 @@ class GradeController extends Controller
         foreach ($skills as $skill) {
             $report[$skill['note']] = $validated[$skill['note']] ?? '-';
         }
-
         $pdf = Pdf::loadView('grades.pdf', compact(
             'grades',
+            'homeworkGrades',
+            'homeworkAverage',
             'skills',
             'skillAverages',
             'averageScore',
@@ -521,5 +606,39 @@ class GradeController extends Controller
         $filename = 'Raport_' . $studentSlug . '_' . $now->format('Y-m-d') . '.pdf';
 
         return $pdf->download($filename)->header('Cache-Control', 'private, no-store');
+    }
+    public function homeworkReportQuery(User $user, string $search = '')
+    {
+        $query = HomeworkSubmission::with([
+            'student',
+            'teacher',
+        ])
+            ->where('status', 'reviewed')
+            ->whereNotNull('score');
+        switch ($user->role) {
+            case 'wrm':
+            case 'aa':
+                break;
+            case 'pengajar':
+                $query->where('teacher_id', $user->id);
+                break;
+            case 'murid':
+                $query->where('student_id', $user->id);
+                break;
+            default:
+                $query->whereRaw('1=0'); // Tidak ada akses untuk role lain
+        }
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+
+                $q->where('title', 'like', "%{$search}%")
+                    ->orWhereHas('student', function ($student) use ($search) {
+
+                        $student->where('name', 'like', "%{$search}%");
+
+                    });
+            });
+        }
+        return $query;
     }
 }
