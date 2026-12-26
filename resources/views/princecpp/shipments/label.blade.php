@@ -485,8 +485,8 @@
         }
 
         /* =========================================================
-               1. LABEL LIST BUKU — 90mm x 38mm (Landscape, Font Diperbesar)
-            ========================================================= */
+                   1. LABEL LIST BUKU — 90mm x 38mm (Landscape, Font Diperbesar)
+                ========================================================= */
         .lbl-sheet-book {
             width: 90mm;
             height: 38mm;
@@ -626,8 +626,8 @@
         }
 
         /* =========================================================
-               2. LABEL ALAMAT — 100mm x 62mm (Landscape, Font Diperbesar)
-            ========================================================= */
+                   2. LABEL ALAMAT — 100mm x 62mm (Landscape, Font Diperbesar)
+                ========================================================= */
         .lbl-sheet-address {
             width: 100mm;
             height: 62mm;
@@ -1163,7 +1163,7 @@
                 while (pos + 8 <= bytes.length) {
                     const len = readUint32BE(bytes, pos);
                     const type = String.fromCharCode(bytes[pos + 4], bytes[pos + 5], bytes[pos + 6], bytes[pos +
-                    7]);
+                        7]);
                     const nextPos = pos + 12 + len;
                     if (type === 'pHYs') {
                         const out = new Uint8Array(bytes.length - (nextPos - pos) + phys.length);
@@ -1207,7 +1207,7 @@
                     bytes.length >= 18 &&
                     bytes[2] === 0xff && bytes[3] === 0xe0 &&
                     bytes[6] === 0x4a && bytes[7] === 0x46 && bytes[8] === 0x49 && bytes[9] === 0x46 && bytes[
-                    10] === 0x00
+                        10] === 0x00
                 ) {
                     const out = new Uint8Array(bytes);
                     out[13] = 1;
@@ -1448,7 +1448,7 @@
                 const nameTxt = (sheetEl.querySelector('.lbl-book-name')?.textContent || '').trim().toUpperCase();
                 const refTxt = (sheetEl.querySelector('.lbl-book-ref')?.textContent || '').trim();
                 const branchTxt = (sheetEl.querySelector('.lbl-branch-box')?.textContent || '').trim()
-            .toUpperCase();
+                    .toUpperCase();
                 const seqTxt = (sheetEl.querySelector('.lbl-box-seq')?.textContent || '').trim();
                 const listEl = sheetEl.querySelector('.lbl-book-items');
                 const rawItems = Array.from(sheetEl.querySelectorAll('.lbl-book-items li'))
@@ -2264,9 +2264,97 @@
             if (btnDlJpg) btnDlJpg.addEventListener('click', () => downloadAllActive('jpg'));
 
             if (btnPrint) {
-                btnPrint.addEventListener('click', () => {
-                    applyPageSize();
-                    window.print();
+                btnPrint.addEventListener('click', async () => {
+                    if (btnPrint.disabled) return;
+
+                    const type = state.activeTab;
+
+                    const panel = type === 'address' ?
+                        addrPanel :
+                        booksPanel;
+
+                    const sheets = Array.from(
+                        panel.querySelectorAll('.lbl-sheet')
+                    );
+
+                    if (!sheets.length) {
+                        alert('Belum ada label yang dapat dicetak.');
+                        return;
+                    }
+
+                    if (!confirm(`Cetak ${sheets.length} label ke Brother QL-1100?`)) {
+                        return;
+                    }
+
+                    const originalHtml = btnPrint.innerHTML;
+                    let sent = 0;
+
+                    btnPrint.disabled = true;
+                    root.inert = true;
+
+                    const setStatus = (message) => {
+                        clearTimeout(dlStatusTimer);
+
+                        if (dlStatusEl) {
+                            dlStatusEl.textContent = message;
+                            dlStatusEl.hidden = false;
+                        }
+                    };
+
+                    try {
+                        const {
+                            printBrotherLabel
+                        } = await import(
+                            @json(asset('js/brother/print-label.js'))
+                        );
+
+                        for (let i = 0; i < sheets.length; i++) {
+                            btnPrint.innerHTML = `
+                    <i class="bi bi-printer"></i>
+                    Mencetak ${i + 1}/${sheets.length}...
+                `;
+
+                            setStatus(
+                                `Mengirim label ${i + 1} dari ${sheets.length}...`
+                            );
+
+                            const canvas = type === 'address' ?
+                                renderAddressSheetToCanvas(sheets[i]) :
+                                renderBookSheetToCanvas(sheets[i]);
+
+                            const blob = await canvasToBlobWithDpi(
+                                canvas,
+                                'jpg'
+                            );
+
+                            await printBrotherLabel({
+                                blob,
+                                type,
+                                storeUrl: {{ \Illuminate\Support\Js::from(route('princecpp.shipments.print-images.store', [], false)) }},
+                                csrfToken: @json(csrf_token())
+                            });
+
+                            sent++;
+                        }
+
+                        setStatus(
+                            `${sent} label berhasil dikirim ke Brother QL-1100.`
+                        );
+
+                    } catch (error) {
+                        console.error(error);
+
+                        setStatus(
+                            `Proses dihentikan. ${sent} label selesai dikirim. ` +
+                            error.message +
+                            ' Periksa antrean printer sebelum mencoba kembali.'
+                        );
+
+                    } finally {
+                        root.inert = false;
+                        btnPrint.innerHTML = originalHtml;
+                        btnPrint.disabled = false;
+                    }
                 });
             }
 

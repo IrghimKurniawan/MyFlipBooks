@@ -41,6 +41,7 @@ use App\Http\Controllers\Wrm\CppGroupOptionController;
 use App\Http\Controllers\Wrm\UserManagementController;
 use App\Http\Controllers\Wrm\WrmDashboardController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Cpp\CppBrotherPrintController;
 
 /*
 |--------------------------------------------------------------------------
@@ -164,7 +165,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::patch('/shipments/{shipment}/status', [CppShipmentController::class, 'updateStatus'])
                 ->name('shipments.status');
             Route::get('/shipments/{shipment}/slip', [CppShipmentController::class, 'slip'])
-            ->whereNumber('shipment')
+                ->whereNumber('shipment')
                 ->name('shipments.slip');
             Route::patch('/shipments/{shipment}/slip-printed', [CppShipmentController::class, 'markSlipPrinted'])
                 ->whereNumber('shipment')
@@ -172,6 +173,16 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::patch('/shipments/{shipment}/code-packed', [CppShipmentController::class, 'toggleCodePacked'])
                 ->whereNumber('shipment')
                 ->name('shipments.code-packed');
+            Route::post('/shipments/print-images', [
+                CppBrotherPrintController::class,
+                'store'
+            ])->name('shipments.print-images.store');
+
+            Route::delete('/shipments/print-images/{token}', [
+                CppBrotherPrintController::class,
+                'destroy'
+            ])->whereUuid('token')
+                ->name('shipments.print-images.destroy');
             Route::resource('shipments', CppShipmentController::class)
                 ->except(['show'])
                 ->parameters(['shipments' => 'shipment']);
