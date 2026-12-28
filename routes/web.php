@@ -42,6 +42,9 @@ use App\Http\Controllers\Wrm\UserManagementController;
 use App\Http\Controllers\Wrm\WrmDashboardController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Cpp\CppBrotherPrintController;
+use App\Http\Controllers\Spv\SpvDashboardController;
+use App\Http\Controllers\Wrm\RoomController;
+use App\Http\Controllers\Spv\SpvRoomController;
 
 /*
 |--------------------------------------------------------------------------
@@ -114,6 +117,23 @@ Route::middleware(['auth', 'active'])->group(function () {
     // ============================
 // STOK BUKU - CPP & MARKETING
 // ============================
+
+    // ============================
+// SPV ROUTES
+// ============================
+
+    Route::prefix('spv')
+        ->name('spv.')
+        ->middleware('role:spv')
+        ->group(function () {
+
+            Route::get('/dashboard', [SpvDashboardController::class, 'index'])
+                ->name('dashboard');
+
+            Route::get('/rooms', [SpvRoomController::class, 'index'])
+                ->name('rooms.index');
+
+        });
 
     Route::prefix('princecpp')
         ->name('princecpp.')
@@ -308,7 +328,13 @@ Route::middleware(['auth', 'active'])->group(function () {
             'pengajar' => redirect()->route('pengajar.dashboard'),
             'murid' => redirect()->route('murid.dashboard'),
             'princecpp' => redirect()->route('princecpp.dashboard'),
-            'manager_marketing', 'marketing_so', 'marketing_sc', 'marketing_sosmed' => redirect()->route('marketing.dashboard'),
+            'spv' => redirect()->route('spv.dashboard'),
+
+            'manager_marketing',
+            'marketing_so',
+            'marketing_sc',
+            'marketing_sosmed' => redirect()->route('marketing.dashboard'),
+
             default => abort(403, 'Role tidak dikenali.'),
         };
     })->name('dashboard');
@@ -374,6 +400,10 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::resource('cpp-group-options', CppGroupOptionController::class)
                 ->only(['index', 'store', 'update', 'destroy'])
                 ->parameters(['cpp-group-options' => 'option']);
+            // MASTER DATA RUANGAN
+    
+            Route::resource('rooms', RoomController::class)
+                ->only(['index', 'store', 'update', 'destroy']);
         });
 
     // Kelola Akses bersama; nama wrm.users.* dipertahankan untuk kompatibilitas.

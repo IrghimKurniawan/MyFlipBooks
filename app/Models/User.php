@@ -55,6 +55,10 @@ class User extends Authenticatable
     {
         return $this->role === 'princecpp';
     }
+    public function isSpv(): bool
+    {
+        return $this->role === 'spv';
+    }
 
     public function isPengajar(): bool
     {

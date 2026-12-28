@@ -21,6 +21,7 @@
             'princecpp' => 'CPP',
             'pengajar' => 'Pengajar',
             'murid' => 'Murid / Peserta',
+            'spv' => 'SPV',
         
         'manager_marketing' => 'Manager_Marketing',
         'marketing_so' => 'Marketing_SO',

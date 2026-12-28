@@ -251,7 +251,7 @@
                             <td>
 
                                 <span class="user-role role-{{ $account->role }}">
-                                    {{ match($account->role) { 'manager_marketing' => 'Manager_marketing', 'marketing_so' => 'Marketing_so', 'marketing_sc' => 'Marketing_sc', 'marketing_sosmed' => 'Marketing_sosmed', 'princecpp' => 'CPP', default => \Illuminate\Support\Str::title(str_replace('_', ' ', $account->role)) } }}
+                                    {{ match($account->role) { 'manager_marketing' => 'Manager_marketing', 'marketing_so' => 'Marketing_so', 'marketing_sc' => 'Marketing_sc', 'marketing_sosmed' => 'Marketing_sosmed', 'princecpp' => 'CPP','spv' => 'SPV', default => \Illuminate\Support\Str::title(str_replace('_', ' ', $account->role)) } }}
                                     </span>
 
                             </td>

@@ -384,3 +384,12 @@
     color: #6b21a8;
     background: #ede9fe;
 }
+
+/* Badge Role SPV */
+.user-role.role-spv {
+    background: #ffedd5;
+    color: #c2410c;
+    border-radius: 4px;
+    padding: 5px 10px;
+    font-weight: 500;
+}

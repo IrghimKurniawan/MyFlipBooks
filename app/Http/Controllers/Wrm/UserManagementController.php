@@ -18,6 +18,7 @@ class UserManagementController extends Controller
         'wrm',
         'aa',
         'princecpp',
+        'spv',
         'pengajar',
         'murid',
         'manager_marketing',
@@ -485,11 +486,14 @@ class UserManagementController extends Controller
         $validated = $request->validate(['teacher_id' => 'required|integer|min:1']);
 
         $this->modifyAccount($request, $account, function ($actor, $target) use ($validated) {
-            abort_unless($target->role === 'murid',
-        'manager_marketing',
-        'marketing_so',
-        'marketing_sc',
-        'marketing_sosmed', 403);
+            abort_unless(
+                $target->role === 'murid',
+                'manager_marketing',
+                'marketing_so',
+                'marketing_sc',
+                'marketing_sosmed',
+                403
+            );
             abort_unless($target->hasActiveAccess(), 422, 'Akun murid tidak aktif.');
 
             $teacher = User::query()->where('role', 'pengajar')
@@ -516,11 +520,14 @@ class UserManagementController extends Controller
     public function removeTeacher(Request $request, User $account, int $teacherId)
     {
         $this->modifyAccount($request, $account, function ($actor, $target) use ($teacherId) {
-            abort_unless($target->role === 'murid',
-        'manager_marketing',
-        'marketing_so',
-        'marketing_sc',
-        'marketing_sosmed', 403);
+            abort_unless(
+                $target->role === 'murid',
+                'manager_marketing',
+                'marketing_so',
+                'marketing_sc',
+                'marketing_sosmed',
+                403
+            );
             DB::table('teacher_students')->where('student_id', $target->id)
                 ->where('teacher_id', $teacherId)->delete();
         });
