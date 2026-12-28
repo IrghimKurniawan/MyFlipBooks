@@ -907,4 +907,34 @@ class DatabaseInputController extends Controller
         ];
         return $map[$raw] ?? ucwords(strtolower($raw));
     }
+
+    public function updateTag(\Illuminate\Http\Request $request, string $category, int $recordId)
+    {
+        if ($category !== 'leads') {
+            abort(403, 'Tag hanya berlaku untuk kategori leads.');
+        }
+
+        $validated = $request->validate([
+            'tag' => ['nullable', 'string', 'in:HOT,MINAT,CLOSING,ZONK'],
+        ]);
+
+        $record = \App\Models\MarketingRecord::where('record_type', 'lead')->findOrFail($recordId);
+        $tag = $validated['tag'] ?? null;
+
+        $record->status = $tag ?: 'recorded';
+        $record->is_closing = ($tag === 'CLOSING');
+        $record->save();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'id' => $record->id,
+                'tag' => $tag,
+                'status' => $record->status,
+                'is_closing' => (bool) $record->is_closing,
+            ]);
+        }
+
+        return back()->with('success', 'Tag leads berhasil diperbarui.');
+    }
 }

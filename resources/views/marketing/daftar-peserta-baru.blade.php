@@ -35,7 +35,8 @@
             </div>
             <div class="d-flex flex-wrap gap-2">
                 @if ($editing)
-                    <a href="{{ route('marketing.peserta-baru.create') }}" class="btn btn-outline-primary btn-sm">
+                    @if ((auth()->user()->role ?? '') === 'marketing_sc')
+<a href="{{ route('marketing.peserta-baru.create') }}" class="btn btn-outline-primary btn-sm">
                         <i class="bi bi-table me-1"></i> Kembali ke Tabel Murid
                     </a>
                 @elseif ($showManual)
@@ -46,6 +47,7 @@
                     <a href="{{ route('marketing.peserta-baru.create', ['manual' => 1]) }}" class="btn mkt-btn-navy btn-sm">
                         <i class="bi bi-plus-lg me-1"></i> Input Manual (Walk-in)
                     </a>
+@endif
                 @endif
                 <a href="{{ route('marketing.dashboard', ['tab' => 'peserta_baru']) }}"
                     class="btn btn-outline-secondary btn-sm">
@@ -489,8 +491,42 @@
                             <div class="col-md-6">
                                 <label class="form-label small fw-semibold">Schedule <span
                                         class="text-danger">*</span></label>
-                                <input type="text" name="schedule" class="form-control form-control-sm"
-                                    value="{{ old('schedule', $peserta->schedule ?? '') }}" required>
+                                <input type="hidden" name="schedule" id="scheduleHidden" value="{{ old('schedule', $peserta->schedule ?? '') }}">
+<div class="border rounded-3 p-2 bg-light-subtle mt-1">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small mb-1">Hari</label>
+            <div class="input-group input-group-sm">
+                <select id="schedDaySelect" class="form-select form-select-sm">
+                    <option value="">-- Pilih Hari --</option>
+                    <option value="monday">Senin (Monday)</option>
+                    <option value="tuesday">Selasa (Tuesday)</option>
+                    <option value="wednesday">Rabu (Wednesday)</option>
+                    <option value="thursday">Kamis (Thursday)</option>
+                    <option value="friday">Jumat (Friday)</option>
+                    <option value="saturday">Sabtu (Saturday)</option>
+                    <option value="sunday">Minggu (Sunday)</option>
+                </select>
+                <button type="button" class="btn btn-outline-primary" id="schedAddDayBtn">Tambah</button>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small mb-1">Jam Mulai</label>
+            <input type="time" id="schedStart" class="form-control form-control-sm" step="900">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small mb-1">Jam Selesai</label>
+            <input type="time" id="schedEnd" class="form-control form-control-sm" step="900">
+        </div>
+    </div>
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
+        <div id="schedChips" class="d-flex flex-wrap gap-1"></div>
+        <button type="button" class="btn btn-link btn-sm text-danger p-0 text-decoration-none" id="schedClearBtn">Reset</button>
+    </div>
+    <div class="small text-muted mt-1">
+        Tersimpan: <strong id="schedulePreview">{{ old('schedule', $peserta->schedule ?? '-') }}</strong>
+    </div>
+</div>
                             </div>
                             {{-- DURATION --}}
                             <div class="col-md-4">
@@ -589,4 +625,109 @@
             </div>
         @endif
     </div>
+
+@push('scripts')
+<script>
+(function () {
+    function initSchedulePicker() {
+        const hidden = document.getElementById('scheduleHidden');
+        const selectEl = document.getElementById('schedDaySelect');
+        const addBtn = document.getElementById('schedAddDayBtn');
+        const clearBtn = document.getElementById('schedClearBtn');
+        const chipsEl = document.getElementById('schedChips');
+        const startEl = document.getElementById('schedStart');
+        const endEl = document.getElementById('schedEnd');
+        const preview = document.getElementById('schedulePreview');
+        if (!hidden || !selectEl || !chipsEl || !startEl || !endEl) return;
+        if (hidden.dataset.schedBound === '1') return;
+        hidden.dataset.schedBound = '1';
+
+        const validDays = ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'];
+        let selectedDays = [];
+
+        function renderChips() {
+            chipsEl.innerHTML = '';
+            selectedDays.forEach(function (day) {
+                const badge = document.createElement('span');
+                badge.className = 'badge text-bg-primary d-inline-flex align-items-center gap-1';
+                badge.textContent = day;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn-close btn-close-white';
+                btn.style.fontSize = '0.6rem';
+                btn.setAttribute('aria-label', 'Hapus ' + day);
+                btn.addEventListener('click', function () {
+                    selectedDays = selectedDays.filter(function (d) { return d !== day; });
+                    sync();
+                });
+                badge.appendChild(btn);
+                chipsEl.appendChild(badge);
+            });
+        }
+
+        function sync() {
+            renderChips();
+            const parts = [];
+            if (selectedDays.length) parts.push(selectedDays.join('&'));
+            if (startEl.value && endEl.value) parts.push(startEl.value + '-' + endEl.value);
+            else if (startEl.value) parts.push(startEl.value);
+            const out = parts.join(' ').slice(0, 150);
+            hidden.value = out;
+            if (preview) preview.textContent = out || '-';
+        }
+
+        const initial = (hidden.value || '').trim();
+        if (initial) {
+            const lower = initial.toLowerCase();
+            selectedDays = validDays.filter(function (d) { return lower.indexOf(d) !== -1; });
+            const tm = initial.match(/(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})/);
+            if (tm) {
+                if (!startEl.value) startEl.value = tm[1];
+                if (!endEl.value) endEl.value = tm[2];
+            }
+            renderChips();
+            if (preview) preview.textContent = initial;
+        }
+
+        if (addBtn) {
+            addBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                const val = (selectEl.value || '').toLowerCase();
+                if (val && selectedDays.indexOf(val) === -1) {
+                    selectedDays.push(val);
+                    sync();
+                }
+                selectEl.value = '';
+            });
+        }
+
+        if (clearBtn) {
+            clearBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                selectedDays = [];
+                startEl.value = '';
+                endEl.value = '';
+                sync();
+            });
+        }
+
+        startEl.addEventListener('change', sync);
+        endEl.addEventListener('change', sync);
+
+        const form = hidden.closest('form');
+        if (form) {
+            form.addEventListener('submit', function () {
+                sync();
+            });
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initSchedulePicker);
+    } else {
+        initSchedulePicker();
+    }
+})();
+</script>
+@endpush
 @endsection

@@ -24,6 +24,18 @@
                 (data_get($student, 'cabang') ??
                     (is_string(data_get($student, 'branch')) ? data_get($student, 'branch') : null)));
 
+        $programFromMarketing = collect([
+            data_get($marketingRecord ?? null, 'language_1'),
+            data_get($marketingRecord ?? null, 'program_1'),
+        ])->filter()->implode(' / ');
+
+        $programDisplay = $programFromMarketing !== ''
+            ? $programFromMarketing
+            : ($languages[$student->language] ?? ($student->language ?? 'Belum ditentukan'));
+
+        $branchDisplay = data_get($marketingRecord ?? null, 'registered_branch_1')
+            ?: ($branchName ?: 'Belum ditentukan');
+
         $pendingTasks = collect($pendingTasks ?? ($uncompletedTasks ?? []));
         $completedTasks = collect($completedTasks ?? []);
         $meetingSurveys = collect($meetingSurveys ?? ($sessionSurveys ?? ($meetings ?? [])));
@@ -88,7 +100,7 @@
 
                         <div class="student-list-content">
                             <h6>
-                                {{ $languages[$student->language] ?? ($student->language ?? 'Belum ditentukan') }}
+                                {{ $programDisplay }}
                             </h6>
 
                             <small class="text-muted">
@@ -104,7 +116,7 @@
 
                         <div class="student-list-content">
                             <h6>
-                                {{ $branchName ?: 'Belum ditentukan' }}
+                                {{ $branchDisplay }}
                             </h6>
 
                             <small class="text-muted">
@@ -205,7 +217,6 @@
                             @endforelse
                         </div>
                     </div>
-
 
                 </div>
             </div>
@@ -315,8 +326,7 @@
                             <h5>Survei Pengajar</h5>
                             <p>Isi kapan saja per pertemuan (1x/pertemuan).</p>
                         </div>
-
-                        </div>
+                    </div>
 
                     @forelse ($meetingSurveys as $meeting)
                         @php

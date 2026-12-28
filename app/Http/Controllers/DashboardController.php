@@ -91,6 +91,10 @@ class DashboardController extends Controller
             'hasUserLang'    => $hasUserLanguage,
         ];
 
+        if (($user->role ?? null) === 'marketing_sc') {
+            return redirect()->route('sc-marketing.dashboard');
+        }
+
         return view('dashboards.staff', compact('user', 'languageDataset', 'overallStats'));
     }
 }

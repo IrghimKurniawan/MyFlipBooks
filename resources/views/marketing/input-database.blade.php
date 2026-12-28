@@ -63,12 +63,72 @@ $items = (isset($recordsList) && $recordsList instanceof \Illuminate\Contracts\P
 
 @section('title', $meta['title'])
 
+<style id="mktLeadsTagColors">
+    .mkt-db-table > :not(caption) > tr[data-row-tag="HOT"] > td {
+        background-color: #fde8ea !important;
+        color: #5c1218;
+    }
+    .mkt-db-table > :not(caption) > tr[data-row-tag="MINAT"] > td {
+        background-color: #fff4cc !important;
+        color: #4d3800;
+    }
+    .mkt-db-table > :not(caption) > tr[data-row-tag="CLOSING"] > td {
+        background-color: #dcf5e6 !important;
+        color: #0f3d21;
+    }
+    .mkt-db-table > :not(caption) > tr[data-row-tag="ZONK"] > td {
+        background-color: #eceff1 !important;
+        color: #37474f;
+    }
+    .mkt-db-table > :not(caption) > tr[data-row-tag=""] > td,
+    .mkt-db-table > :not(caption) > tr:not([data-row-tag]) > td {
+        background-color: #ffffff;
+    }
+
+    .mkt-tag-pill-hot     { background-color: #dc3545 !important; color: #fff !important; }
+    .mkt-tag-pill-minat   { background-color: #ffc107 !important; color: #212529 !important; }
+    .mkt-tag-pill-closing { background-color: #198754 !important; color: #fff !important; }
+    .mkt-tag-pill-zonk    { background-color: #607d8b !important; color: #fff !important; }
+    .mkt-tag-pill-none    { background-color: #e9ecef !important; color: #6c757d !important; }
+
+    .mkt-tag-btn {
+        cursor: pointer;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+    }
+    .mkt-inline-picker {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 3px;
+        padding: 4px;
+        background: #fff;
+        border: 1px solid #0d6efd;
+        border-radius: 6px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, .14);
+    }
+    .mkt-inline-picker button {
+        border: 0;
+        border-radius: 4px;
+        font-size: 0.68rem;
+        font-weight: 700;
+        padding: 3px 6px;
+        cursor: pointer;
+    }
+    .mkt-table-scroll,
+    .table-responsive {
+        max-height: 430px;
+        overflow-y: auto;
+    }
+    .mkt-db-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+    }
+</style>
 @section('content')
 <link rel="stylesheet" href="{{ asset('css/marketing-theme.css') }}">
-<style>
-    .mkt-db-scroll { max-height: 280px; overflow: auto; }
-    .mkt-db-table th, .mkt-db-table td { padding: 6px 8px; font-size: 0.78rem; white-space: nowrap; }
-</style>
+
 
 <div class="container-fluid py-3 px-3 px-md-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
@@ -249,11 +309,14 @@ $items = (isset($recordsList) && $recordsList instanceof \Illuminate\Contracts\P
 <div class="table-responsive mkt-db-scroll">
                         <table class="table table-sm table-bordered align-middle mb-0 mkt-db-table">
                             <thead class="table-light">
-                                <tr>
+                                <tr data-row-tag="{{ ($category ?? '') === 'leads' ? strtoupper(trim((string)($row->status ?? (($row->is_closing ?? false) ? 'CLOSING' : '')))) : '' }}">
                                     <th>Nama / PIC</th>
                                     <th>Tanggal</th>
                                     <th>Cabang</th>
                                     <th>{{ $meta['extra_label'] }}</th>
+                                @if (($category ?? '') === 'leads')
+                                        <th class="mkt-th-tag text-center" style="width: 110px;">Tag</th>
+                                    @endif
                                 </tr>
                             </thead>
                             <tbody>
@@ -304,7 +367,7 @@ $items = (isset($recordsList) && $recordsList instanceof \Illuminate\Contracts\P
 </form></div>
 
                                 @forelse ($items as $row)
-                                    <tr>
+                                    <tr >
         @continue(!is_object($row) && !is_array($row))
                                         <td>
                                             <div class="fw-semibold">{{ data_get($row, 'full_name', '-') }}</div>
@@ -342,9 +405,26 @@ $items = (isset($recordsList) && $recordsList instanceof \Illuminate\Contracts\P
                                                 {{ $row->platform_source ?: ($row->language_program ?: '-') }}
                                             @endif
                                         </td>
+@if (($category ?? '') === 'leads')
+    @php
+        $__rowTag = strtoupper(trim((string) ($row->status ?? '')));
+        if (!in_array($__rowTag, ['HOT', 'MINAT', 'CLOSING', 'ZONK'], true)) {
+            $__rowTag = ($row->is_closing ?? false) ? 'CLOSING' : '';
+        }
+    @endphp
+    <td class="mkt-tag-cell"><button type="button"
+                                class="badge rounded-pill border-0 px-2 py-1 mkt-tag-btn mkt-tag-pill-{{ $__rowTag !== '' ? strtolower($__rowTag) : 'none' }}"
+                                data-record-id="{{ $row->id ?? '' }}"
+                                data-tag="{{ $__rowTag }}"
+                                onclick="mktOpenTagEditor(this)"
+                                title="Klik untuk ubah tag">
+                            {{ $__rowTag !== '' ? $__rowTag : '-' }}
+                        </button>
+                    </td>
+@endif
                                     </tr>
                                 @empty
-                                    <tr>
+                                    <tr >
                                         <td colspan="4" class="text-center text-muted py-3">Belum ada data pada {{ $meta['title'] }}.</td>
                                     </tr>
                                 @endforelse
@@ -469,5 +549,129 @@ document.addEventListener('DOMContentLoaded', function () {
     modeEl.addEventListener('change', sync);
     sync();
 });
+</script>
+<script id="mktLeadsTagPickerJs">
+(function () {
+    const ALLOWED = ['HOT', 'MINAT', 'CLOSING', 'ZONK'];
+    const updateUrlTemplate = "{{ Route::has('marketing.database.update-tag') ? route('marketing.database.update-tag', ['category' => 'leads', 'record' => '__ID__'], false) : '' }}";
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}';
+    let activeEditor = null;
+
+    function normTag(v) {
+        const up = (v || '').toString().trim().toUpperCase();
+        return ALLOWED.includes(up) ? up : '';
+    }
+
+    function paintBtnAndRow(btn, tag) {
+        const clean = normTag(tag);
+        btn.dataset.tag = clean;
+        btn.textContent = clean || '-';
+        btn.classList.remove(
+            'mkt-tag-pill-hot',
+            'mkt-tag-pill-minat',
+            'mkt-tag-pill-closing',
+            'mkt-tag-pill-zonk',
+            'mkt-tag-pill-none'
+        );
+        if (clean) {
+            btn.classList.add('mkt-tag-pill-' + clean.toLowerCase());
+        } else {
+            btn.classList.add('mkt-tag-pill-none');
+        }
+        const tr = btn.closest('tr');
+        if (tr) {
+            tr.setAttribute('data-row-tag', clean);
+        }
+    }
+
+    function closeEditor() {
+        if (!activeEditor) return;
+        activeEditor.picker.remove();
+        activeEditor.btn.style.display = '';
+        activeEditor = null;
+    }
+
+    async function saveTag(btn, nextTag) {
+        const prev = normTag(btn.dataset.tag);
+        const clean = normTag(nextTag);
+
+        if (!updateUrlTemplate || !btn.dataset.recordId) {
+            paintBtnAndRow(btn, clean);
+            closeEditor();
+            return;
+        }
+
+        const url = updateUrlTemplate.replace('__ID__', btn.dataset.recordId);
+        btn.disabled = true;
+        try {
+            const res = await fetch(url, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json',
+                },
+                body: JSON.stringify({ tag: clean || null }),
+            });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            paintBtnAndRow(btn, clean);
+            closeEditor();
+        } catch (err) {
+            paintBtnAndRow(btn, prev);
+            closeEditor();
+            alert('Gagal menyimpan tag: ' + err.message);
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    window.mktOpenTagEditor = function (btn) {
+        const td = btn.closest('td');
+        if (!td) return;
+        if (activeEditor && activeEditor.btn === btn) {
+            closeEditor();
+            return;
+        }
+        closeEditor();
+
+        const picker = document.createElement('div');
+        picker.className = 'mkt-inline-picker';
+        const items = [
+            { label: 'HOT', val: 'HOT', cls: 'mkt-tag-pill-hot' },
+            { label: 'MINAT', val: 'MINAT', cls: 'mkt-tag-pill-minat' },
+            { label: 'CLOSING', val: 'CLOSING', cls: 'mkt-tag-pill-closing' },
+            { label: 'ZONK', val: 'ZONK', cls: 'mkt-tag-pill-zonk' },
+            { label: '-', val: '', cls: 'mkt-tag-pill-none' },
+        ];
+        items.forEach((it) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = it.label;
+            b.className = it.cls;
+            b.addEventListener('click', (e) => {
+                e.stopPropagation();
+                saveTag(btn, it.val);
+            });
+            picker.appendChild(b);
+        });
+
+        btn.style.display = 'none';
+        td.appendChild(picker);
+        activeEditor = { picker, btn };
+    };
+
+    document.addEventListener('click', (e) => {
+        if (!activeEditor) return;
+        if (!activeEditor.picker.contains(e.target) && e.target !== activeEditor.btn) {
+            closeEditor();
+        }
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('.mkt-tag-btn').forEach((btn) => {
+            paintBtnAndRow(btn, btn.dataset.tag || '');
+        });
+    });
+})();
 </script>
 @endsection
