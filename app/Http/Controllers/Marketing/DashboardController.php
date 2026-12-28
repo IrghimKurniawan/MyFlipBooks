@@ -15,7 +15,11 @@ class DashboardController extends Controller
 {
     public function index(Request $request)
     {
-        $user = $request->user();
+        
+        if (($request->user()?->role ?? null) === 'marketing_sc') {
+            return redirect()->route('sc-marketing.dashboard');
+        }
+$user = $request->user();
         $allowedRoles = [
             'wrm',
             'aa',
@@ -186,7 +190,7 @@ class DashboardController extends Controller
     public function createStudentForm(Request $request)
     {
         $user = $request->user();
-        abort_unless($user->role === 'manager_marketing', 403, 'Akses ditolak. Khusus Manager Marketing.');
+        abort_unless(in_array($user->role, ['manager_marketing', 'marketing_sc'], true), 403, 'Akses ditolak.');
 
         $pendingStudents = MarketingRecord::where('record_type', 'student_registration')
             ->latest('id')
@@ -209,7 +213,7 @@ class DashboardController extends Controller
     public function storeStudentForm(Request $request)
     {
         $user = $request->user();
-        abort_unless($user->role === 'manager_marketing', 403, 'Akses ditolak. Khusus Manager Marketing.');
+        abort_unless(in_array($user->role, ['manager_marketing', 'marketing_sc'], true), 403, 'Akses ditolak.');
 
         $validated = $request->validate([
             'first_name' => 'required|string|max:100',
@@ -317,7 +321,7 @@ class DashboardController extends Controller
     public function editStudentForm(Request $request, $id)
     {
         $user = $request->user();
-        abort_unless($user->role === 'manager_marketing', 403, 'Akses ditolak. Khusus Manager Marketing.');
+        abort_unless(in_array($user->role, ['manager_marketing', 'marketing_sc'], true), 403, 'Akses ditolak.');
 
         $peserta = MarketingRecord::where('record_type', 'student_registration')->findOrFail($id);
 
@@ -334,11 +338,7 @@ class DashboardController extends Controller
     {
         $user = $request->user();
 
-        abort_unless(
-            $user->role === 'manager_marketing',
-            403,
-            'Akses ditolak. Khusus Manager Marketing.'
-        );
+        abort_unless(in_array($user->role, ['manager_marketing', 'marketing_sc'], true), 403, 'Akses ditolak.');
 
         $peserta = MarketingRecord::where(
             'record_type',

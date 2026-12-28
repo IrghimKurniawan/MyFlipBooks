@@ -239,24 +239,64 @@
                                     </label>
                                 </div>
                             </div>
-
-                            <div class="col-md-4">
-                                <label class="form-label small text-muted">Any basics?</label>
-                                <input type="text" name="any_basics" class="form-control"
-                                    value="{{ old('any_basics', $marketingRecord->any_basics ?? '') }}">
+                            <div class="col-12">
+                            <label class="form-label small text-muted d-block mb-1">
+                             Who handles administration? <span class="text-danger">*</span>
+                            </label>
+                            @php $adminPic = old('administration_responsible', $marketingRecord->administration_responsible ?? ''); @endphp
+                            <div class="d-flex flex-wrap gap-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="administration_responsible"
+                                        id="admin_self" value="self" required @checked($adminPic === 'self')>
+                                    <label class="form-check-label small" for="admin_self">
+                                        Myself
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="administration_responsible"
+                                        id="admin_parent" value="parent" required @checked($adminPic === 'parent')>
+                                    <label class="form-check-label small" for="admin_parent">
+                                        Parent or guardian
+                                    </label>
+                                </div>
                             </div>
+                        </div>
 
-                            <div class="col-md-4">
-                                <label class="form-label small text-muted">Purpose of study</label>
-                                <input type="text" name="purpose_of_study" class="form-control"
-                                    value="{{ old('purpose_of_study', $marketingRecord->purpose_of_study ?? '') }}">
-                            </div>
+                           <div class="col-md-4 d-flex flex-column justify-content-end">
+                            <label class="form-label small text-muted">Prior language study?</label>
+                            <input type="text" name="any_basics" class="form-control"
+                                placeholder="e.g., Course, Self-study, or No"
+                                value="{{ old('any_basics', $marketingRecord->any_basics ?? '') }}">
+                        </div>
 
-                            <div class="col-md-4">
-                                <label class="form-label small text-muted">Why you choose Kukche Languages?</label>
-                                <input type="text" name="why_choose_kukche" class="form-control"
-                                    value="{{ old('why_choose_kukche', $marketingRecord->why_choose_kukche ?? '') }}">
-                            </div>
+                        <div class="col-md-4 d-flex flex-column justify-content-end">
+                            <label class="form-label small text-muted">Current / last level</label>
+                            <input type="text" name="last_level" class="form-control"
+                                placeholder="e.g., Beginner, A1, N5"
+                                value="{{ old('last_level', $marketingRecord->last_level ?? '') }}">
+                        </div>
+
+                        <div class="col-md-4 d-flex flex-column justify-content-end">
+                            <label class="form-label small text-muted">Report card or certificate?</label>
+                            @php $hasCert = old('has_certificate', $marketingRecord->has_certificate ?? ''); @endphp
+                            <select name="has_certificate" class="form-select">
+                                <option value="">-- Select --</option>
+                                <option value="1" @selected((string)$hasCert === '1')>Yes</option>
+                                <option value="0" @selected((string)$hasCert === '0')>No</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-6 d-flex flex-column justify-content-end">
+                            <label class="form-label small text-muted">Purpose of study</label>
+                            <input type="text" name="purpose_of_study" class="form-control"
+                                value="{{ old('purpose_of_study', $marketingRecord->purpose_of_study ?? '') }}">
+                        </div>
+
+                        <div class="col-md-6 d-flex flex-column justify-content-end">
+                            <label class="form-label small text-muted">Why you choose Kukche Languages?</label>
+                            <input type="text" name="why_choose_kukche" class="form-control"
+                                value="{{ old('why_choose_kukche', $marketingRecord->why_choose_kukche ?? '') }}">
+                        </div>
 
                         </div>
 

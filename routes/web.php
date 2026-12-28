@@ -903,3 +903,14 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/murid/surveys', [TeacherSurveyController::class, 'store'])->name('murid.surveys.store');
     Route::get('/surveys', [TeacherSurveyController::class, 'index'])->name('surveys.index');
 });
+
+
+Route::prefix('sc-marketing')
+    ->name('sc-marketing.')
+    ->middleware(['auth', 'role:marketing_sc,manager_marketing'])
+    ->group(function () {
+        Route::get('/dashboard', [\App\Http\Controllers\Marketing\ScDashboardController::class, 'index'])
+            ->name('dashboard');
+        Route::patch('/peserta-baru/{id}/send-manager', [\App\Http\Controllers\Marketing\ScDashboardController::class, 'sendToManager'])
+            ->name('peserta-baru.send-manager');
+    });

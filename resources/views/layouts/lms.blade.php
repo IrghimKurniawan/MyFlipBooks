@@ -693,11 +693,13 @@
                             <span>Kode Akses Buku</span>
                         </a>
 
+@if ((auth()->user()->role ?? null) !== 'marketing_sc')
                         <a href="{{ route('princecpp.stocks.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('princecpp.stocks.*') ? 'active' : '' }}">
                             <i class="bi bi-box-seam"></i>
                             <span>Stok Buku</span>
                         </a>
+@endif
 
                         <a href="{{ route('princecpp.isbns.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('princecpp.isbns.*') ? 'active' : '' }}">
@@ -748,14 +750,17 @@
                             <span>Daftar Peserta Baru</span>
                         </a>
 
+@if ((auth()->user()->role ?? null) !== 'marketing_sc')
                         <a href="{{ route('princecpp.stocks.index', [], false) }}"
                             class="menu-link {{ request()->routeIs('princecpp.stocks.*') ? 'active' : '' }}">
                             <i class="bi bi-box-seam"></i>
                             <span>Stok Buku</span>
                         </a>
+@endif
 
                     </div>
 
+@if ((auth()->user()->role ?? null) !== 'marketing_sc')
                     <div class="menu-title">Database Marketing</div>
 
                     <div class="submenu">

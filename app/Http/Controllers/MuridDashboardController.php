@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Grade;
+use App\Models\MarketingRecord;
 use App\Services\BookAssignmentAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,33 +17,28 @@ class MuridDashboardController extends Controller
         $user = $request->user();
 
         abort_unless($user->role === 'murid', 403);
-            $user = $request->user();
 
-        abort_unless($user->role === 'murid', 403);
-
-        // GATE ONBOARDING: wajib lengkapi data profil dulu sebelum masuk dashboard
-        $hasRecord = \App\Models\MarketingRecord::where('record_type', 'student_registration')
+        // GATE ONBOARDING & DATA PROFIL / PENEMPATAN
+        $marketingRecord = MarketingRecord::where('record_type', 'student_registration')
             ->where(function ($q) use ($user) {
                 $q->where('email', $user->email)
                     ->orWhere('full_name', $user->name);
             })
-            ->whereNotNull('national_id')
-            ->whereNotNull('birth_date')
-            ->whereNotNull('phone')
-            ->exists();
+            ->latest('id')
+            ->first();
 
-        if (!$hasRecord) {
+        $hasCompleteProfile = $marketingRecord
+            && !empty($marketingRecord->national_id)
+            && !empty($marketingRecord->birth_date)
+            && !empty($marketingRecord->phone);
+
+        if (!$hasCompleteProfile) {
             return redirect()
                 ->route('murid.profile')
                 ->with('info', 'Silakan lengkapi data profil terlebih dahulu sebelum mengakses dashboard.');
         }
 
         // BUKU PEMBELAJARAN
-        $bookQuery = $access->books($user);
-    
-
-        // BUKU PEMBELAJARAN
-
         $bookQuery = $access->books($user);
 
         $totalBooks = (clone $bookQuery)->count();
@@ -53,57 +49,36 @@ class MuridDashboardController extends Controller
             ->get();
 
         // QUIZ TERSEDIA
-
         $quizQuery = DB::table('quiz_session_participants as p')
-
-            ->join(
-                'quiz_sessions as s',
-                's.id',
-                '=',
-                'p.session_id'
-            )
-
+            ->join('quiz_sessions as s', 's.id', '=', 'p.session_id')
             ->leftJoin('quiz_attempts as a', function ($join) {
                 $join->on('a.session_id', '=', 'p.session_id')
                     ->on('a.student_id', '=', 'p.student_id');
             })
-
             ->where('p.student_id', $user->id)
-
             ->whereNull('a.submitted_at')
-
             ->where(function ($query) {
-
                 $query->where('s.status', 'waiting')
-
                     ->orWhere(function ($running) {
-
                         $running->where('s.status', 'running')
                             ->whereNotNull('p.joined_at');
-
                     });
-
             });
 
         $totalQuizzes = (clone $quizQuery)->count();
 
         $availableQuizzes = (clone $quizQuery)
-
             ->select(
                 's.id',
                 's.title',
                 's.status',
                 'p.joined_at'
             )
-
             ->orderByDesc('s.created_at')
-
             ->limit(5)
-
             ->get();
 
         // REKAPITULASI NILAI
-
         $gradeQuery = Grade::query()
             ->where('type', 'tugas')
             ->where('student_id', $user->id)
@@ -119,6 +94,7 @@ class MuridDashboardController extends Controller
             ->get();
 
         return view('dashboards.murid', compact(
+            'marketingRecord',
             'totalBooks',
             'recentBooks',
             'totalQuizzes',
