@@ -131,9 +131,30 @@
                                 @endif
                             </td>
                             <td class="text-center text-nowrap">
-                                <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" data-bs-toggle="modal" data-bs-target="#detailPesertaModal{{ $roleKey }}_{{ $s->id }}">
-                                    Detail Lengkap
-                                </button>
+                                <div class="d-inline-flex align-items-center gap-1">
+                                    <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2"
+                                        data-bs-toggle="modal" data-bs-target="#detailPesertaModal{{ $roleKey }}_{{ $s->id }}">
+                                        Detail Lengkap
+                                    </button>
+
+                                    @if ($roleKey === 'cpp')
+                                        @if ($item['is_complete'])
+                                            <form method="POST"
+                                                action="{{ route('princecpp.groups.generate-from-student', $s->id, false) }}"
+                                                class="d-inline">
+                                                @csrf
+                                                <button type="submit" class="btn btn-primary btn-sm py-0 px-2">
+                                                    <i class="bi bi-magic me-1"></i> Kelola Grup
+                                                </button>
+                                            </form>
+                                        @else
+                                            <button type="button" class="btn btn-secondary btn-sm py-0 px-2" disabled
+                                                title="Lengkapi data dulu sebelum generate grup">
+                                                Kelola Grup
+                                            </button>
+                                        @endif
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @empty

@@ -170,6 +170,10 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::resource('groups', CppGroupController::class)
                 ->except(['show'])
                 ->parameters(['groups' => 'group']);
+                
+            Route::post('/groups/generate-from-student/{recordId}', [CppGroupController::class, 'generateFromStudent'])
+                ->whereNumber('recordId')
+                ->name('groups.generate-from-student');
 
             Route::get('/activities', [CppActivityLogController::class, 'index'])
                 ->name('activities.index');
