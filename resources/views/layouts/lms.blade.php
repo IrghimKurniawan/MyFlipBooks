@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="id">
 
 <head>
@@ -636,6 +636,7 @@
             'marketing_so' => 'Marketing SO',
             'marketing_sc' => 'Marketing SC',
             'marketing_sosmed' => 'Marketing Sosmed',
+            'spv' => 'SPV',
             default => \Illuminate\Support\Str::headline((string) $role ?: 'User'),
         };
 
@@ -645,6 +646,7 @@
             'pengajar' => 'pengajar.dashboard',
             'murid' => 'murid.dashboard',
             'princecpp' => 'princecpp.dashboard',
+            'spv' => 'spv.dashboard',
             default => 'dashboard',
         };
     @endphp
@@ -669,8 +671,18 @@
                     <span>Dashboard</span>
                 </a>
 
-                @if ($role === 'princecpp')
+                @if ($role === 'spv')
 
+                    <div class="menu-title">Operasional</div>
+
+                    <div class="submenu">
+                        <a href="{{ route('spv.rooms.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('spv.rooms.*') ? 'active' : '' }}">
+                            <i class="bi bi-door-open"></i>
+                            <span>Daftar Ruangan</span>
+                        </a>
+                    </div>
+                @elseif ($role === 'princecpp')
                     <div class="menu-title">Buku & Akses</div>
 
                     <div class="submenu">
@@ -694,6 +706,7 @@
                             <i class="bi bi-upc-scan"></i>
                             <span>ISBN Buku</span>
                         </a>
+
 
                     </div>
 
@@ -783,8 +796,12 @@
                         </a>
 
                     </div>
+<<<<<<< HEAD
 @endif
                 @else
+=======
+                @elseif (in_array($role, ['wrm', 'aa', 'pengajar', 'murid'], true))
+>>>>>>> bb13fdc4cfd67aca555cc701cb44fc25b91747fd
                     <div class="menu-title">Pembelajaran</div>
 
                     <div class="submenu">
@@ -832,7 +849,7 @@
                             </a>
                         @endif
                         @if (in_array($role, ['wrm', 'aa', 'pengajar', 'murid'], true) && Route::has('homework.grades.index'))
-<a href="{{ route('homework.grades.index', [], false) }}"
+                            <a href="{{ route('homework.grades.index', [], false) }}"
                                 class="menu-link {{ request()->routeIs('homework.grades.*') ? 'active' : '' }}">
 
                                 <i class="bi bi-journal-check"></i>
@@ -925,6 +942,12 @@
                             class="menu-link {{ request()->routeIs('wrm.cpp-group-options.*') ? 'active' : '' }}">
                             <i class="bi bi-database"></i>
                             <span>Master Data CPP</span>
+                        </a>
+
+                        <a href="{{ route('wrm.rooms.index', [], false) }}"
+                            class="menu-link {{ request()->routeIs('wrm.rooms.*') ? 'active' : '' }}">
+                            <i class="bi bi-door-open"></i>
+                            <span>Master Data Ruangan</span>
                         </a>
                     </div>
                 @endif
