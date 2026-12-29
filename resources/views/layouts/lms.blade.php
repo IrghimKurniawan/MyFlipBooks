@@ -796,6 +796,7 @@
                         </a>
 
                     </div>
+                    @endif
                 @elseif (in_array($role, ['wrm', 'aa', 'pengajar', 'murid'], true))
                     <div class="menu-title">Pembelajaran</div>
 

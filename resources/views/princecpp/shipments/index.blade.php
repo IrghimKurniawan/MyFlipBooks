@@ -1095,13 +1095,6 @@
             </div>
         </div>
 
-        @if (session('success'))
-            <div class="alert alert-success rounded-3 mb-0 small alert-dismissible fade show" role="alert">
-                {{ session('success') }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
-            </div>
-        @endif
-
         @if ($errors->any())
             <div class="alert alert-danger rounded-3 mb-0 small">
                 @foreach ($errors->all() as $error)
@@ -1466,6 +1459,10 @@
                                                 <i class="bi bi-exclamation-circle"></i> Belum dicetak
                                             @endif
                                         </span>
+                                        @include('princecpp.shipments.partials.ebook-email', [
+                                            'shipment' => $activeShipment,
+                                            'recipientEmail' => $student->email,
+                                        ])
                                     @elseif ($activeShipment->skip_access_code)
                                         <span class="shp-code-state is-skip"
                                             title="Alasan: {{ $activeShipment->skip_access_code_reason }}">
@@ -1957,6 +1954,13 @@
                                                 Buat / Pilih Kode
                                             </a>
                                         </div>
+                                    @endif
+
+                                    @if ($shCodes->isNotEmpty())
+                                        @include('princecpp.shipments.partials.ebook-email', [
+                                            'shipment' => $sh,
+                                            'recipientEmail' => $student->email,
+                                        ])
                                     @endif
 
                                     <div class="table-responsive border rounded-3">

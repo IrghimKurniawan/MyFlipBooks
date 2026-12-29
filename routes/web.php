@@ -193,6 +193,13 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::patch('/shipments/{shipment}/code-packed', [CppShipmentController::class, 'toggleCodePacked'])
                 ->whereNumber('shipment')
                 ->name('shipments.code-packed');
+            Route::post(
+                '/shipments/{shipment}/send-ebook-email',
+                [CppShipmentController::class, 'sendEbookEmail']
+            )
+                ->whereNumber('shipment')
+                ->middleware('throttle:5,1')
+                ->name('shipments.send-ebook-email');
             Route::post('/shipments/print-images', [
                 CppBrotherPrintController::class,
                 'store'

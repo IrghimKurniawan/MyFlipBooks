@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\Mail;
 
 class CppShipmentController extends Controller
 {
@@ -110,7 +111,7 @@ class CppShipmentController extends Controller
             ->select(['id', 'name', 'email', 'language']);
 
         if ($search !== '') {
-            $like = '%'.$search.'%';
+            $like = '%' . $search . '%';
             $query->where(function ($q) use ($like) {
                 $q->where('name', 'like', $like)
                     ->orWhere('email', 'like', $like)
@@ -313,7 +314,7 @@ class CppShipmentController extends Controller
     public function create(Request $request)
     {
         $prefillStudentId = $request->integer('student_id') ?: null;
-        if ($prefillStudentId && ! User::where('role', 'murid')->whereKey($prefillStudentId)->exists()) {
+        if ($prefillStudentId && !User::where('role', 'murid')->whereKey($prefillStudentId)->exists()) {
             $prefillStudentId = null;
         }
 
@@ -381,20 +382,7 @@ class CppShipmentController extends Controller
         $deliveredAt = $validated['delivered_at'] ?: ($newStatus === CppShipment::STATUS_DELIVERED ? $today : null);
         $studentName = (string) (User::whereKey($validated['student_id'])->value('name') ?? 'Peserta');
 
-        $txResult = DB::transaction(function () use (
-            $request,
-            $validated,
-            $mergedItems,
-            $newStatus,
-            $shouldDeduct,
-            $shippedAt,
-            $deliveredAt,
-            $accessMode,
-            $preparedGenerate,
-            $studentName,
-            $bookFolderColumn,
-            $folderMap
-        ) {
+        $txResult = DB::transaction(function () use ($request, $validated, $mergedItems, $newStatus, $shouldDeduct, $shippedAt, $deliveredAt, $accessMode, $preparedGenerate, $studentName, $bookFolderColumn, $folderMap) {
             $stockIds = array_keys($mergedItems);
             sort($stockIds);
 
@@ -406,7 +394,7 @@ class CppShipmentController extends Controller
 
             foreach ($mergedItems as $stockId => $qty) {
                 $stock = $lockedStocks->get($stockId);
-                if (! $stock) {
+                if (!$stock) {
                     throw ValidationException::withMessages([
                         'items' => 'Salah satu buku yang dipilih sudah tidak tersedia di Stok Buku.',
                     ]);
@@ -496,7 +484,7 @@ class CppShipmentController extends Controller
         };
 
         return redirect()->route('princecpp.shipments.index')
-            ->with('success', 'Data pengiriman berhasil ditambahkan.'.$stockNote.$codeNote)
+            ->with('success', 'Data pengiriman berhasil ditambahkan.' . $stockNote . $codeNote)
             ->with('created_shipment_popup', $this->buildShipmentPopupPayload(
                 $createdShipment,
                 $studentName,
@@ -581,19 +569,7 @@ class CppShipmentController extends Controller
 
         $studentName = (string) (User::withTrashed()->whereKey($validated['student_id'])->value('name') ?? 'Peserta');
 
-        $txResult = DB::transaction(function () use (
-            $request,
-            $shipment,
-            $validated,
-            $mergedItems,
-            $newStatus,
-            $shouldDeduct,
-            $accessMode,
-            $preparedGenerate,
-            $studentName,
-            $bookFolderColumn,
-            $folderMap
-        ) {
+        $txResult = DB::transaction(function () use ($request, $shipment, $validated, $mergedItems, $newStatus, $shouldDeduct, $accessMode, $preparedGenerate, $studentName, $bookFolderColumn, $folderMap) {
             $lockedShipment = CppShipment::whereKey($shipment->id)
                 ->lockForUpdate()
                 ->with('items')
@@ -609,7 +585,7 @@ class CppShipmentController extends Controller
                 ]);
             }
 
-            if ($accessMode === 'keep' && ! $currentlyHasCodes) {
+            if ($accessMode === 'keep' && !$currentlyHasCodes) {
                 throw ValidationException::withMessages([
                     'access_code_mode' => 'Belum ada kode e-book yang terhubung. Pilih buat kode baru, pakai kode tersedia, atau tandai tanpa kode.',
                 ]);
@@ -638,7 +614,7 @@ class CppShipmentController extends Controller
                 ->keyBy('id');
 
             foreach (array_keys($mergedItems) as $stockId) {
-                if (! $lockedStocks->has($stockId)) {
+                if (!$lockedStocks->has($stockId)) {
                     throw ValidationException::withMessages([
                         'items' => 'Salah satu buku yang dipilih sudah tidak tersedia di Stok Buku.',
                     ]);
@@ -647,7 +623,7 @@ class CppShipmentController extends Controller
 
             foreach ($allStockIds as $stockId) {
                 $stock = $lockedStocks->get($stockId);
-                if (! $stock) {
+                if (!$stock) {
                     continue;
                 }
 
@@ -662,7 +638,7 @@ class CppShipmentController extends Controller
 
             foreach ($allStockIds as $stockId) {
                 $stock = $lockedStocks->get($stockId);
-                if (! $stock) {
+                if (!$stock) {
                     continue;
                 }
 
@@ -708,6 +684,14 @@ class CppShipmentController extends Controller
             if (in_array($accessMode, ['generate', 'existing', 'skip'], true)) {
                 $updatePayload['access_code_slip_printed_at'] = null;
                 $updatePayload['access_code_packed_at'] = null;
+            }
+            if (
+                (int) $lockedShipment->student_id !== (int) $validated['student_id']
+                || in_array($accessMode, ['generate', 'existing', 'skip'], true)
+            ) {
+                $updatePayload['ebook_email_status'] = 'pending';
+                $updatePayload['ebook_email_sent_at'] = null;
+                $updatePayload['ebook_email_sent_to'] = null;
             }
 
             $lockedShipment->update($updatePayload);
@@ -796,7 +780,7 @@ class CppShipmentController extends Controller
                         ->where('cpp_shipment_id', $lockedShipment->id)
                         ->exists();
 
-                    if (! $lockedShipment->skip_access_code && ! $hasLinkedCode) {
+                    if (!$lockedShipment->skip_access_code && !$hasLinkedCode) {
                         $targetLabel = CppShipment::STATUSES[$newStatus] ?? $newStatus;
                         throw ValidationException::withMessages([
                             'status' => "Pengiriman {$lockedShipment->shipment_code} belum memiliki kode akses e-book. Edit pengiriman untuk generate/pilih kode terlebih dahulu sebelum mengubah ke status \"{$targetLabel}\".",
@@ -827,7 +811,7 @@ class CppShipmentController extends Controller
                         continue;
                     }
 
-                    if (! $item->cpp_book_stock_id || ! $lockedStocks->has($item->cpp_book_stock_id)) {
+                    if (!$item->cpp_book_stock_id || !$lockedStocks->has($item->cpp_book_stock_id)) {
                         if ($delta > 0) {
                             throw ValidationException::withMessages([
                                 'status' => "Buku \"{$item->book_name}\" sudah dihapus dari Stok Buku. Edit pengiriman terlebih dahulu.",
@@ -913,7 +897,7 @@ class CppShipmentController extends Controller
 
         $updated = $result['shipment'];
         $msg = "Status {$updated->shipment_code} diubah ke \"{$updated->statusLabel()}\""
-            .($updated->stock_deducted ? ' (stok keluar aktif).' : ' (stok keluar dikembalikan).');
+            . ($updated->stock_deducted ? ' (stok keluar aktif).' : ' (stok keluar dikembalikan).');
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -935,7 +919,7 @@ class CppShipmentController extends Controller
     public function slip(CppShipment $shipment)
     {
         $shipment->load([
-            'student' => fn ($q) => $q->withTrashed(),
+            'student' => fn($q) => $q->withTrashed(),
             'items',
         ]);
 
@@ -973,7 +957,7 @@ class CppShipmentController extends Controller
         }
 
         $shipments = CppShipment::with([
-            'student' => fn ($q) => $q->withTrashed(),
+            'student' => fn($q) => $q->withTrashed(),
             'items',
         ])
             ->whereIn('id', $ids)
@@ -996,7 +980,7 @@ class CppShipmentController extends Controller
         $codesByShipment = $this->attachScopeLabels($rawCodes, $bookFolderColumn, $folderMap)
             ->groupBy('cpp_shipment_id');
 
-        $slips = $shipments->map(fn (CppShipment $s) => [
+        $slips = $shipments->map(fn(CppShipment $s) => [
             'shipment' => $s,
             'accessCodes' => $codesByShipment->get($s->id, collect()),
             'printMarkUrl' => route('princecpp.shipments.slip-printed', $s, false),
@@ -1029,7 +1013,7 @@ class CppShipmentController extends Controller
     public function label(Request $request, CppShipment $shipment)
     {
         $shipment->load([
-            'student' => fn ($q) => $q->withTrashed(),
+            'student' => fn($q) => $q->withTrashed(),
             'items',
         ]);
 
@@ -1072,7 +1056,7 @@ class CppShipmentController extends Controller
         }
 
         $shipments = CppShipment::with([
-            'student' => fn ($q) => $q->withTrashed(),
+            'student' => fn($q) => $q->withTrashed(),
             'items',
         ])
             ->whereIn('id', $ids)
@@ -1097,7 +1081,7 @@ class CppShipmentController extends Controller
         $boxCount = 1;
         $isBatch = true;
         $shipment = $shipments->count() === 1 ? $shipments->first() : null;
-        $isOnline = $shipments->every(fn (CppShipment $s) => $this->isOnlineBranch($s->branch));
+        $isOnline = $shipments->every(fn(CppShipment $s) => $this->isOnlineBranch($s->branch));
         $idsParam = $shipments->pluck('id')->implode(',');
         $slipsUrl = $shipments->count() === 1
             ? route('princecpp.shipments.slip', $shipments->first(), false)
@@ -1142,7 +1126,7 @@ class CppShipmentController extends Controller
 
     public function toggleCodePacked(Request $request, CppShipment $shipment)
     {
-        if (! $shipment->hasAccessCode()) {
+        if (!$shipment->hasAccessCode()) {
             $msg = 'Pengiriman ini belum memiliki kode akses e-book yang terhubung.';
             if ($request->expectsJson()) {
                 return response()->json(['ok' => false, 'message' => $msg], 422);
@@ -1203,7 +1187,7 @@ class CppShipmentController extends Controller
 
                 foreach ($restoreMap as $stockId => $restoreQty) {
                     $stock = $lockedStocks->get($stockId);
-                    if (! $stock) {
+                    if (!$stock) {
                         continue;
                     }
 
@@ -1232,7 +1216,7 @@ class CppShipmentController extends Controller
             : '';
 
         return redirect()->route('princecpp.shipments.index')
-            ->with('success', 'Data pengiriman dihapus dan stok keluar yang sebelumnya terpotong telah dikembalikan.'.$codeMsg);
+            ->with('success', 'Data pengiriman dihapus dan stok keluar yang sebelumnya terpotong telah dikembalikan.' . $codeMsg);
     }
 
     private function getAccessCodeFormOptions(): array
@@ -1256,7 +1240,7 @@ class CppShipmentController extends Controller
                 $book->folder_name = ($fId && $folderMap->has($fId))
                     ? (string) $folderMap->get($fId)->name
                     : 'Tanpa Folder';
-                if (! $hasBookIsbn) {
+                if (!$hasBookIsbn) {
                     $book->isbn = null;
                 }
 
@@ -1267,7 +1251,7 @@ class CppShipmentController extends Controller
         if ($bookFolderColumn) {
             $folderBookCounts = DB::table('books')
                 ->whereNotNull($bookFolderColumn)
-                ->select($bookFolderColumn.' as fid', DB::raw('COUNT(*) as total'))
+                ->select($bookFolderColumn . ' as fid', DB::raw('COUNT(*) as total'))
                 ->groupBy($bookFolderColumn)
                 ->pluck('total', 'fid')
                 ->all();
@@ -1314,7 +1298,7 @@ class CppShipmentController extends Controller
         if ($folderBookCounts === null && $bookFolderColumn) {
             $folderBookCounts = DB::table('books')
                 ->whereNotNull($bookFolderColumn)
-                ->select($bookFolderColumn.' as fid', DB::raw('COUNT(*) as total'))
+                ->select($bookFolderColumn . ' as fid', DB::raw('COUNT(*) as total'))
                 ->groupBy($bookFolderColumn)
                 ->pluck('total', 'fid')
                 ->all();
@@ -1346,7 +1330,7 @@ class CppShipmentController extends Controller
                 } elseif (count($titles) === 1) {
                     $code->scope_label = $titles[0];
                 } else {
-                    $code->scope_label = count($titles).' buku pilihan';
+                    $code->scope_label = count($titles) . ' buku pilihan';
                 }
             }
 
@@ -1358,11 +1342,11 @@ class CppShipmentController extends Controller
     {
         $appTz = config('app.timezone', 'UTC');
 
-        $expiresAt = ! empty($validated['code_expires_at'])
+        $expiresAt = !empty($validated['code_expires_at'])
             ? Carbon::parse($validated['code_expires_at'], 'Asia/Jakarta')->endOfDay()->setTimezone($appTz)
             : null;
 
-        $accessExpiresAt = ! empty($validated['access_expires_at'])
+        $accessExpiresAt = !empty($validated['access_expires_at'])
             ? Carbon::parse($validated['access_expires_at'], 'Asia/Jakarta')->endOfDay()->setTimezone($appTz)
             : null;
 
@@ -1380,7 +1364,7 @@ class CppShipmentController extends Controller
 
         if ($scopeType === 'folder') {
             $fid = (int) ($validated['access_folder_id'] ?? 0);
-            if (! $bookFolderColumn || ! $folderMap->has($fid)) {
+            if (!$bookFolderColumn || !$folderMap->has($fid)) {
                 throw ValidationException::withMessages([
                     'access_folder_id' => 'Folder e-book tidak ditemukan.',
                 ]);
@@ -1394,7 +1378,7 @@ class CppShipmentController extends Controller
             }
 
             $folderId = $fid;
-            $scopeLabel = 'Folder: '.$folderMap->get($fid)->name." ({$folderBookCount} buku)";
+            $scopeLabel = 'Folder: ' . $folderMap->get($fid)->name . " ({$folderBookCount} buku)";
         } else {
             $bookIds = array_values(array_unique(array_map('intval', $validated['access_book_ids'] ?? [])));
             if ($bookIds === []) {
@@ -1404,7 +1388,7 @@ class CppShipmentController extends Controller
             }
 
             $bookTitles = DB::table('books')->whereIn('id', $bookIds)->orderBy('title')->pluck('title')->all();
-            $scopeLabel = count($bookTitles) === 1 ? $bookTitles[0] : count($bookTitles).' buku pilihan';
+            $scopeLabel = count($bookTitles) === 1 ? $bookTitles[0] : count($bookTitles) . ' buku pilihan';
         }
 
         return [
@@ -1487,7 +1471,7 @@ class CppShipmentController extends Controller
             ->lockForUpdate()
             ->first();
 
-        if (! $codeRow) {
+        if (!$codeRow) {
             throw ValidationException::withMessages([
                 'existing_access_code_id' => 'Kode akses e-book yang dipilih tidak ditemukan.',
             ]);
@@ -1499,7 +1483,7 @@ class CppShipmentController extends Controller
             ]);
         }
 
-        if (! $codeRow->is_active) {
+        if (!$codeRow->is_active) {
             throw ValidationException::withMessages([
                 'existing_access_code_id' => "Kode {$codeRow->code} sedang dinonaktifkan.",
             ]);
@@ -1585,7 +1569,7 @@ class CppShipmentController extends Controller
             }
             $candidate = "KL-{$part1}-{$part2}";
 
-            if (! DB::table('book_access_codes')->where('code', $candidate)->exists()) {
+            if (!DB::table('book_access_codes')->where('code', $candidate)->exists()) {
                 return $candidate;
             }
         }
@@ -1667,8 +1651,8 @@ class CppShipmentController extends Controller
     private function getMarketingProfilesByEmails(array $emails): array
     {
         $normalized = collect($emails)
-            ->map(fn ($e) => strtolower(trim((string) $e)))
-            ->filter(fn ($e) => $e !== '')
+            ->map(fn($e) => strtolower(trim((string) $e)))
+            ->filter(fn($e) => $e !== '')
             ->unique()
             ->values()
             ->all();
@@ -1712,7 +1696,7 @@ class CppShipmentController extends Controller
             $rawBranch = trim((string) ($rec->registered_branch_1 ?: $rec->branch));
             $learningMode = trim((string) $rec->learning_mode);
 
-            if (! isset($byEmail[$key])) {
+            if (!isset($byEmail[$key])) {
                 $byEmail[$key] = [
                     'branch' => $branch,
                     'raw_branch' => $rawBranch,
@@ -1749,9 +1733,9 @@ class CppShipmentController extends Controller
         $city = trim((string) $rec->city);
         $postCode = trim((string) $rec->post_code);
 
-        $location = implode(' ', array_filter([$city, $postCode], fn ($v) => $v !== ''));
+        $location = implode(' ', array_filter([$city, $postCode], fn($v) => $v !== ''));
 
-        return implode(', ', array_filter([$address, $location], fn ($v) => $v !== ''));
+        return implode(', ', array_filter([$address, $location], fn($v) => $v !== ''));
     }
 
     private function resolveBranchFromMarketing(MarketingRecord $rec): ?string
@@ -1816,13 +1800,13 @@ class CppShipmentController extends Controller
         $rawIds = $request->query('ids', []);
         if (is_string($rawIds)) {
             $rawIds = explode(',', $rawIds);
-        } elseif (! is_array($rawIds)) {
+        } elseif (!is_array($rawIds)) {
             $rawIds = [$rawIds];
         }
 
         return collect($rawIds)
-            ->map(fn ($id) => (int) trim((string) $id))
-            ->filter(fn ($id) => $id > 0)
+            ->map(fn($id) => (int) trim((string) $id))
+            ->filter(fn($id) => $id > 0)
             ->unique()
             ->take(100)
             ->values()
@@ -1833,7 +1817,7 @@ class CppShipmentController extends Controller
     {
         $isOnline = $this->isOnlineBranch($shipment->branch);
 
-        $items = $shipment->items->map(fn ($item) => [
+        $items = $shipment->items->map(fn($item) => [
             'book_name' => (string) $item->book_name,
             'qty' => max(1, (int) $item->qty),
             'isbn' => (string) ($item->isbn ?? ''),
@@ -1865,15 +1849,15 @@ class CppShipmentController extends Controller
             $normalizedBranch = $this->normalizeBranch($s->branch);
             $isOnline = $this->isOnlineBranch($s->branch);
 
-            if (! $isOnline && $normalizedBranch !== null) {
-                $groupKey = 'branch:'.$normalizedBranch;
-                if (! isset($addressGroups[$groupKey])) {
+            if (!$isOnline && $normalizedBranch !== null) {
+                $groupKey = 'branch:' . $normalizedBranch;
+                if (!isset($addressGroups[$groupKey])) {
                     $profile = self::BRANCH_PROFILES[$normalizedBranch] ?? ['address' => '', 'phone' => ''];
                     $addressGroups[$groupKey] = [
                         'group_key' => $groupKey,
                         'is_online' => false,
                         'needs_branch' => false,
-                        'recipient_name' => 'KUKCHE LANGUAGES - '.strtoupper($normalizedBranch),
+                        'recipient_name' => 'KUKCHE LANGUAGES - ' . strtoupper($normalizedBranch),
                         'branch' => $normalizedBranch,
                         'branch_code' => self::BRANCH_CODES[$normalizedBranch] ?? '',
                         'address' => (string) ($profile['address'] ?? ''),
@@ -1889,11 +1873,11 @@ class CppShipmentController extends Controller
                 $addressGroups[$groupKey]['shipment_codes'][] = (string) $s->shipment_code;
                 $addressGroups[$groupKey]['student_names'][] = (string) ($s->student?->name ?? 'Peserta');
             } else {
-                $groupKey = 'shipment:'.$s->id;
+                $groupKey = 'shipment:' . $s->id;
                 $addressGroups[$groupKey] = [
                     'group_key' => $groupKey,
                     'is_online' => $isOnline,
-                    'needs_branch' => ! $isOnline,
+                    'needs_branch' => !$isOnline,
                     'recipient_name' => strtoupper((string) ($s->student?->name ?? 'Peserta')),
                     'branch' => (string) ($s->branch ?? ''),
                     'branch_code' => $this->resolveBranchCode($s->branch),
@@ -1924,7 +1908,7 @@ class CppShipmentController extends Controller
 
     private function applyMarketingBranchExists($mr, array $branchValues, bool $includeOnlineMode = false): void
     {
-        $lowerVals = array_map(fn ($v) => strtolower(trim($v)), $branchValues);
+        $lowerVals = array_map(fn($v) => strtolower(trim($v)), $branchValues);
         $placeholders = implode(',', array_fill(0, count($lowerVals), '?'));
 
         $mr->selectRaw('1')
@@ -2053,9 +2037,9 @@ class CppShipmentController extends Controller
 
     private function generateShipmentCode(): string
     {
-        $prefix = 'SHP-'.now('Asia/Jakarta')->format('Ymd').'-';
+        $prefix = 'SHP-' . now('Asia/Jakarta')->format('Ymd') . '-';
 
-        $lastCode = CppShipment::where('shipment_code', 'like', $prefix.'%')
+        $lastCode = CppShipment::where('shipment_code', 'like', $prefix . '%')
             ->orderByDesc('shipment_code')
             ->lockForUpdate()
             ->value('shipment_code');
@@ -2065,6 +2049,132 @@ class CppShipmentController extends Controller
             $next = ((int) $matches[1]) + 1;
         }
 
-        return $prefix.str_pad((string) $next, 4, '0', STR_PAD_LEFT);
+        return $prefix . str_pad((string) $next, 4, '0', STR_PAD_LEFT);
+    }
+    public function sendEbookEmail(CppShipment $shipment)
+    {
+        // Cek peserta
+        $student = $shipment->student;
+
+        if (
+            !$student || $student->trashed() ||
+            $student->role !== 'murid' ||
+            !filter_var($student->email, FILTER_VALIDATE_EMAIL)
+        ) {
+
+            return back()->withErrors([
+                'ebook_email' => 'Email peserta tidak valid.',
+            ]);
+        }
+
+        // Cek pengiriman tanpa e-book
+        if ($shipment->skip_access_code) {
+            return back()->withErrors([
+                'ebook_email' => 'Pengiriman ini tidak memerlukan kode E-book.',
+            ]);
+        }
+
+        // Cegah pengiriman ulang
+        if (
+            $shipment->ebook_email_status === 'sent' &&
+            $shipment->ebook_email_sent_to === $student->email
+        ) {
+
+            return back()->withErrors([
+                'ebook_email' => 'Email E-book sudah dikirim.',
+            ]);
+        }
+
+        // Ambil kode yang masih dapat diklaim
+        $codes = DB::table('book_access_codes')
+            ->where('cpp_shipment_id', $shipment->id)
+            ->where('is_active', true)
+            ->whereColumn('used_count', '<', 'max_uses')
+            ->where(function ($query) {
+                $query->whereNull('expires_at')
+                    ->orWhere('expires_at', '>', now());
+            })
+            ->where(function ($query) {
+                $query->whereNull('access_expires_at')
+                    ->orWhere('access_expires_at', '>', now());
+            })
+            ->pluck('code');
+
+        if ($codes->isEmpty()) {
+            return back()->withErrors([
+                'ebook_email' => 'Tidak ada kode akses E-book yang valid.',
+            ]);
+        }
+
+        $mailer = config('mail.default');
+
+        $simulation = $mailer === 'log';
+
+        // Simulasi hanya untuk development
+        if ($simulation && !app()->environment('local', 'testing')) {
+            return back()->withErrors([
+                'ebook_email' => 'Simulasi email hanya diizinkan pada development.',
+            ]);
+        }
+
+        if (!in_array($mailer, ['smtp', 'log'], true)) {
+            return back()->withErrors([
+                'ebook_email' => 'Mail driver belum didukung.',
+            ]);
+        }
+
+        // Simulasi tidak mencatat kode akses asli ke log
+        $recipient = $simulation
+            ? 'test@example.com'
+            : $student->email;
+
+        $name = $simulation ? 'Peserta Test' : $student->name;
+
+        $codeText = $simulation
+            ? 'TEST-XXXX-XXXX'
+            : $codes->implode("\n");
+
+        $link = route('learning.books.index');
+
+        $body = "Halo, {$name}!\n\n"
+            . "Berikut kode akses E-book Anda:\n\n"
+            . $codeText
+            . "\n\nSilakan login ke LMS dan klaim kode buku."
+            . "\n{$link}\n\n"
+            . "Terima kasih.\nKukche Languages";
+
+        try {
+
+            Mail::mailer($mailer)->raw($body, function ($message) use ($recipient) {
+
+                $message->to($recipient)
+                    ->subject('Akses E-book Kukche Languages');
+
+            });
+
+        } catch (\Throwable $e) {
+
+            $shipment->update([
+                'ebook_email_status' => 'failed',
+            ]);
+
+            return back()->withErrors([
+                'ebook_email' => 'Pengiriman email gagal. Periksa konfigurasi mail.',
+            ]);
+        }
+
+        // Update status email
+        $shipment->update([
+            'ebook_email_status' => $simulation ? 'simulated' : 'sent',
+            'ebook_email_sent_at' => $simulation ? null : now(),
+            'ebook_email_sent_to' => $simulation ? null : $recipient,
+        ]);
+
+        return back()->with(
+            'success',
+            $simulation
+            ? 'Simulasi email E-book berhasil.'
+            : 'Email E-book berhasil dikirim.'
+        );
     }
 }

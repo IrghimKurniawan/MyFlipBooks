@@ -53,6 +53,9 @@ class CppShipment extends Model
         'delivered_at',
         'notes',
         'created_by',
+        'ebook_email_status',
+        'ebook_email_sent_at',
+        'ebook_email_sent_to',
     ];
 
     protected $casts = [
@@ -62,6 +65,7 @@ class CppShipment extends Model
         'access_code_packed_at' => 'datetime',
         'shipped_at' => 'date',
         'delivered_at' => 'date',
+        'ebook_email_sent_at' => 'datetime',
     ];
 
     public static function shouldDeductStock(string $status): bool
@@ -91,7 +95,7 @@ class CppShipment extends Model
 
     public function linkedAccessCodes(): Collection
     {
-        if (! $this->exists) {
+        if (!$this->exists) {
             return collect();
         }
 
@@ -103,7 +107,7 @@ class CppShipment extends Model
 
     public function hasAccessCode(): bool
     {
-        if (! $this->exists) {
+        if (!$this->exists) {
             return false;
         }
 
