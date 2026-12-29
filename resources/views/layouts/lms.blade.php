@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="id">
 
 <head>
@@ -796,12 +796,8 @@
                         </a>
 
                     </div>
-<<<<<<< HEAD
 @endif
-                @else
-=======
                 @elseif (in_array($role, ['wrm', 'aa', 'pengajar', 'murid'], true))
->>>>>>> bb13fdc4cfd67aca555cc701cb44fc25b91747fd
                     <div class="menu-title">Pembelajaran</div>
 
                     <div class="submenu">
